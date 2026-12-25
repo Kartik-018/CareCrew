@@ -1,0 +1,21 @@
+# Decisions
+
+Newest last. Each entry says what was chosen and why.
+
+## 1. TypeScript 6.0, not 7
+TypeScript 7 is the latest release, but `typescript-eslint` and `eslint-config-next` currently accept versions below 6.1 only. Type-aware linting matters more here than the newer compiler.
+
+## 2. Node.js 22 LTS
+It is an LTS line, it is already installed on the development computer, and every chosen package supports it.
+
+## 3. PGlite for local database tests, Docker as an option
+Docker's engine is not always running on the development computer. PGlite runs Postgres inside Node, so the store tests need nothing else installed. The compose file still provides a full Postgres.
+
+## 4. A separate database port
+Port 5432 is taken by another Postgres on the development computer. The compose file will publish CareCrew's database on a different port so the two never clash.
+
+## 5. Better Auth for staff sign-in
+It is self-hostable, supports email and password with reset, and allows a custom adapter. That lets sign-in use the same store interface in demo mode and on Postgres.
+
+## 6. Rules first, AI second
+Emergency detection, clinical routing and the Supervisor use rules only. The AI provider can improve understanding and wording, but its output is checked like any other draft.

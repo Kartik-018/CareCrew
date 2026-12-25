@@ -1,0 +1,109 @@
+# CareCrew architecture
+
+CareCrew is a TypeScript monorepo. A small set of framework-free packages holds the rules, the agents and the safety checks. The web app and the worker are thin shells around them.
+
+This document describes the target design. `PROGRESS.md` says which parts exist today.
+
+## System overview
+
+```mermaid
+flowchart LR
+  Patient([Patient on WhatsApp]) <--> Channel[packages/channels]
+  Staff([Clinic staff]) <--> Web[apps/web]
+  Web --> Runtime[packages/agents runtime]
+  Channel --> Runtime
+  Worker[apps/worker] --> Runtime
+  Runtime --> Safety[packages/safety]
+  Runtime --> LLM[packages/llm]
+  Runtime --> Store[packages/store]
+  Runtime --> Notify[packages/notify]
+  Store --> Security[packages/security]
+  Web --> Auth[packages/auth]
+  Auth --> Store
+```
+
+## Packages
+
+| Path | Responsibility | May import |
+| --- | --- | --- |
+| `packages/config` | Brand, defaults, feature flags, emergency numbers, environment validation | nothing internal |
+| `packages/core` | Domain types, zod schemas, business rules, clock, event bus | config |
+| `packages/safety` | Red-flag and clinical-question detection, policy engine, emergency replies | core, config |
+| `packages/security` | AES-256-GCM encryption, access control, audit logging, masking | core, config |
+| `packages/llm` | `LlmProvider` interface, mock and Anthropic providers | core, config |
+| `packages/channels` | `ChannelAdapter` interface, simulated and WhatsApp Cloud channels | core, config |
+| `packages/notify` | Email and SMS interfaces, mocks and real adapters | core, config |
+| `packages/store` | Repository interfaces; in-memory, encrypted JSON and Postgres stores | core, security, config |
+| `packages/auth` | Staff sign-in, sessions, password reset, role checks | core, security, store, notify, config |
+| `packages/agents` | Orchestrator, agents, tools, job queue, shared memory | every package above except auth |
+| `apps/web` | Next.js screens, route handlers, server actions, simulator | all packages |
+| `apps/worker` | Runs due jobs and scheduled agent work | all packages except UI code |
+
+`core`, `safety` and `agents` never import a web framework, so they can be tested without a browser or a server.
+
+## Incoming message pipeline
+
+```mermaid
+flowchart TD
+  In[Incoming message] --> S{Safety agent}
+  S -- possible emergency --> E[Send emergency guidance, alert staff, pause other agents]
+  S -- no red flag --> C{Clinical question?}
+  C -- yes --> CI[Holding reply and clinical inbox]
+  C -- no --> I[Intent and entities]
+  I --> O[Orchestrator]
+  O --> A[Specialist agent using its allowed tools]
+  A --> V{Supervisor agent}
+  V -- pass, autonomy allows --> Send[Send]
+  V -- pass, needs a person --> Q[Approval inbox]
+  V -- fail --> B[Block or reroute, with the reason]
+```
+
+Rules that hold in every mode:
+
+1. The Safety agent runs before anything else, on the raw text, using rules only. No setting or AI output can skip it.
+2. All outgoing agent text passes the Supervisor. The only exceptions are the fixed emergency guidance and replies typed by staff, which are sent as written.
+3. The AI provider can suggest an intent or a wording. Its output is validated with zod, then checked by the same Supervisor. A failure or timeout falls back to the rules.
+4. If the detector is unsure, the message is treated as an emergency.
+
+## Agents and tools
+
+An agent is a module with a purpose, triggers, an allow-list of tools, an autonomy level, templates and a deterministic path. The tool runner rejects any call that is not on that agent's allow-list and validates input and output with zod.
+
+```mermaid
+sequenceDiagram
+  participant P as Patient
+  participant S as Safety
+  participant O as Orchestrator
+  participant Sch as Scheduler
+  participant V as Supervisor
+  P->>S: "Kal shaam skin doctor ka appointment chahiye"
+  S->>O: no red flag
+  O->>Sch: book, dermatology, tomorrow evening
+  Sch->>Sch: findSlots, bookAppointment
+  Sch->>V: draft confirmation
+  V->>P: checked confirmation is sent
+```
+
+## Jobs and time
+
+- The job queue is stored with the rest of the data. Jobs have a due time, attempts, a backoff delay and a dead-letter state.
+- Every component reads time from the clock service. The simulator moves that clock forward and runs the jobs that fall due, in order, so reminders behave as they would in real time.
+- `apps/worker` polls for due jobs. In development and demo mode the web app can run the same loop itself.
+
+## Data
+
+- Every record carries a `clinicId`, and repositories are created for one clinic, so an unscoped query is not possible through the interface.
+- One repository test suite runs against the in-memory, JSON and Postgres stores.
+- Sensitive fields are encrypted before they reach any store. Postgres keeps only the columns it needs for filtering in plain form, and adds row-level security by clinic.
+
+## Configuration switches
+
+| Variable | Default | Real option |
+| --- | --- | --- |
+| `STORE_PROVIDER` | `json` | `postgres` |
+| `LLM_PROVIDER` | `mock` | `anthropic` |
+| `CHANNEL_PROVIDER` | `simulated` | `whatsapp` |
+| `EMAIL_PROVIDER` | `mock` | one real adapter |
+| `SMS_PROVIDER` | `mock` | one real adapter |
+
+Environment validation runs at start-up and stops with a clear message when a real service is selected without its keys.

@@ -1,0 +1,106 @@
+# CareCrew progress
+
+To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry on from "Next steps".
+
+## Now
+
+- **Working on:** phase 1, monorepo setup.
+- **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
+- **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
+- **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
+
+## Next steps
+
+1. Workspace files: root `package.json`, `pnpm-workspace.yaml`, `turbo.json`, shared TypeScript and ESLint config, `.nvmrc`.
+2. `packages/config` with brand, defaults, emergency numbers and environment validation, with tests.
+3. GitHub Actions workflow for type check, lint, tests and build.
+4. `apps/web` shell with the design system, fonts and English/Hindi.
+
+## Checklist
+
+### Phase 1: foundation
+- [x] Git remote connected and first push verified
+- [x] `PROJECT_BRIEF.md`, `ARCHITECTURE.md`, `PROGRESS.md`, `DECISIONS.md`
+- [ ] Monorepo, pinned toolchain, lint and type check
+- [ ] CI workflow
+- [ ] Environment validation and brand config
+- [ ] Design system, layout shell, fonts, light and dark themes
+- [ ] English and Hindi UI
+- [ ] Encrypted JSON store for demo mode
+- [ ] Access control, audit log, masking
+- [ ] Synthetic demo data
+
+### Phase 2: core
+- [ ] Domain types and zod schemas
+- [ ] Event bus
+- [ ] Job queue with retries, scheduling and dead-letter list
+- [ ] Clock with fast-forward
+
+### Phase 3: safety (tests first)
+- [ ] Red-flag detector in English, Hindi and Hinglish
+- [ ] Clinical-question detector
+- [ ] Emergency replies, including Tele-MANAS
+- [ ] Supervisor policies
+
+### Phase 4: first agents
+- [ ] Orchestrator and tool runner
+- [ ] Intent and entity parser
+- [ ] Safety, Front-desk, Scheduler and Supervisor agents
+- [ ] Mock AI provider
+- [ ] Scenario tests 1, 3, 4, 6, 8
+
+### Phase 5: demo screens
+- [ ] Simulator with scripts and guided demo
+- [ ] Patient inbox
+- [ ] Emergency panel
+- [ ] Approval inbox
+- [ ] Clinical inbox
+- [ ] Command centre
+- [ ] Scenario test 2
+
+### Phase 6: visits and reports
+- [ ] Pre-visit, Reports and Follow-up agents and screens
+- [ ] Scenario tests 5, 7, 11
+
+### Phase 7: billing and feedback
+- [ ] Billing and Feedback agents, Staff assistant, with screens
+- [ ] Scenario test 9
+
+### Phase 8: remaining screens
+- [ ] Patients, calendar, agents, knowledge base, templates
+- [ ] Privacy centre, logs, settings, onboarding
+- [ ] Scenario test 10
+
+### Phase 9: database and sign-in
+- [ ] Postgres schema, migrations, seed, row-level security
+- [ ] Same repository suite on all three stores
+- [ ] Staff sign-in, roles, password reset
+- [ ] Worker app
+
+### Phase 10: real adapters
+- [ ] Anthropic provider with fixture tests
+- [ ] WhatsApp Cloud channel with fixture tests
+- [ ] Email and SMS adapters
+- [ ] Integrations status screen and opt-in live checks
+
+### Phase 11: deployment
+- [ ] Dockerfile, compose file, devcontainer, health check
+- [ ] Logging, error hook, rate limits, security headers
+- [ ] Host config with an India region
+- [ ] `BROWSER_SETUP.md`
+
+### Phase 12: polish
+- [ ] Empty and error states, motion, accessibility, performance
+- [ ] Playwright tests
+- [ ] `README.md`, `SAFETY.md`, `PRIVACY.md`, `.env.example`
+- [ ] Fresh-clone test
+
+## Known issues and open questions
+
+- Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
+- Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
+- Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
+
+## Run, test and build
+
+Commands are added here once the workspace exists.
