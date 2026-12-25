@@ -4,7 +4,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** phase 2, job queue and domain types. The safety package is ready for the pipeline in phase 4.
+- **Working on:** `packages/security` and `packages/store` (phase 1 items that the agents need).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
@@ -31,9 +31,9 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [ ] Synthetic demo data
 
 ### Phase 2: core
-- [ ] Domain types and zod schemas
+- [x] Domain types and zod schemas
 - [x] Event bus
-- [ ] Job queue with retries, scheduling and dead-letter list
+- [x] Job queue with retries, scheduling and dead-letter list
 - [x] Clock with fast-forward
 
 ### Phase 3: safety (tests first)

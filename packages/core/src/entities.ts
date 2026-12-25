@@ -1,0 +1,316 @@
+import { clinicEmergencyNumbersSchema } from '@carecrew/config';
+import { z } from 'zod';
+
+export const ROLES = ['receptionist', 'nurse', 'doctor', 'billing', 'manager', 'admin'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const AGENT_IDS = [
+  'safety',
+  'front_desk',
+  'scheduler',
+  'pre_visit',
+  'reports',
+  'follow_up',
+  'billing',
+  'feedback',
+  'supervisor',
+  'staff_assistant',
+] as const;
+export type AgentId = (typeof AGENT_IDS)[number];
+
+const id = z.string().min(1);
+/** UTC in ISO format, so text order is also time order. */
+const at = z.iso.datetime();
+const day = z.iso.date();
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 09:30');
+const weekday = z.number().int().min(0).max(6);
+const phone = z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use the full number with country code');
+const paise = z.number().int().nonnegative();
+const language = z.enum(['en', 'hi', 'hinglish']);
+const agentId = z.enum(AGENT_IDS);
+
+/** Every record belongs to one clinic. */
+const record = <Shape extends z.ZodRawShape>(shape: Shape) =>
+  z.object({ id, clinicId: id, createdAt: at, updatedAt: at, ...shape });
+
+const timeRange = z
+  .object({ start: clockTime, end: clockTime })
+  .refine((range) => range.start < range.end, 'The end must be after the start');
+
+export const clinicSchema = record({
+  name: z.string().min(1),
+  kind: z.enum(['clinic', 'lab']),
+  city: z.string(),
+  address: z.string(),
+  phone,
+  emergencyNumbers: clinicEmergencyNumbersSchema,
+  hours: z.array(z.object({ weekday, open: clockTime, close: clockTime })),
+  consentTexts: z.object({ care: z.string().min(1), marketing: z.string().min(1), guardian: z.string().min(1) }),
+  retentionDays: z.number().int().min(30),
+  reviewLink: z.url().optional(),
+});
+
+export const agentSettingSchema = record({
+  agent: agentId,
+  enabled: z.boolean(),
+  autonomy: z.enum(['draft_only', 'auto_safe', 'full_auto']),
+  tone: z.enum(['warm', 'formal']),
+}).refine((setting) => setting.enabled || !['safety', 'supervisor'].includes(setting.agent), {
+  message: 'The Safety and Supervisor agents are always on',
+  path: ['enabled'],
+});
+
+export const staffSchema = record({
+  name: z.string().min(1),
+  email: z.email(),
+  role: z.enum(ROLES),
+  doctorId: id.optional(),
+  onDuty: z.boolean(),
+  active: z.boolean(),
+});
+
+export const doctorSchema = record({
+  name: z.string().min(1),
+  speciality: z.string().min(1),
+  consultMinutes: z.number().int().min(5).max(120),
+  feePaise: paise,
+  sessions: z.array(z.object({ weekday, hours: timeRange, breaks: z.array(timeRange) })),
+  leaveDays: z.array(day),
+  active: z.boolean(),
+});
+
+export const patientSchema = record({
+  name: z.string().min(1),
+  phone,
+  dateOfBirth: day.optional(),
+  language,
+  guardian: z.object({ name: z.string().min(1), phone }).optional(),
+  insurer: z.string().optional(),
+  optedOutAt: at.optional(),
+  /** Under legal hold, a record cannot be deleted. */
+  legalHoldReason: z.string().optional(),
+});
+
+export const consentSchema = record({
+  patientId: id,
+  purpose: z.enum(['care', 'marketing', 'guardian']),
+  granted: z.boolean(),
+  channel: z.enum(['whatsapp', 'front_desk', 'form']),
+  /** Exactly what the person agreed to or withdrew from. */
+  text: z.string().min(1),
+  recordedAt: at,
+});
+
+export const conversationSchema = record({
+  patientId: id,
+  status: z.enum(['new', 'open', 'booked', 'needs_staff', 'emergency']),
+  /** While set, no agent except Safety may act on this conversation. */
+  agentsPausedAt: at.optional(),
+  lastInboundAt: at.optional(),
+  identityVerifiedUntil: at.optional(),
+});
+
+export const messageSchema = record({
+  conversationId: id,
+  patientId: id,
+  direction: z.enum(['inbound', 'outbound']),
+  author: z.union([z.object({ kind: z.literal('patient') }), z.object({ kind: z.literal('staff'), staffId: id }), z.object({ kind: z.literal('agent'), agent: agentId })]),
+  text: z.string(),
+  templateId: id.optional(),
+  status: z.enum(['received', 'queued', 'sent', 'delivered', 'read', 'failed']),
+  sentAt: at,
+  /** The channel's own id. Used to ignore repeated deliveries. */
+  externalId: z.string().optional(),
+});
+
+export const appointmentSchema = record({
+  patientId: id,
+  doctorId: id,
+  startsAt: at,
+  endsAt: at,
+  token: z.number().int().positive(),
+  status: z.enum(['booked', 'completed', 'no_show', 'cancelled']),
+  visitType: z.enum(['new', 'follow_up']),
+}).refine((appointment) => appointment.startsAt < appointment.endsAt, 'The end must be after the start');
+
+export const waitlistSchema = record({
+  patientId: id,
+  doctorId: id,
+  from: at,
+  until: at,
+  status: z.enum(['waiting', 'offered', 'booked', 'expired']),
+  offeredSlotAt: at.optional(),
+});
+
+const violation = z.object({ policy: z.string(), reason: z.string() });
+
+export const approvalSchema = record({
+  conversationId: id,
+  patientId: id,
+  agent: agentId,
+  draft: z.string().min(1),
+  purpose: z.enum(['care', 'marketing']),
+  reason: z.string(),
+  violations: z.array(violation),
+  status: z.enum(['pending', 'approved', 'edited', 'rejected']),
+  decidedBy: id.optional(),
+  note: z.string().optional(),
+});
+
+/** A message that a person must answer. Clinical items are visible to doctors and nurses only. */
+export const handoffSchema = record({
+  conversationId: id,
+  patientId: id,
+  messageId: id,
+  queue: z.enum(['clinical', 'front_desk']),
+  topics: z.array(z.string()),
+  unexplainedWords: z.array(z.string()),
+  status: z.enum(['open', 'answered', 'closed']),
+  handledBy: id.optional(),
+});
+
+export const emergencyAlertSchema = record({
+  conversationId: id,
+  patientId: id,
+  messageId: id,
+  level: z.enum(['emergency', 'gentle']),
+  categories: z.array(z.string()).min(1),
+  status: z.enum(['active', 'acknowledged', 'closed']),
+  acknowledgedBy: id.optional(),
+  acknowledgedAt: at.optional(),
+  closedBy: id.optional(),
+  closingNote: z.string().min(1).optional(),
+}).refine((alert) => alert.status !== 'closed' || (alert.closedBy !== undefined && alert.closingNote !== undefined), {
+  message: 'Closing an alert needs a name and a note',
+  path: ['closingNote'],
+});
+
+export const reportSchema = record({
+  patientId: id,
+  title: z.string().min(1),
+  status: z.enum(['processing', 'ready', 'shared', 'viewed']),
+  fileKey: z.string().optional(),
+  linkTokenHash: z.string().optional(),
+  linkExpiresAt: at.optional(),
+});
+
+/** Text entered by a doctor. Agents repeat it word for word and never change it. */
+export const carePlanSchema = record({
+  patientId: id,
+  doctorId: id,
+  kind: z.enum(['follow_up', 'vaccination', 'care_reminder']),
+  text: z.string().min(1),
+  dueAt: at,
+  repeatDays: z.number().int().positive().optional(),
+  status: z.enum(['scheduled', 'sent', 'done', 'stopped']),
+});
+
+export const invoiceSchema = record({
+  patientId: id,
+  description: z.string().min(1),
+  amountPaise: paise,
+  status: z.enum(['due', 'paid', 'cancelled']),
+  dueAt: at,
+  paymentLink: z.url().optional(),
+  claimStatus: z.enum(['none', 'submitted', 'approved', 'rejected']),
+});
+
+export const feedbackSchema = record({
+  patientId: id,
+  appointmentId: id,
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().optional(),
+  escalatedAt: at.optional(),
+  reviewRequestedAt: at.optional(),
+});
+
+export const templateSchema = record({
+  name: z.string().regex(/^[a-z0-9_]+$/),
+  language,
+  category: z.enum(['utility', 'marketing']),
+  body: z.string().min(1),
+  approval: z.enum(['draft', 'pending', 'approved', 'rejected']),
+});
+
+export const knowledgeSchema = record({
+  kind: z.enum(['service', 'package', 'insurance', 'preparation', 'faq', 'policy']),
+  title: z.string().min(1),
+  /** Written by the clinic and repeated as it is. */
+  body: z.string().min(1),
+  pricePaise: paise.optional(),
+});
+
+/** One agent decision. Text fields are masked before they are stored. */
+export const agentRunSchema = record({
+  conversationId: id.optional(),
+  agent: agentId,
+  trigger: z.string(),
+  input: z.string(),
+  tools: z.array(z.object({ name: z.string(), ok: z.boolean() })),
+  output: z.string().optional(),
+  violations: z.array(violation),
+  decision: z.string(),
+  costPaise: z.number().nonnegative(),
+});
+
+export const auditEntrySchema = record({
+  actor: z.union([z.object({ kind: z.literal('staff'), staffId: id }), z.object({ kind: z.literal('agent'), agent: agentId }), z.object({ kind: z.literal('system') })]),
+  action: z.enum(['view', 'create', 'update', 'delete', 'export', 'message', 'sign_in', 'denied']),
+  entity: z.string(),
+  entityId: id.optional(),
+  patientId: id.optional(),
+  detail: z.string().optional(),
+});
+
+export const jobSchema = record({
+  type: z.string().min(1),
+  payload: z.record(z.string(), z.unknown()),
+  runAt: at,
+  attempts: z.number().int().nonnegative(),
+  status: z.enum(['waiting', 'running', 'done', 'cancelled', 'dead']),
+  /** A running job whose lock has expired is picked up again, for example after a crash. */
+  lockedUntil: at.optional(),
+  /** Only one waiting job can exist per key. */
+  key: z.string().optional(),
+  lastError: z.string().optional(),
+});
+
+export const entitySchemas = {
+  clinics: clinicSchema,
+  agentSettings: agentSettingSchema,
+  staff: staffSchema,
+  doctors: doctorSchema,
+  patients: patientSchema,
+  consents: consentSchema,
+  conversations: conversationSchema,
+  messages: messageSchema,
+  appointments: appointmentSchema,
+  waitlist: waitlistSchema,
+  approvals: approvalSchema,
+  handoffs: handoffSchema,
+  emergencyAlerts: emergencyAlertSchema,
+  reports: reportSchema,
+  carePlans: carePlanSchema,
+  invoices: invoiceSchema,
+  feedback: feedbackSchema,
+  templates: templateSchema,
+  knowledge: knowledgeSchema,
+  agentRuns: agentRunSchema,
+  auditLog: auditEntrySchema,
+  jobs: jobSchema,
+} as const;
+export type EntityName = keyof typeof entitySchemas;
+export type Entities = { [Name in EntityName]: z.infer<(typeof entitySchemas)[Name]> };
+
+export type Clinic = Entities['clinics'];
+export type Doctor = Entities['doctors'];
+export type Patient = Entities['patients'];
+export type Consent = Entities['consents'];
+export type Conversation = Entities['conversations'];
+export type Message = Entities['messages'];
+export type Appointment = Entities['appointments'];
+export type Job = Entities['jobs'];
+
+export function newId(): string {
+  return crypto.randomUUID();
+}
