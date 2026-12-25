@@ -4,15 +4,15 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** mock AI provider and the AI second opinion (next steps 1).
+- **Working on:** agents screen, knowledge base, templates, privacy centre, logs, settings and onboarding (next steps 1).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
-2. Agents, knowledge base, templates, privacy centre, logs, settings and onboarding (phase 8).
+1. Agents, knowledge base, templates, privacy centre, logs, settings and onboarding (phase 8).
+2. PostgreSQL store, staff sign-in and worker (phase 9).
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts`.
 
@@ -46,13 +46,13 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Emergency replies, including Tele-MANAS
 - [x] Supervisor policies
 - [x] Pipeline uses `triageMessage` for every message (decision 10)
-- [ ] AI second opinion that can only raise an alert (decision 10)
+- [x] AI second opinion that can only raise an alert (decisions 10 and 22)
 
 ### Phase 4: first agents
 - [x] Message pipeline and tool runner
 - [x] Intent and entity parser, slot finder
 - [x] Safety, Front-desk, Scheduler and Supervisor agents
-- [ ] Mock AI provider
+- [x] Mock AI provider
 - [x] Scenario tests 1 (without the follow-up part), 3, 4, 6, 8
 
 ### Phase 5: demo screens
@@ -92,7 +92,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [ ] Worker app
 
 ### Phase 10: real adapters
-- [ ] Anthropic provider with fixture tests
+- [x] Anthropic provider with fixture tests, and `pnpm check:llm` (not run live yet: no API key)
 - [ ] WhatsApp Cloud channel with fixture tests
 - [ ] Email and SMS adapters
 - [ ] Integrations status screen and opt-in live checks

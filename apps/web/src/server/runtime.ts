@@ -5,6 +5,7 @@ import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import { parseEnv, type Env } from '@carecrew/config';
 import { AdjustableClock } from '@carecrew/core';
 import { DEMO_CLINIC_ID, seedDemo } from '@carecrew/demo';
+import { AnthropicLlmProvider, MockLlmProvider, type LlmProvider } from '@carecrew/llm';
 import { MockSmsSender } from '@carecrew/notify';
 import { PublicLinks } from '@carecrew/office';
 import { Cipher } from '@carecrew/security';
@@ -36,6 +37,11 @@ async function resumeClock(store: Store, clock: AdjustableClock): Promise<void> 
   if (latest && new Date(latest.createdAt) > clock.now()) clock.advanceTo(new Date(latest.createdAt));
 }
 
+function createLlm({ LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, USD_TO_INR }: Env): LlmProvider {
+  if (LLM_PROVIDER === 'mock' || ANTHROPIC_API_KEY === undefined) return new MockLlmProvider();
+  return new AnthropicLlmProvider({ apiKey: ANTHROPIC_API_KEY, model: ANTHROPIC_MODEL, usdToInr: USD_TO_INR });
+}
+
 async function start(): Promise<Runtime> {
   const env = parseEnv(process.env);
   if (env.STORE_PROVIDER !== 'json' || env.CHANNEL_PROVIDER !== 'simulated') {
@@ -45,7 +51,7 @@ async function start(): Promise<Runtime> {
   const store = await JsonFileStore.open(join(env.DATA_DIR ?? join(process.cwd(), '../../data'), 'store.enc'), cipher);
   const clock = new AdjustableClock();
   const demoSms = new MockSmsSender();
-  const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, appUrl: env.APP_URL, onError: logError };
+  const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, llm: createLlm(env), appUrl: env.APP_URL, onError: logError };
   if (env.DEMO_MODE) {
     await seedDemo(services);
     await resumeClock(store, clock);

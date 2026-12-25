@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "build": "turbo run build",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:llm": "node scripts/check-llm.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

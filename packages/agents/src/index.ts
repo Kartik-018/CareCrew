@@ -2,6 +2,7 @@ export { findBirthDate } from './answers';
 export * from './links';
 export { Outreach } from './outreach';
 export * from './pipeline';
+export { readMessage, type MessageToRead, type Reading } from './reading';
 export type { PipelineEvents, Services } from './services';
 export * from './specialists';
 export * from './tools';

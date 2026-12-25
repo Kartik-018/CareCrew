@@ -44,7 +44,7 @@ The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered
 - It blocks medicine names, doses, diagnoses, result interpretation, medical advice and reassurance.
 - It enforces consent, guardian consent, opt-out, the 24-hour reply window, template approval and identity checks.
 - Text written by a doctor or the clinic can be repeated only word for word.
-- Text written by AI may use only words and numbers found in approved wording or clinic records. One unknown word blocks it, and the fixed template is sent instead.
+- AI never writes a reply. It may add one friendly line above the fixed text, using only a short list of greeting and thank-you words. If any check fails, the line is dropped and the fixed text is sent.
 - Replies typed by staff are sent as written, but opt-out, consent and WhatsApp rules still apply.
 
 ### What covers the gap
@@ -52,9 +52,11 @@ The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered
 These are required behaviours of the message pipeline:
 
 1. Only a message that is clearly recognised as administrative gets an automatic answer. Anything else goes to a person.
-2. When a real AI provider is on, it gives a second opinion that can raise an alert. It can never lower or cancel one.
+2. When a real AI provider is on, it gives a second opinion on every message. It can raise an alert or send a message to the clinical inbox. It can never lower or cancel an alert. If it does not answer, the rules decide alone and the log says so.
 3. Every missed phrase found in use is added to `packages/safety/test/red-flags-variants.test.ts` before the rules are changed.
 
 `PROGRESS.md` shows which of these are built.
+
+The second opinion has been tested with scripted answers only, because no API key was available. `pnpm check:llm` tries it on invented messages with the real service. How many missed emergencies it catches has not been measured.
 
 Before use with real patients, a doctor should review the detector, its test messages and the emergency texts.

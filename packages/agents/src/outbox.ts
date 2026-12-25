@@ -1,5 +1,5 @@
 import { ageOn, DAY_MS, newId, type AgentId, type EventBus, type Message, type Pending, type TemplateUse } from '@carecrew/core';
-import { checkOutgoing, REPLY_WINDOW_MS, type OutgoingMessage, type PolicyId, type Verdict } from '@carecrew/safety';
+import { checkOutgoing, COURTESY_WORDS, isCourtesy, REPLY_WINDOW_MS, type OutgoingMessage, type PatientContext, type PolicyId, type Verdict } from '@carecrew/safety';
 import { maskText } from '@carecrew/security';
 import type { PipelineEvents, Services, Thread } from './services';
 import type { ToolRunner } from './tools';
@@ -17,6 +17,8 @@ export interface RunLog {
   decision: string;
   tools?: ToolRunner['calls'];
   violations?: Verdict['violations'];
+  /** Estimated cost of the AI call, if there was one. */
+  costPaise?: number;
 }
 
 export interface SendOptions {
@@ -31,6 +33,8 @@ export interface SendOptions {
   quotes?: { knowledgeIds?: readonly string[]; carePlanIds?: readonly string[] };
   /** The question this message asks. It starts waiting for an answer once the message is sent. */
   asks?: Pending;
+  /** A friendly line written by the AI. It is left out unless every check passes, and the fixed text never changes. */
+  opening?: string;
 }
 
 type Draft = Pick<OutgoingMessage, 'text' | 'asksGuardian'> & { source?: OutgoingMessage['source']; purpose?: OutgoingMessage['purpose'] };
@@ -58,7 +62,7 @@ export class Outbox {
     const outgoing: OutgoingMessage = { source: 'template', purpose: 'care', ...draft, format: useTemplate ? 'whatsapp_template' : 'free_form' };
 
     const agreed = await this.#consents(thread);
-    const verdict = checkOutgoing(outgoing, {
+    const context: PatientContext = {
       now,
       lastInboundAt: conversation.lastInboundAt === undefined ? undefined : new Date(conversation.lastInboundAt),
       optedOut: patient.optedOutAt !== undefined,
@@ -70,7 +74,8 @@ export class Outbox {
       templateApproved: template?.approval === 'approved',
       verbatim: plans.filter((plan) => plan?.patientId === patient.id).map((plan) => plan?.text ?? ''),
       published: [thread.clinic.consentTexts.guardian[patient.language], ...entries.map((entry) => entry?.body ?? '')],
-    });
+    };
+    const verdict = checkOutgoing(outgoing, context);
     const needsPerson = verdict.decision === 'needs_approval' || (verdict.decision === 'send' && setting?.autonomy === 'draft_only');
     if (needsPerson && author.kind === 'agent') {
       await store.approvals.insert({
@@ -88,6 +93,7 @@ export class Outbox {
       });
       await this.update(thread, { status: 'needs_staff' });
     } else if (verdict.decision === 'send') {
+      if (setting?.tone !== 'formal') outgoing.text = this.#withOpening(thread, options.opening, outgoing, context);
       await this.deliver(thread, author, outgoing.text, { template: useTemplate ? options.template : undefined, templateId: template?.id, clinical: options.clinical });
       if (options.asks) await this.update(thread, { pending: options.asks });
     } else if (author.kind === 'agent' && !verdict.violations.some((violation) => NO_CONTACT.includes(violation.policy))) {
@@ -150,8 +156,17 @@ export class Outbox {
       output: run.output === undefined ? undefined : mask(run.output),
       violations: run.violations ?? [],
       decision: run.decision,
-      costPaise: 0,
+      costPaise: run.costPaise ?? 0,
     });
+  }
+
+  /** The Supervisor checks the friendly line as AI text. If anything is wrong with it, only the fixed text is sent. */
+  #withOpening({ patient }: Thread, opening: string | undefined, outgoing: OutgoingMessage, context: PatientContext): string {
+    const line = opening?.replace(/\s+/g, ' ').trim();
+    if (!line || !isCourtesy(line, patient.language)) return outgoing.text;
+    const text = `${line}\n\n${outgoing.text}`;
+    const { decision } = checkOutgoing({ ...outgoing, text, source: 'ai' }, { ...context, approvedText: [outgoing.text, COURTESY_WORDS[patient.language]] });
+    return decision === 'send' ? text : outgoing.text;
   }
 
   async #askStaff(thread: Thread, verdict: Verdict): Promise<void> {

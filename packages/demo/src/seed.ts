@@ -1,6 +1,7 @@
 import { Pipeline, templateBody, TEMPLATES, type Outreach, type Services, type TemplateName } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Appointment, type Doctor } from '@carecrew/core';
+import { MockLlmProvider } from '@carecrew/llm';
 import { MockSmsSender } from '@carecrew/notify';
 import type { ClinicStore } from '@carecrew/store';
 import { demoClinics, demoName, demoPhone, type DemoClinic } from './clinics';
@@ -162,7 +163,7 @@ export async function seedDemo({ store, clock, cipher, appUrl }: Pick<Services, 
 
   const past = new AdjustableClock({ now: () => new Date(now.getTime() - 4 * DAY_MS) });
   const failures: unknown[] = [];
-  const mocks = { store, cipher, appUrl, channel: new SimulatedWhatsAppChannel(), sms: new MockSmsSender(), onError: (error: unknown) => failures.push(error) };
+  const mocks = { store, cipher, appUrl, channel: new SimulatedWhatsAppChannel(), sms: new MockSmsSender(), llm: new MockLlmProvider(), onError: (error: unknown) => failures.push(error) };
   const pipeline = new Pipeline({ ...mocks, clock: past });
   for (const { patient, hoursAgo, messages } of CONVERSATIONS) {
     await pipeline.queue.fastForward(past, new Date(now.getTime() - hoursAgo * HOUR_MS));

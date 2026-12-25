@@ -9,6 +9,7 @@
     "@carecrew/agents": "workspace:*",
     "@carecrew/channels": "workspace:*",
     "@carecrew/core": "workspace:*",
+    "@carecrew/llm": "workspace:*",
     "@carecrew/notify": "workspace:*",
     "@carecrew/security": "workspace:*",
     "@carecrew/store": "workspace:*"

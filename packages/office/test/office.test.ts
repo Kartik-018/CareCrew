@@ -3,6 +3,7 @@ import { Pipeline } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import { fixedClock, fromIst, HOUR_MS, type Role } from '@carecrew/core';
 import { DEMO_CLINIC_ID, demoPhone, sampleReport, seedDemo } from '@carecrew/demo';
+import { MockLlmProvider } from '@carecrew/llm';
 import { MockSmsSender } from '@carecrew/notify';
 import { AccessDenied, Cipher } from '@carecrew/security';
 import { InMemoryStore } from '@carecrew/store';
@@ -13,7 +14,7 @@ async function openOffice() {
   const clock = fixedClock(fromIst(2026, 12, 25, 15));
   const channel = new SimulatedWhatsAppChannel();
   const errors: unknown[] = [];
-  const services = { store, clock, channel, sms: new MockSmsSender(), cipher: new Cipher(Buffer.alloc(32, 7).toString('base64')), appUrl: 'http://localhost:3000', onError: (error: unknown) => errors.push(error) };
+  const services = { store, clock, channel, sms: new MockSmsSender(), llm: new MockLlmProvider(), cipher: new Cipher(Buffer.alloc(32, 7).toString('base64')), appUrl: 'http://localhost:3000', onError: (error: unknown) => errors.push(error) };
   await seedDemo(services);
   const pipeline = new Pipeline(services);
   const clinic = store.forClinic(DEMO_CLINIC_ID);

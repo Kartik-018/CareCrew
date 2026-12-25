@@ -26,6 +26,7 @@ export default async function EmergenciesPage() {
                 <Time at={alert.at} />
               </div>
               {alert.level === 'gentle' && <p className="text-sm font-medium">{t('emergencies.gentle')}</p>}
+              {alert.byAi && <p className="text-muted text-sm">{t('emergencies.byAi')}</p>}
               <blockquote className="my-3 text-lg">{alert.text}</blockquote>
               <div className="mb-4 flex flex-wrap gap-2">
                 <a href={`tel:${alert.patient.phone}`} className="button-primary">

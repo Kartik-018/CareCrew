@@ -56,7 +56,10 @@
     "opted_out": "Stopped all messages to this patient",
     "guidance_not_delivered": "Guidance could not be delivered",
     "failed": "Could not finish, so staff were asked to help",
-    "done": "Saved the answer"
+    "done": "Saved the answer",
+    "second_opinion_agrees": "Asked the AI for a second opinion. It found nothing more urgent",
+    "second_opinion_alert": "The AI check found something the rules missed and raised an alert",
+    "second_opinion_missing": "The AI check did not answer, so the fixed rules decided alone"
   },
   "scripts": {
     "booking": {
@@ -271,7 +274,8 @@
     "noneActive": "No open emergencies.",
     "banner": "{count, plural, one {# emergency needs someone now} other {# emergencies need someone now}}",
     "see": "Open emergency panel",
-    "gentle": "Past event, please check"
+    "gentle": "Past event, please check",
+    "byAi": "Found by the AI check, not by the fixed rules"
   },
   "links": {
     "endedTitle": "This link does not work any more",

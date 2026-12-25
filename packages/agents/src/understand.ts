@@ -71,7 +71,19 @@ const ownChild = c(
   'मेरे|मेरी|अपने|अपनी बेटे|बेटी|बच्चे|बच्ची',
 );
 
-const specialities: readonly (readonly [string, Concept])[] = [
+export const SPECIALITIES = [
+  'Dermatology',
+  'Paediatrics',
+  'Gynaecology',
+  'Cardiology',
+  'Orthopaedics',
+  'Dentistry',
+  'ENT',
+  'Ophthalmology',
+  'General Medicine',
+] as const;
+
+const specialities: readonly (readonly [(typeof SPECIALITIES)[number], Concept])[] = [
   ['Dermatology', c('dermat*|skin|twacha|चर्म|त्वचा|स्किन')],
   ['Paediatrics', c('paediatric*|pediatric*|child|bachcho|bachchon|बच्चों', 'baby|bachche ke|ka doctor')],
   ['Gynaecology', c('gynae*|gyne*|gyno*|obstetric*|स्त्री')],

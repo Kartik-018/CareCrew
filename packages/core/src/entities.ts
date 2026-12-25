@@ -225,6 +225,8 @@ export const emergencyAlertSchema = record({
   messageId: id,
   level: z.enum(['emergency', 'gentle']),
   categories: z.array(z.string()).min(1),
+  /** The rules raise most alerts. The AI second opinion can add one that they missed. */
+  raisedBy: z.enum(['rules', 'ai']).optional(),
   status: z.enum(['active', 'acknowledged', 'closed']),
   acknowledgedBy: id.optional(),
   acknowledgedAt: at.optional(),

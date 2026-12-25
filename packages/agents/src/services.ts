@@ -1,5 +1,6 @@
 import type { ChannelAdapter } from '@carecrew/channels';
 import type { Clinic, Clock, Conversation, EmergencyAlert, Feedback, Handoff, Job, Message, Patient } from '@carecrew/core';
+import type { LlmProvider } from '@carecrew/llm';
 import type { SmsSender } from '@carecrew/notify';
 import type { Cipher } from '@carecrew/security';
 import type { ClinicStore, Store } from '@carecrew/store';
@@ -10,6 +11,8 @@ export interface Services {
   clock: Clock;
   channel: ChannelAdapter;
   sms: SmsSender;
+  /** Gives a second opinion on each message. Everything works without its answer. */
+  llm: LlmProvider;
   cipher: Cipher;
   /** Public address of the app, used in links sent to patients. */
   appUrl: string;

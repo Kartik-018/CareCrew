@@ -1,5 +1,6 @@
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import { fixedClock, fromIst, type Doctor } from '@carecrew/core';
+import { MockLlmProvider, type LlmProvider } from '@carecrew/llm';
 import { MockSmsSender } from '@carecrew/notify';
 import { Cipher } from '@carecrew/security';
 import { InMemoryStore } from '@carecrew/store';
@@ -24,7 +25,7 @@ const doctor = (id: string, name: string, speciality: string): Doctor => ({
 });
 
 /** A synthetic clinic on Friday 25 December 2026 at 6 pm, with a phone to write from. */
-export async function openClinic() {
+export async function openClinic({ llm = new MockLlmProvider() }: { llm?: LlmProvider } = {}) {
   const memory = new InMemoryStore();
   const store = memory.forClinic(CLINIC);
   await store.clinics.insert({
@@ -52,7 +53,7 @@ export async function openClinic() {
   const channel = new SimulatedWhatsAppChannel();
   const errors: unknown[] = [];
   const sms = new MockSmsSender();
-  const services = { store: memory, clock, channel, sms, cipher, appUrl: 'https://carecrew.example', onError: (error: unknown) => errors.push(error) };
+  const services = { store: memory, clock, channel, sms, llm, cipher, appUrl: 'https://carecrew.example', onError: (error: unknown) => errors.push(error) };
   const pipeline = new Pipeline(services);
   let count = 0;
   /** Sends a message as the patient and returns only the new replies. */

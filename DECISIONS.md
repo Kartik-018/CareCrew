@@ -72,3 +72,22 @@ It goes only to a patient who has just answered the feedback question with 4 or 
 ## 21. A screen that refreshes itself is one view in the audit log
 
 Open screens reload every 10 seconds. Recording each reload would bury the real entries, so the same person seeing the same thing again within 10 minutes counts as one view. Badges and task counts are plain numbers and are not recorded. Changes, messages, refused attempts and opened files are always recorded.
+
+## 22. One AI call per message, and what it may change
+
+With a real AI provider on, each message that the rules did not call an emergency is read once by the AI. It fills in a small form and never writes a reply. The answer can only do this:
+
+- **Raise an alert.** It cannot lower or cancel one, and an emergency found by the rules does not wait for it.
+- **Send a message to the clinical inbox** that the rules would have answered.
+- **Name a simple request** that the rules did not understand, such as asking for the address. The patient gets the normal fixed reply, and a person still receives the message. Requests that cancel, change or stop something are never taken from the AI alone.
+- **Add a friendly line above the fixed reply**, using only a short list of thank-you and greeting words. The reply below it never changes, so the AI cannot alter a time, price or name. An AI that rewrote whole replies would sound warmer, but one changed word could turn "not confirmed" into "confirmed".
+
+If the AI is slow (8 seconds, tried twice), refuses or fails, the rules decide alone and the log says so.
+
+## 23. Claude Opus 5.6 by default, and what is sent to it
+
+`ANTHROPIC_MODEL` can be changed in `.env`. A smaller model costs less, but the AI is there to notice emergencies, so the default is the strongest Opus. Names, phone numbers, dates and links are masked first, and codes and dates of birth are removed. The health text itself is sent, because that is what must be read.
+
+This model keeps requests for 30 days. A clinic with a zero data retention agreement must use `claude-opus-5-5`. If the model declines a message, the API asks another Claude model in the same call.
+
+The second opinion also runs for patients who have opted out and for children whose guardian has not agreed yet, because an emergency matters more than the wait. The clinic's lawyer should confirm this before real use.

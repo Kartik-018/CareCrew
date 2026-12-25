@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AI_MODEL_NAMES, DEFAULT_AI_MODEL } from './models';
 
 const optionalText = z.string().trim().min(1).optional();
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -29,6 +30,9 @@ const envSchema = z.object({
 
   DATABASE_URL: optionalText,
   ANTHROPIC_API_KEY: optionalText,
+  ANTHROPIC_MODEL: z.enum(AI_MODEL_NAMES).default(DEFAULT_AI_MODEL),
+  /** Rupees per US dollar, used only to estimate the cost of AI. */
+  USD_TO_INR: z.coerce.number().positive().default(90),
   WHATSAPP_ACCESS_TOKEN: optionalText,
   WHATSAPP_PHONE_NUMBER_ID: optionalText,
   WHATSAPP_BUSINESS_ACCOUNT_ID: optionalText,

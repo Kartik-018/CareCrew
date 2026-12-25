@@ -248,7 +248,7 @@ export class Office extends Desk {
     await this.audit('update', 'approvals', approvalId, approval.patientId, 'Rejected');
   }
 
-  async emergencies(): Promise<{ id: string; conversationId: string; level: EmergencyAlert['level']; status: EmergencyAlert['status']; categories: string[]; patient: PatientSummary; text?: string; closingNote?: string; at: string }[]> {
+  async emergencies(): Promise<{ id: string; conversationId: string; level: EmergencyAlert['level']; status: EmergencyAlert['status']; categories: string[]; byAi: boolean; patient: PatientSummary; text?: string; closingNote?: string; at: string }[]> {
     await this.require('emergencies.handle', 'emergencyAlerts');
     const [alerts, patients] = await Promise.all([this.store.emergencyAlerts.list({ descending: true }), this.allPatients()]);
     const rows = await Promise.all(
@@ -263,6 +263,7 @@ export class Office extends Desk {
           level: alert.level,
           status: alert.status,
           categories: alert.categories,
+          byAi: alert.raisedBy === 'ai',
           // Whoever is there must be able to call the patient, so an open emergency shows full details to every role.
           patient: isOpen ? { id: patient.id, name: patient.name, phone: patient.phone } : this.summary(patient),
           text: isOpen || this.allows('clinical.view') ? message?.text : undefined,

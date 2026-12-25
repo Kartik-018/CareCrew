@@ -62,7 +62,7 @@ Rules that hold in every mode:
 
 1. The Safety agent runs before anything else, on the raw text, using rules only. No setting or AI output can skip it.
 2. All outgoing agent text passes the Supervisor. The only exceptions are the fixed emergency guidance and replies typed by staff, which are sent as written.
-3. The AI provider can suggest an intent or a wording. Its output is validated with zod, then checked by the same Supervisor. A failure or timeout falls back to the rules.
+3. The AI provider reads each message once. It can raise an alert, name a request and add a friendly line above the fixed reply. Its answer is validated with zod, and the line is checked by the same Supervisor. A failure or timeout falls back to the rules (decision 22).
 4. If the detector is unsure, the message is treated as an emergency.
 
 ## Agents and tools
