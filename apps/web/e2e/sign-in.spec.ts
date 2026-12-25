@@ -48,6 +48,8 @@ test('nobody sees the clinic without signing in', async ({ page }) => {
 test('a forgotten password is replaced with a link that works once', async ({ page, context }) => {
   await page.goto('/sign-in');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The page before also has a field called "Email".
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   await page.getByLabel('Email').fill('nurse@demo-clinic.example');
   await page.getByRole('button', { name: 'Send the link' }).click();
   await page.getByRole('link', { name: 'Open the demo inbox' }).click();
