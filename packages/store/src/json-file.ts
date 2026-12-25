@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Cipher } from '@carecrew/security';
 import { DiskFileStore } from './files';
+import { takeLock } from './lock';
 import { InMemoryStore, type Snapshot } from './memory';
 
 const CONTEXT = 'carecrew:json-store';
@@ -15,12 +16,13 @@ function parse(content: string): Partial<Snapshot> {
   return snapshot;
 }
 
-/** Zero-setup store for demo mode. The whole file is encrypted. Use it from one process only. */
+/** Zero-setup store for demo mode. The whole file is encrypted. Only one program can have it open. */
 export class JsonFileStore extends InMemoryStore {
   readonly #path: string;
   readonly #cipher: Cipher;
   #writing: Promise<void> = Promise.resolve();
   #queued: Promise<void> | undefined;
+  #release: () => Promise<void> = () => Promise.resolve();
 
   private constructor(path: string, cipher: Cipher) {
     super(new DiskFileStore(join(dirname(path), 'files'), cipher));
@@ -31,15 +33,26 @@ export class JsonFileStore extends InMemoryStore {
   static async open(path: string, cipher: Cipher): Promise<JsonFileStore> {
     const store = new JsonFileStore(path, cipher);
     await mkdir(dirname(path), { recursive: true });
-    let content: string | undefined;
+    store.#release = await takeLock(join(dirname(path), 'store.lock'));
     try {
-      content = await readFile(path, 'utf8');
+      store.restore(await store.#read());
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      await store.#release();
+      throw error;
+    }
+    return store;
+  }
+
+  async #read(): Promise<Partial<Snapshot>> {
+    let content: string;
+    try {
+      content = await readFile(this.#path, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+      throw error;
     }
     // A file that cannot be decrypted stops the app. Starting empty would overwrite the clinic's data.
-    if (content !== undefined) store.restore(parse(cipher.decrypt(content, CONTEXT)));
-    return store;
+    return parse(this.#cipher.decrypt(content, CONTEXT));
   }
 
   /** Resolves once the change is on disk. Changes made while a save is running share the next save. */
@@ -57,6 +70,7 @@ export class JsonFileStore extends InMemoryStore {
   override async close(): Promise<void> {
     await this.#queued;
     await this.#writing;
+    await this.#release();
   }
 
   /** Writes a new file and then swaps it in, so a crash cannot leave half a file. */

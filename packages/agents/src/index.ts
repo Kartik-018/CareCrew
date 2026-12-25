@@ -1,4 +1,5 @@
 export { findBirthDate } from './answers';
+export * from './clinic-defaults';
 export * from './links';
 export { Outreach } from './outreach';
 export * from './pipeline';

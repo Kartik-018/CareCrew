@@ -157,3 +157,10 @@ Better Auth keeps passwords and sessions (`packages/auth`). It never decides who
 - **Google sign-in is optional** (`GOOGLE_CLIENT_ID`) and works only for people on the staff list.
 - **Better Auth runs without database transactions.** A new session looks up the staff list on a second connection. Waiting for that inside a transaction stopped everything in a test.
 - **In the demo**, one click signs in as any role, all accounts share a published password, and staff emails appear on the Demo inbox page. None of this exists when `DEMO_MODE=false`.
+
+## 32. A real clinic never shares the app with the demo
+
+- **`pnpm clinic:create` makes a real clinic** with its first administrator and prints a link to choose a password. It works only with `DEMO_MODE=false`. There is no public sign-up page, because each installation belongs to one business.
+- **The app refuses to start as a real clinic while the demo clinics are still in its data.** Their staff share a published password, and their planned reminders would go out over the real WhatsApp number. `pnpm demo:remove` takes them out.
+- **A new clinic starts without opening hours and doctors**, so the agents cannot promise a visit before the set-up is done. Emergency help works from the first message. Templates start as drafts until WhatsApp approves them.
+- **Only one program can use the encrypted demo file.** A lock beside it (`store.lock`) stops a command from overwriting what the running app saves. A lock left by a crash ends after 45 seconds.

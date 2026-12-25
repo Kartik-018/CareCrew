@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@carecrew/config": "workspace:*",
+    "@carecrew/office": "workspace:*",
     "@carecrew/runtime": "workspace:*",
     "@carecrew/store": "workspace:*"
   },

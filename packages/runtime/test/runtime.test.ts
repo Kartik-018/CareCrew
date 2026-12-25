@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseEnv } from '@carecrew/config';
 import { HOUR_MS } from '@carecrew/core';
-import { DEMO_CLINIC_ID } from '@carecrew/demo';
-import { createRuntime, databaseUrl, projectRoot, startJobs, type Runtime } from '../src/index';
+import { DEMO_CLINIC_ID, DEMO_PASSWORD } from '@carecrew/demo';
+import { createClinic } from '@carecrew/office';
+import { createRuntime, databaseUrl, NotReadyError, projectRoot, removeDemo, startJobs, type Runtime } from '../src/index';
 
 const secrets = { ENCRYPTION_KEY: randomBytes(32).toString('base64'), AUTH_SECRET: 'x'.repeat(40) };
 const root = projectRoot(import.meta.dirname);
@@ -62,6 +63,26 @@ describe.each(settings)('the app on %s', (_name, extra) => {
     expect(await clinic().patients.list({ where: { phone: '+911000912345' } })).toEqual([]);
     expect(await clinic().patients.list()).not.toHaveLength(0);
     expect(Math.abs(runtime.clock.now().getTime() - Date.now())).toBeLessThan(5_000);
+  }, 60_000);
+});
+
+describe.each(settings)('a real clinic on %s', (name, extra) => {
+  it('never shares the app with the demo clinics', async () => {
+    const real = parseEnv({ ...secrets, ...extra(), DEMO_MODE: 'false' });
+    const start = () => createRuntime(real, root);
+    await expect(start()).rejects.toThrow(NotReadyError);
+    expect(await removeDemo(real, root)).toContain(DEMO_CLINIC_ID);
+    expect(await removeDemo(real, root)).toEqual([]);
+    const runtime = await start();
+    expect(await runtime.store.clinicIds()).toEqual([]);
+    // The demo password is public, so it must not open anything.
+    expect(await runtime.auth.signIn({ email: 'admin@demo-clinic.example', password: DEMO_PASSWORD, from: name })).toMatchObject({ ok: false });
+
+    const { clinicId, adminId } = await createClinic(runtime, { name: 'Real Example', kind: 'lab', city: 'City', address: 'Road 1', phone: '+911000000300', adminName: 'Uma Demo', adminEmail: 'uma@real.example' });
+    const { link } = await runtime.auth.invite(clinicId, adminId);
+    expect(await runtime.auth.setPassword(new URL(link ?? '').searchParams.get('token') ?? '', 'mango river 47 lamp')).toEqual({ ok: true });
+    expect(await runtime.auth.signIn({ email: 'uma@real.example', password: 'mango river 47 lamp', from: name })).toMatchObject({ ok: true });
+    await runtime.close();
   }, 60_000);
 });
 

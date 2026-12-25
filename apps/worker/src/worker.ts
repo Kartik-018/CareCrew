@@ -1,5 +1,5 @@
 import { EnvError, parseEnv } from '@carecrew/config';
-import { createRuntime, loadEnvFile, log, logError, startJobs } from '@carecrew/runtime';
+import { createRuntime, loadEnvFile, log, logError, NotReadyError, startJobs } from '@carecrew/runtime';
 
 /** Runs planned work, such as reminders, apart from the web app. Several can run at once: each job goes to one of them. */
 async function main(): Promise<void> {
@@ -24,7 +24,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  if (error instanceof EnvError) console.error(error.message);
+  if (error instanceof EnvError || error instanceof NotReadyError) console.error(error.message);
   else logError(error);
   process.exitCode = 1;
 });

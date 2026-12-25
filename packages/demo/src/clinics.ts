@@ -1,3 +1,4 @@
+import { defaultConsentTexts } from '@carecrew/agents';
 import type { Clinic, Doctor, Entities, Role } from '@carecrew/core';
 
 type Draft<T> = Omit<T, 'clinicId' | 'createdAt' | 'updatedAt'>;
@@ -11,23 +12,6 @@ export interface DemoClinic {
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6];
 const session = (start: string, end: string, days = WEEKDAYS) => days.map((weekday) => ({ weekday, hours: { start, end }, breaks: [] }));
-const consentTexts = (clinic: string) => ({
-  care: {
-    en: `${clinic} may send me messages about my appointments, reports, payments and follow-ups.`,
-    hi: `${clinic} मुझे अपॉइंटमेंट, रिपोर्ट, भुगतान और फ़ॉलो-अप के बारे में मैसेज भेज सकता है।`,
-    hinglish: `${clinic} mujhe appointment, report, payment aur follow-up ke messages bhej sakta hai.`,
-  },
-  marketing: {
-    en: `${clinic} may send me offers and news. I can stop at any time.`,
-    hi: `${clinic} मुझे ऑफ़र और खबरें भेज सकता है। मैं इसे कभी भी बंद कर सकता/सकती हूँ।`,
-    hinglish: `${clinic} mujhe offers aur news bhej sakta hai. Main ise kabhi bhi band kar sakta/sakti hoon.`,
-  },
-  guardian: {
-    en: `I am the parent or guardian of this patient and agree to receive messages about their care from ${clinic}.`,
-    hi: `मैं इस मरीज़ का/की माता-पिता या अभिभावक हूँ और ${clinic} से इनकी देखभाल के मैसेज पाने के लिए सहमत हूँ।`,
-    hinglish: `Main is patient ka/ki parent ya guardian hoon aur ${clinic} se inki care ke messages paane ke liye agree karta/karti hoon.`,
-  },
-});
 
 /** Invented clinics. Any likeness to a real clinic or person is accidental. */
 export const demoClinics: readonly DemoClinic[] = [
@@ -41,7 +25,7 @@ export const demoClinics: readonly DemoClinic[] = [
       phone: '+911000000100',
       emergencyNumbers: { ambulance: '108' },
       hours: WEEKDAYS.map((weekday) => ({ weekday, open: '09:00', close: '21:00' })),
-      consentTexts: consentTexts('Neem Tree Clinic'),
+      consentTexts: defaultConsentTexts('Neem Tree Clinic'),
       retentionDays: 1095,
       reviewLink: 'https://example.com/review/neem-tree',
     },
@@ -78,7 +62,7 @@ export const demoClinics: readonly DemoClinic[] = [
       phone: '+911000000200',
       emergencyNumbers: { ambulance: '108' },
       hours: [0, ...WEEKDAYS].map((weekday) => ({ weekday, open: '07:00', close: '20:00' })),
-      consentTexts: consentTexts('Clearview Diagnostics'),
+      consentTexts: defaultConsentTexts('Clearview Diagnostics'),
       retentionDays: 1095,
     },
     doctors: [

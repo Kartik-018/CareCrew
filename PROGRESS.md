@@ -4,15 +4,15 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** creating a real clinic (next steps 1).
+- **Working on:** real adapters (phase 10).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. A command that creates a real clinic with its first administrator, for use without the demo.
-2. WhatsApp, email and SMS adapters (phase 10).
+1. WhatsApp, email and SMS adapters (phase 10).
+2. Deployment files, security headers and `BROWSER_SETUP.md` (phase 11).
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
 
@@ -92,7 +92,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] The app switches to Postgres with `.env` (all browser tests also passed on a real server), and commands to migrate and seed
 - [x] Same repository suite on all three stores, on PGlite and on a real server in CI
 - [x] Staff sign-in, roles, password reset, invitations, optional Google sign-in (decision 31)
-- [ ] Command to create a real clinic
+- [x] Command to create a real clinic, and a browser test of the app with demo mode off (decision 32)
 - [x] Worker app, and `packages/runtime` shared with the web app
 
 ### Phase 10: real adapters
@@ -142,6 +142,8 @@ Run `corepack enable` once, then:
 | `pnpm build` | Production build |
 | `pnpm db:migrate` | Create or update the PostgreSQL tables |
 | `pnpm db:seed` | Fill an empty database with the demo clinics |
+| `pnpm clinic:create` | Create a real clinic and its first administrator (`DEMO_MODE=false`) |
+| `pnpm demo:remove` | Take the demo clinics out before a real clinic starts (`DEMO_MODE=false`) |
 | `pnpm worker` | Run planned work apart from the web app (`JOB_RUNNER=worker`) |
 | `pnpm db:generate` | Write the next SQL migration after a change to `packages/store/src/postgres/schema.ts` |
 | `pnpm test:e2e` | Browser tests against the production build (run `pnpm build` first) |

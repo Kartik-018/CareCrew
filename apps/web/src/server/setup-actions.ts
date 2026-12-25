@@ -2,9 +2,9 @@
 
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import { AGENT_IDS, ROLES } from '@carecrew/core';
+import { AGENT_IDS, phoneInput, ROLES } from '@carecrew/core';
 import { LogDesk, PrivacyDesk, SetupDesk } from '@carecrew/office';
-import { at, explain, phoneNumber, rupees, text, type DeskResult } from './changes';
+import { at, explain, rupees, text, type DeskResult } from './changes';
 import { getRuntime } from './runtime';
 import { currentStaff, getDesk } from './staff';
 
@@ -69,7 +69,7 @@ export async function saveClinic(form: FormData): Promise<DeskResult> {
       name: text(form, 'name') ?? '',
       city: text(form, 'city') ?? '',
       address: text(form, 'address') ?? '',
-      phone: phoneNumber.parse(text(form, 'phone')),
+      phone: phoneInput.parse(text(form, 'phone')),
       emergencyNumbers: { emergency: text(form, 'emergency'), ambulance: text(form, 'ambulance') },
       hours: listFrom(form, 'hours', weekHours).map(({ weekday, start, end }) => ({ weekday, open: start, close: end })),
       reviewLink: z.url({ protocol: /^https$/ }).optional().parse(text(form, 'reviewLink')),

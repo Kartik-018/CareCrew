@@ -2,7 +2,7 @@ import { CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { formatRupees } from '@carecrew/agents';
-import { StaffAssistant, type TaskName } from '@carecrew/office';
+import { SetupDesk, StaffAssistant, type TaskName } from '@carecrew/office';
 import { AgentIcon, CrewSteps } from '@/components/crew-steps';
 import { PageTitle } from '@/components/page-parts';
 import { formatter } from '@/components/format';
@@ -24,6 +24,7 @@ export default async function HomePage() {
   const [assistant, t, locale] = await Promise.all([getDesk(StaffAssistant), getTranslations(), getLocale()]);
   const [brief, steps, metrics] = await Promise.all([assistant.brief(), assistant.activity(), assistant.allows('metrics.view') ? assistant.metrics() : undefined]);
   const { visits, money } = brief;
+  const setUp = assistant.allows('clinic.manage') ? Object.values(await (await getDesk(SetupDesk)).progress()) : [];
   const time = formatter(locale, { hour: 'numeric', minute: '2-digit' });
   const reply = metrics?.medianFirstReply;
   const numbers = metrics && [
@@ -54,6 +55,19 @@ export default async function HomePage() {
   return (
     <>
       <PageTitle title={t('nav.home')} />
+      {setUp.includes(false) && (
+        <section aria-labelledby="set-up" className="card mb-6 flex flex-wrap items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 id="set-up" className="text-lg font-semibold">
+              {t('home.setUpTitle')}
+            </h2>
+            <p className="text-muted">{t('home.setUpText', { done: setUp.filter(Boolean).length, all: setUp.length })}</p>
+          </div>
+          <Link href="/onboarding" className="button-primary">
+            {t('home.setUpOpen')}
+          </Link>
+        </section>
+      )}
       {brief.isOn && (
         <section aria-labelledby="brief" className="card border-l-accent flex gap-4 border-l-4">
           <AgentIcon agent="staff_assistant" />

@@ -18,6 +18,8 @@
     "worker": "tsx apps/worker/src/worker.ts",
     "db:migrate": "tsx apps/worker/src/cli.ts migrate",
     "db:seed": "tsx apps/worker/src/cli.ts seed",
+    "clinic:create": "tsx apps/worker/src/cli.ts create-clinic",
+    "demo:remove": "tsx apps/worker/src/cli.ts remove-demo",
     "db:generate": "pnpm --filter @carecrew/store exec drizzle-kit generate",
     "check:llm": "node scripts/check-llm.mjs"
   },

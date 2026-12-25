@@ -2,8 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { phoneInput } from '@carecrew/core';
 import { BillDesk, CareDesk, FeedbackDesk, OfficeProblem, PatientDesk, ReportDesk, VisitDesk } from '@carecrew/office';
-import { at, atAndTell, istTime, phoneNumber, text, type DeskResult } from './changes';
+import { at, atAndTell, istTime, text, type DeskResult } from './changes';
 import { getDesk } from './staff';
 
 async function fileFrom(form: FormData): Promise<Uint8Array> {
@@ -19,12 +20,12 @@ export async function findPatients(query: string): Promise<{ id: string; name: s
 
 const patientForm = z.object({
   name: z.string().min(2).max(100),
-  phone: phoneNumber,
+  phone: phoneInput,
   dateOfBirth: z.iso.date().optional(),
   language: z.enum(['en', 'hi', 'hinglish']),
   insurer: z.string().max(100).optional(),
   guardianName: z.string().max(100).optional(),
-  guardianPhone: phoneNumber.optional(),
+  guardianPhone: phoneInput.optional(),
 });
 function patientFrom(form: FormData) {
   const { guardianName, guardianPhone, ...details } = patientForm.parse(Object.fromEntries(Object.keys(patientForm.shape).map((name) => [name, text(form, name)])));

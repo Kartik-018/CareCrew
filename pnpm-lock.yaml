@@ -129,6 +129,9 @@ importers:
       '@carecrew/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@carecrew/office':
+        specifier: workspace:*
+        version: link:../../packages/office
       '@carecrew/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime

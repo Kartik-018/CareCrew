@@ -30,6 +30,7 @@ describe('JsonFileStore file', () => {
     expect(content).not.toMatch(/Demo|9000000001|patients/);
     const second = await JsonFileStore.open(path, cipher);
     expect(await second.forClinic('c1').patients.list()).toHaveLength(50);
+    await second.close();
     expect(await readdir(join(path, '..'))).toEqual(['store.enc']);
   });
 

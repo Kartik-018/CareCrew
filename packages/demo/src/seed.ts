@@ -1,6 +1,6 @@
-import { Pipeline, templateBody, TEMPLATES, type Outreach, type Services, type TemplateName } from '@carecrew/agents';
+import { addDefaults, Pipeline, type Outreach, type Services } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
-import { AdjustableClock, AGENT_IDS, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type AgentId, type Appointment, type Doctor } from '@carecrew/core';
+import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Appointment, type Doctor } from '@carecrew/core';
 import { MockLlmProvider } from '@carecrew/llm';
 import { MockSmsSender } from '@carecrew/notify';
 import type { ClinicStore } from '@carecrew/store';
@@ -26,8 +26,6 @@ const CONVERSATIONS: readonly { patient: number; hoursAgo: number; messages: rea
 ];
 const PATIENTS_PER_CLINIC = [30, 10];
 const VISITS_TODAY = 4;
-/** Reports and Billing send private links on their own here, because the identity check already protects them. */
-const FULL_AUTO: readonly AgentId[] = ['safety', 'supervisor', 'reports', 'billing'];
 
 async function setUpClinic(store: ClinicStore, demo: DemoClinic, createdAt: string): Promise<void> {
   const clinicId = demo.clinic.id;
@@ -38,14 +36,8 @@ async function setUpClinic(store: ClinicStore, demo: DemoClinic, createdAt: stri
     await store.staff.insert({ ...stamp, id: `${clinicId}-${role}`, name, role, doctorId, email: `${role}@${clinicId}.example`, onDuty: role !== 'admin', active: true });
   }
   for (const entry of demo.knowledge) await store.knowledge.insert({ ...entry, ...stamp, id: newId() });
-  for (const agent of AGENT_IDS) {
-    await store.agentSettings.insert({ ...stamp, id: `${clinicId}-${agent}`, agent, enabled: true, autonomy: FULL_AUTO.includes(agent) ? 'full_auto' : 'auto_safe', tone: 'warm' });
-  }
-  for (const name of Object.keys(TEMPLATES) as TemplateName[]) {
-    for (const language of ['en', 'hi', 'hinglish'] as const) {
-      await store.templates.insert({ ...stamp, id: newId(), name, language, category: 'utility', body: templateBody(name, language), approval: 'approved' });
-    }
-  }
+  // Reports and Billing send private links on their own here, because the identity check already protects them.
+  await addDefaults(store, stamp, { fullAuto: ['reports', 'billing'], approval: 'approved' });
 }
 
 interface Setup {

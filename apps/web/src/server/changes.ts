@@ -59,8 +59,5 @@ export function istTime(date: string | undefined, time: string | undefined): str
   return fromIst(...(parts as [number, number, number, number, number])).toISOString();
 }
 
-/** Indian numbers can be typed without the country code. */
-export const phoneNumber = z.string().transform((value) => value.replace(/[\s-]/g, '')).transform((value) => (/^\d{10}$/.test(value) ? `+91${value}` : value)).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/));
-
 /** Rupees typed by a person, in paise. */
 export const rupees = z.coerce.number().nonnegative().max(10_000_000).transform((value) => Math.round(value * 100));

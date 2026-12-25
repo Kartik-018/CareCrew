@@ -12,6 +12,9 @@ import { copyClinic, InMemoryStore, type Store } from '@carecrew/store';
 import { logError } from './log';
 import { openStore, projectRoot } from './settings';
 
+/** Something the person who installs CareCrew has to do first. The message says what. */
+export class NotReadyError extends Error {}
+
 /** Everything the web app and the worker need, made from the settings in `.env`. */
 export interface Runtime {
   env: Env;
@@ -51,6 +54,20 @@ async function fillWithDemo(services: Services): Promise<void> {
   for (const clinicId of await fresh.clinicIds()) await copyClinic(fresh, services.store, clinicId);
 }
 
+const demoClinicsIn = async (store: Store): Promise<string[]> => (await store.clinicIds()).filter((id) => DEMO_CLINIC_IDS.includes(id));
+
+/** Takes the invented clinics out before a real clinic starts. Returns their ids. Their staff can no longer sign in. */
+export async function removeDemo(env: Env, root: string = projectRoot()): Promise<string[]> {
+  const store = await openStore(env, new Cipher(env.ENCRYPTION_KEY), root);
+  try {
+    const ids = await demoClinicsIn(store);
+    for (const id of ids) await copyClinic(new InMemoryStore(), store, id);
+    return ids;
+  } finally {
+    await store.close();
+  }
+}
+
 function createLlm({ LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, USD_TO_INR }: Env): LlmProvider {
   if (LLM_PROVIDER === 'mock' || ANTHROPIC_API_KEY === undefined) return new MockLlmProvider();
   return new AnthropicLlmProvider({ apiKey: ANTHROPIC_API_KEY, model: ANTHROPIC_MODEL, usdToInr: USD_TO_INR });
@@ -62,6 +79,10 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
   }
   const cipher = new Cipher(env.ENCRYPTION_KEY);
   const store = await openStore(env, cipher, root);
+  if (!env.DEMO_MODE && (await demoClinicsIn(store)).length > 0) {
+    await store.close();
+    throw new NotReadyError('This data still holds the invented demo clinics. Run "pnpm demo:remove" once, or choose an empty database or DATA_DIR in .env');
+  }
   const clock = new AdjustableClock();
   const [demoSms, demoEmail] = [new MockSmsSender(), new MockEmailSender()];
   const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, llm: createLlm(env), appUrl: env.APP_URL, onError: logError };

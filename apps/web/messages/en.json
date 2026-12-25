@@ -253,7 +253,10 @@
     "collected": "Collected after a reminder",
     "reviews": "Public reviews requested",
     "complaints": "Complaints caught privately",
-    "emergencies": "Emergencies found and passed to staff"
+    "emergencies": "Emergencies found and passed to staff",
+    "setUpTitle": "Get your clinic ready",
+    "setUpText": "{done} of {all} steps done. Your crew needs the rest before it can help patients well.",
+    "setUpOpen": "Open the set-up guide"
   },
   "clinical": {
     "intro": "Medical questions from patients. Your answer is sent exactly as you write it.",
