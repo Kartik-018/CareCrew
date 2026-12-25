@@ -57,6 +57,33 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/security:
+    dependencies:
+      '@carecrew/config':
+        specifier: workspace:*
+        version: link:../config
+      '@carecrew/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/store:
+    dependencies:
+      '@carecrew/config':
+        specifier: workspace:*
+        version: link:../config
+      '@carecrew/core':
+        specifier: workspace:*
+        version: link:../core
+      '@carecrew/security':
+        specifier: workspace:*
+        version: link:../security
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
 packages:
 
   '@cacheable/memory@2.2.2':

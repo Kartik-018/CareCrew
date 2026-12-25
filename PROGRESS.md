@@ -4,7 +4,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** `packages/security` and `packages/store` (phase 1 items that the agents need).
+- **Working on:** phase 4: intent and entity parser, tool runner, orchestrator, first agents.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
@@ -26,8 +26,9 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [x] Environment validation and brand config
 - [ ] Design system, layout shell, fonts, light and dark themes
 - [ ] English and Hindi UI
-- [ ] Encrypted JSON store for demo mode
-- [ ] Access control, audit log, masking
+- [x] Encrypted JSON store for demo mode (and in-memory store, same test suite)
+- [x] Access control and masking
+- [ ] Audit log written by every read, change and export of patient data
 - [ ] Synthetic demo data
 
 ### Phase 2: core

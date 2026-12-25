@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Appointment, Job, Message, Patient } from '@carecrew/core';
+import { ConflictError, NotFoundError, type Store } from '../src/index';
+
+const time = '2026-12-25T12:00:00.000Z';
+const base = (id: string, clinicId = 'c1') => ({ id, clinicId, createdAt: time, updatedAt: time });
+export const patient = (id: string, extra: Partial<Patient> = {}): Patient => ({
+  ...base(id),
+  name: `Demo ${id}`,
+  phone: '+919000000001',
+  language: 'hinglish',
+  ...extra,
+});
+const appointment = (id: string, extra: Partial<Appointment> = {}): Appointment => ({
+  ...base(id),
+  patientId: 'p1',
+  doctorId: 'd1',
+  startsAt: '2026-12-26T12:00:00.000Z',
+  endsAt: '2026-12-26T12:15:00.000Z',
+  token: 1,
+  status: 'booked',
+  visitType: 'new',
+  ...extra,
+});
+const job = (id: string, extra: Partial<Job> = {}): Job => ({ ...base(id), type: 'remind', payload: {}, runAt: time, attempts: 0, status: 'waiting', ...extra });
+
+/** Every store must pass this same suite. */
+export function repositorySuite(name: string, open: () => Promise<Store>): void {
+  describe(`${name}: repository suite`, () => {
+    let store: Store;
+    beforeEach(async () => {
+      store = await open();
+    });
+    afterEach(() => store.close());
+
+    it('saves, reads, changes and deletes a record', async () => {
+      const { patients } = store.forClinic('c1');
+      await patients.insert(patient('p1', { insurer: 'Demo Insurance' }));
+      expect(await patients.get('p1')).toEqual(patient('p1', { insurer: 'Demo Insurance' }));
+      const changed = await patients.update('p1', { name: 'नया नाम', insurer: undefined });
+      expect(changed.name).toBe('नया नाम');
+      expect(changed.insurer).toBeUndefined();
+      expect(await patients.delete('p1')).toBe(true);
+      expect(await patients.delete('p1')).toBe(false);
+      expect(await patients.get('p1')).toBeUndefined();
+    });
+
+    it('never shows or changes another clinic', async () => {
+      await store.forClinic('c1').patients.insert(patient('p1'));
+      const other = store.forClinic('c2').patients;
+      expect(await other.get('p1')).toBeUndefined();
+      expect(await other.list()).toEqual([]);
+      expect(await other.delete('p1')).toBe(false);
+      await expect(other.update('p1', { name: 'x' })).rejects.toThrow(NotFoundError);
+      await expect(other.insert(patient('p2'))).rejects.toThrow();
+      expect(await store.forClinic('c1').patients.get('p1')).toBeDefined();
+    });
+
+    it('filters, sorts and limits', async () => {
+      const { patients } = store.forClinic('c1');
+      await patients.insert(patient('p1', { name: 'C', language: 'en' }));
+      await patients.insert(patient('p2', { name: 'A', phone: '+919000000002' }));
+      await patients.insert(patient('p3', { name: 'B' }));
+      const names = async (options: Parameters<typeof patients.list>[0]) => (await patients.list(options)).map((p) => p.name);
+      expect(await names({ orderBy: 'name' })).toEqual(['A', 'B', 'C']);
+      expect(await names({ orderBy: 'name', descending: true, limit: 2 })).toEqual(['C', 'B']);
+      expect(await names({ where: { phone: '+919000000002' } })).toEqual(['A']);
+      expect(await names({ where: { language: 'hinglish' }, orderBy: 'name' })).toEqual(['A', 'B']);
+    });
+
+    it('returns copies, so callers cannot change stored data by accident', async () => {
+      const { patients } = store.forClinic('c1');
+      await patients.insert(patient('p1'));
+      const copy = await patients.get('p1');
+      copy!.name = 'changed';
+      expect((await patients.get('p1'))?.name).toBe('Demo p1');
+    });
+
+    it('rejects invalid records', async () => {
+      await expect(store.forClinic('c1').patients.insert(patient('p1', { phone: '12345' }))).rejects.toThrow();
+      expect(await store.forClinic('c1').patients.list()).toEqual([]);
+    });
+
+    it('never books one doctor twice at the same time, even in parallel', async () => {
+      const { appointments } = store.forClinic('c1');
+      const results = await Promise.allSettled([appointments.insert(appointment('a1')), appointments.insert(appointment('a2'))]);
+      expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+      const failed = results.find((result) => result.status === 'rejected');
+      expect(failed?.reason).toBeInstanceOf(ConflictError);
+      const [booked] = await appointments.list();
+      await appointments.update(booked!.id, { status: 'cancelled' });
+      await appointments.insert(appointment('a3'));
+    });
+
+    it('ignores the same incoming WhatsApp message the second time', async () => {
+      const { messages } = store.forClinic('c1');
+      const message: Message = { ...base('m1'), conversationId: 'v1', patientId: 'p1', direction: 'inbound', author: { kind: 'patient' }, text: 'Hi', status: 'received', sentAt: time, externalId: 'wamid.1' };
+      await messages.insert(message);
+      await expect(messages.insert({ ...message, id: 'm2' })).rejects.toThrow(ConflictError);
+    });
+
+    it('hands each due job to one worker, earliest first', async () => {
+      await store.jobs.insert(job('late', { runAt: '2026-12-25T11:59:00.000Z' }));
+      await store.jobs.insert(job('early', { runAt: '2026-12-25T11:00:00.000Z', clinicId: 'c2' }));
+      await store.jobs.insert(job('future', { runAt: '2026-12-26T00:00:00.000Z' }));
+      const now = new Date(time);
+      const lock = new Date('2026-12-25T12:05:00.000Z');
+      const claimed = await Promise.all([store.jobs.claim(now, lock), store.jobs.claim(now, lock), store.jobs.claim(now, lock)]);
+      expect(claimed.map((j) => j?.id).filter(Boolean).sort()).toEqual(['early', 'late']);
+      expect(await store.jobs.nextRunAt()).toEqual(new Date('2026-12-26T00:00:00.000Z'));
+      expect((await store.jobs.claim(lock, new Date('2026-12-25T12:10:00.000Z')))?.id).toBe('early');
+    });
+
+    it('finds a waiting job by key within one clinic', async () => {
+      await store.jobs.insert(job('j1', { key: 'reminder:a1' }));
+      expect((await store.jobs.waitingByKey('c1', 'reminder:a1'))?.id).toBe('j1');
+      expect(await store.jobs.waitingByKey('c2', 'reminder:a1')).toBeUndefined();
+      await store.jobs.update(job('j1', { key: 'reminder:a1', status: 'done' }));
+      expect(await store.jobs.waitingByKey('c1', 'reminder:a1')).toBeUndefined();
+    });
+  });
+}

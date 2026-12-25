@@ -1,0 +1,47 @@
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Cipher } from '@carecrew/security';
+import { InMemoryStore, JsonFileStore } from '../src/index';
+import { patient, repositorySuite } from './repository-suite';
+
+const cipher = new Cipher(randomBytes(32).toString('base64'));
+let folder: string;
+let count = 0;
+const newPath = () => join(folder, String(++count), 'store.enc');
+
+beforeAll(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'carecrew-store-'));
+});
+afterAll(() => rm(folder, { recursive: true, force: true }));
+
+repositorySuite('InMemoryStore', () => Promise.resolve(new InMemoryStore()));
+repositorySuite('JsonFileStore', () => JsonFileStore.open(newPath(), cipher));
+
+describe('JsonFileStore file', () => {
+  it('keeps data after a restart and stores nothing readable', async () => {
+    const path = newPath();
+    const first = await JsonFileStore.open(path, cipher);
+    await Promise.all(Array.from({ length: 50 }, (_, index) => first.forClinic('c1').patients.insert(patient(`p${index}`))));
+    await first.close();
+    const content = await readFile(path, 'utf8');
+    expect(content).not.toMatch(/Demo|9000000001|patients/);
+    const second = await JsonFileStore.open(path, cipher);
+    expect(await second.forClinic('c1').patients.list()).toHaveLength(50);
+    expect(await readdir(join(path, '..'))).toEqual(['store.enc']);
+  });
+
+  it('refuses to open a damaged file or use the wrong key, and leaves the file alone', async () => {
+    const path = newPath();
+    const store = await JsonFileStore.open(path, cipher);
+    await store.forClinic('c1').patients.insert(patient('p1'));
+    await store.close();
+    const before = await readFile(path, 'utf8');
+    await expect(JsonFileStore.open(path, new Cipher(randomBytes(32).toString('base64')))).rejects.toThrow();
+    expect(await readFile(path, 'utf8')).toBe(before);
+    await writeFile(path, 'damaged');
+    await expect(JsonFileStore.open(path, cipher)).rejects.toThrow();
+  });
+});
