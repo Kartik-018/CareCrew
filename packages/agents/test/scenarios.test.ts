@@ -64,10 +64,10 @@ describe('scenario 1: booking in Hinglish', () => {
 
   it('offers other times when the chosen one has just been taken', async () => {
     const { say, store } = await openClinic();
-    await say('kal shaam skin doctor ka appointment chahiye', '+919000000001');
-    await say('kal shaam skin doctor ka appointment chahiye', '+919000000002');
-    await say('1', '+919000000001');
-    expect((await say('1', '+919000000002'))[0]).toMatch(/book ho gaya[\s\S]*1\. /);
+    await say('kal shaam skin doctor ka appointment chahiye', '+911000000001');
+    await say('kal shaam skin doctor ka appointment chahiye', '+911000000002');
+    await say('1', '+911000000001');
+    expect((await say('1', '+911000000002'))[0]).toMatch(/book ho gaya[\s\S]*1\. /);
     expect(await store.appointments.list()).toHaveLength(1);
   });
 });
@@ -121,7 +121,7 @@ describe('scenarios 3 and 4: emergencies', () => {
     await say('STOP');
     expect((await say('chest pain'))[0]).toContain('112');
     channel.failNext = 1;
-    await say('chest pain', '+919000000002');
+    await say('chest pain', '+911000000002');
     expect(await store.emergencyAlerts.list()).toHaveLength(2);
     expect((await store.agentRuns.list()).map((run) => run.decision)).toContain('guidance_not_delivered');
   });

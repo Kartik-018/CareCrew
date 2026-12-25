@@ -21,6 +21,7 @@ import { createLink } from './links';
 import type { Outbox, SendOptions } from './outbox';
 import type { Services, Thread } from './services';
 import { languageFor } from './settings';
+import { TemplateSync } from './template-sync';
 import { fillTemplate } from './templates';
 import { announceFreeSlot, cancelReminders, FORM_LINK_MS, nextToken, scheduleReminders } from './tools';
 import { formatDay, formatRupees, formatTime, TEMPLATES, templateText, wording, type TemplateName } from './wording';
@@ -35,6 +36,7 @@ const PAYMENT_REMINDER_GAP_MS = 7 * DAY_MS;
 const MAX_PAYMENT_REMINDERS = 3;
 const PAYMENT_LINK_MS = 7 * DAY_MS;
 const CLEAN_UP_HOUR = 3;
+const TEMPLATE_CHECK_HOUR = 9;
 
 /** Messages the clinic starts: reminders, notices and offers. Each one still goes through the Supervisor. */
 export class Outreach {
@@ -58,6 +60,7 @@ export class Outreach {
       waitlist_fill: (job) => outreach().#fillFromWaitlist(job),
       waitlist_expire: (job) => outreach().#expireOffer(job),
       clean_up: (job) => outreach().#cleanUp(job),
+      check_templates: (job) => outreach().#checkTemplates(job),
     };
   }
 
@@ -195,6 +198,18 @@ export class Outreach {
   /** Removes old records every night, as the clinic's retention setting says. */
   async scheduleCleanUp(clinicId: string): Promise<void> {
     await this.#queue.add({ clinicId, type: 'clean_up', payload: {}, runAt: istDayAt(this.#now(), 1, CLEAN_UP_HOUR), key: 'clean_up' });
+  }
+
+  /** WhatsApp also tells us about its decisions, but a missed message must not leave a template waiting for ever. */
+  async scheduleTemplateCheck(clinicId: string): Promise<void> {
+    if (this.#services.templates) await this.#queue.add({ clinicId, type: 'check_templates', payload: {}, runAt: istDayAt(this.#now(), 1, TEMPLATE_CHECK_HOUR), key: 'check_templates' });
+  }
+
+  async #checkTemplates({ clinicId }: Job): Promise<void> {
+    const sync = TemplateSync.from(this.#services);
+    await sync?.submit(clinicId, 'proposed');
+    await sync?.refresh(clinicId);
+    await this.scheduleTemplateCheck(clinicId);
   }
 
   #now(): Date {

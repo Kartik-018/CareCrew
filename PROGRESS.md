@@ -98,10 +98,10 @@ Staff screens read and change patient data only through `packages/office`, which
 ### Phase 10: real adapters
 - [x] Anthropic provider with fixture tests, and `pnpm check:llm` (not run live yet: no API key)
 - [x] WhatsApp Cloud channel, webhook reader and delivery tracking, with fixture tests
-- [ ] WhatsApp webhook route, template sync and set-up in the running app
-- [ ] Email and SMS adapters
+- [x] WhatsApp webhook route, template sync and set-up in the running app (decision 34), with a browser test that plays WhatsApp
+- [x] Email (SMTP) and SMS (MSG91) adapters, and an interface for a payment service
 - [x] Integrations status screen
-- [ ] Opt-in live checks for each service
+- [x] Opt-in live checks for each service (none run live yet: no keys)
 
 ### Phase 11: deployment
 - [ ] Dockerfile, compose file, devcontainer, health check
@@ -120,6 +120,9 @@ Staff screens read and change patient data only through `packages/office`, which
 ## Known issues and open questions
 
 - **Do not put the app on the internet yet.** Security headers and limits on the public pages come in phase 11.
+- **For Kartik to decide: review requests.** The brief asks for a Google review only from happy patients. [Google's rules](https://support.google.com/contributionpolicy/answer/7400114?hl=en) do not allow a business to "selectively solicit positive reviews from customers", and a clinic could lose its reviews. Asking every patient would follow the rules.
+- Staff can see that a patient sent a voice message or a photo, but cannot open it in CareCrew yet. They ask the patient, or call.
+- WhatsApp, SMS, email and the AI service have only been tested against recorded answers. Run the live checks once keys exist.
 - Google sign-in has not been tried with a real Google account, because no keys exist yet.
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
 - The Connections screen links to `BROWSER_SETUP.md`, which is written in phase 11. Its headings must be `whatsapp`, `ai`, `database`, `sms`, `email` and `payments`.
@@ -146,11 +149,13 @@ Run `corepack enable` once, then:
 | `pnpm clinic:create` | Create a real clinic and its first administrator (`DEMO_MODE=false`) |
 | `pnpm demo:remove` | Take the demo clinics out before a real clinic starts (`DEMO_MODE=false`) |
 | `pnpm worker` | Run planned work apart from the web app (`JOB_RUNNER=worker`) |
+| `pnpm templates:sync` | Send message templates to WhatsApp and read its decisions |
+| `pnpm check:llm`, `check:whatsapp`, `check:email`, `check:sms` | Check a real service with the keys in `.env`. Add `--to` for a test message |
 | `pnpm db:generate` | Write the next SQL migration after a change to `packages/store/src/postgres/schema.ts` |
 | `pnpm test:e2e` | Browser tests against the production build (run `pnpm build` first) |
 
 To sign in to the demo, choose a role on the first page. The accounts are also `receptionist@demo-clinic.example` (or `nurse`, `doctor`, `billing`, `manager`, `admin`) with the password `neem-tree-demo`.
 
-To reset the demo, open Settings, then Data and backup, and choose "Start again". If the app does not start, stop it and delete `data/store.enc`.
+To reset the demo, open Settings, then Data and backup, and choose "Start again". Data from an older version is set aside by itself (decision 34).
 
 Do not run `pnpm setup` or `pnpm doctor` without `run`: those are pnpm's own commands. See decision 8.

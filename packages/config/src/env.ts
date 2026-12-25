@@ -43,14 +43,17 @@ const envSchema = z.object({
   WHATSAPP_BUSINESS_ACCOUNT_ID: optionalText,
   WHATSAPP_APP_SECRET: optionalText,
   WHATSAPP_VERIFY_TOKEN: optionalText,
+  /** Which clinic the WhatsApp number belongs to. Needed only when there are several clinics. */
+  WHATSAPP_CLINIC_ID: optionalText,
   SMTP_HOST: optionalText,
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   SMTP_USER: optionalText,
   SMTP_PASSWORD: optionalText,
   EMAIL_FROM: optionalText,
   MSG91_AUTH_KEY: optionalText,
-  MSG91_SENDER_ID: optionalText,
   MSG91_TEMPLATE_ID: optionalText,
+  /** Lets a visit reminder go by SMS when WhatsApp could not deliver it. */
+  MSG91_REMINDER_TEMPLATE_ID: optionalText,
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -75,7 +78,7 @@ export const REQUIRED_KEYS = [
     value: 'smtp',
     keys: ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'EMAIL_FROM'],
   },
-  { variable: 'SMS_PROVIDER', value: 'msg91', keys: ['MSG91_AUTH_KEY', 'MSG91_SENDER_ID', 'MSG91_TEMPLATE_ID'] },
+  { variable: 'SMS_PROVIDER', value: 'msg91', keys: ['MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID'] },
 ] as const satisfies readonly { variable: keyof Env; value: string; keys: readonly (keyof Env)[] }[];
 
 export class EnvError extends Error {

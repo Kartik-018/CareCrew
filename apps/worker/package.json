@@ -8,10 +8,14 @@
     "build": "node build.mjs"
   },
   "dependencies": {
+    "@carecrew/channels": "workspace:*",
     "@carecrew/config": "workspace:*",
+    "@carecrew/core": "workspace:*",
+    "@carecrew/notify": "workspace:*",
     "@carecrew/office": "workspace:*",
     "@carecrew/runtime": "workspace:*",
-    "@carecrew/store": "workspace:*"
+    "@carecrew/store": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

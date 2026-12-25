@@ -7,7 +7,7 @@ import { InMemoryStore } from '@carecrew/store';
 import { Pipeline, templateBody, TEMPLATES, type TemplateName } from '../src/index';
 
 const CLINIC = 'c1';
-const PHONE = '+919000000001';
+const PHONE = '+911000000001';
 const stamp = { clinicId: CLINIC, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' };
 const cipher = new Cipher(Buffer.alloc(32, 7).toString('base64'));
 const same = (text: string) => ({ en: text, hi: text, hinglish: text });
@@ -35,7 +35,7 @@ export async function openClinic({ llm = new MockLlmProvider() }: { llm?: LlmPro
     kind: 'clinic',
     city: 'Demo City',
     address: '1 Example Road',
-    phone: '+917900000000',
+    phone: '+911000000900',
     emergencyNumbers: { ambulance: '108' },
     hours: everyDay.map((weekday) => ({ weekday, open: '09:00', close: '20:00' })),
     consentTexts: { care: same('Care messages'), marketing: same('Offers'), guardian: { ...same('I am the guardian and agree to messages from Demo Clinic.'), hinglish: 'Main guardian hoon aur messages ke liye agree karta hoon.' } },

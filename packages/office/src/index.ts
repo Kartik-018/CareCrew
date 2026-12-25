@@ -8,6 +8,7 @@ export * from './new-clinic';
 export * from './office';
 export * from './opinions';
 export * from './patients';
+export * from './payments';
 export * from './privacy';
 export * from './public-links';
 export * from './reports';

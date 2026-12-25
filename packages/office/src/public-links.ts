@@ -1,7 +1,8 @@
-import { OfficeProblem } from './desk';
 import { findLink, type Pipeline, type Services } from '@carecrew/agents';
 import { ageOn, istDateKey, newId, type ClinicRecordStamp, type Clinic, type Invoice, type Patient } from '@carecrew/core';
 import { z } from 'zod';
+import { OfficeProblem } from './desk';
+import type { PaymentProvider } from './payments';
 import { checkFile, type StoredFileType } from './reports';
 
 export const registrationSchema = z.object({
@@ -24,10 +25,12 @@ const MAX_FILES = 5;
 export class PublicLinks {
   readonly #services: Services;
   readonly #pipeline: Pipeline;
+  readonly #payments: PaymentProvider | undefined;
 
-  constructor(services: Services, pipeline: Pipeline) {
+  constructor(services: Services, pipeline: Pipeline, payments?: PaymentProvider) {
     this.#services = services;
     this.#pipeline = pipeline;
+    this.#payments = payments;
   }
 
   async report(token: string): Promise<{ clinic: string; expiresAt: string } | undefined> {
@@ -90,19 +93,36 @@ export class PublicLinks {
     return 'saved';
   }
 
-  async payment(token: string): Promise<{ clinic: string; amountPaise: number; status: Invoice['status'] } | undefined> {
+  /** `canPay` is false while no payment service is connected. The patient then pays at the clinic. */
+  async payment(token: string): Promise<{ clinic: string; phone: string; amountPaise: number; status: Invoice['status']; canPay: boolean } | undefined> {
     const found = await this.#bill(token);
-    return found && { clinic: (await this.#clinic(found.store)).name, amountPaise: found.bill.amountPaise, status: found.bill.status };
+    if (!found) return undefined;
+    const { name, phone } = await this.#clinic(found.store);
+    return { clinic: name, phone, amountPaise: found.bill.amountPaise, status: found.bill.status, canPay: this.#payments !== undefined };
   }
 
-  /** Called once the payment provider confirms the money. Safe to call twice. */
-  async paid(token: string): Promise<boolean> {
+  /** Starts a payment. Returns the provider's page if the patient has to go there. */
+  async pay(token: string): Promise<{ isPaid: boolean } | { url: string }> {
     const found = await this.#bill(token);
-    if (!found) return false;
-    if (found.bill.status !== 'due') return found.bill.status === 'paid';
-    const bill = await found.store.invoices.update(found.bill.id, { status: 'paid', paidAt: this.#now(), updatedAt: this.#now() });
-    await found.store.links.update(found.link.id, { usedAt: this.#now(), updatedAt: this.#now() });
-    await this.#pipeline.outreach.paymentReceived(bill);
+    if (!found || !this.#payments) return { isPaid: false };
+    const { bill, store } = found;
+    if (bill.status !== 'due') return { isPaid: bill.status === 'paid' };
+    const reference = `${bill.clinicId}.${bill.id}`;
+    const result = await this.#payments.start({ reference, amountPaise: bill.amountPaise, clinic: (await this.#clinic(store)).name, returnUrl: new URL(`/pay/${token}`, this.#services.appUrl).href });
+    if ('url' in result) return result;
+    return { isPaid: await this.confirmPayment(reference, bill.amountPaise) };
+  }
+
+  /** Called when the payment provider confirms the money, after its signature was checked. Safe to call twice. */
+  async confirmPayment(reference: string, amountPaise: number): Promise<boolean> {
+    const [clinicId = '', billId = ''] = reference.split('.');
+    const store = this.#services.store.forClinic(clinicId);
+    const bill = await store.invoices.get(billId);
+    if (bill?.amountPaise !== amountPaise) return false;
+    if (bill.status !== 'due') return bill.status === 'paid';
+    const paid = await store.invoices.update(bill.id, { status: 'paid', paidAt: this.#now(), updatedAt: this.#now() });
+    for (const link of await store.links.list({ where: { targetId: bill.id, purpose: 'payment' } })) await store.links.update(link.id, { usedAt: this.#now(), updatedAt: this.#now() });
+    await this.#pipeline.outreach.paymentReceived(paid);
     return true;
   }
 

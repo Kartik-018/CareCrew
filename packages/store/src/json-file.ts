@@ -1,11 +1,19 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Cipher } from '@carecrew/security';
+import { z } from 'zod';
 import { DiskFileStore } from './files';
 import { takeLock } from './lock';
 import { InMemoryStore, type Snapshot } from './memory';
 
 const CONTEXT = 'carecrew:json-store';
+
+export class OldDataError extends Error {
+  constructor(path: string, cause: unknown) {
+    super(`${path} was written by a different version of CareCrew, and this version cannot read it`, { cause });
+    this.name = 'OldDataError';
+  }
+}
 
 /** Sign-in records hold real dates, which JSON turns into text. Clinic records keep their dates as text. */
 function parse(content: string): Partial<Snapshot> {
@@ -30,12 +38,26 @@ export class JsonFileStore extends InMemoryStore {
     this.#cipher = cipher;
   }
 
-  static async open(path: string, cipher: Cipher): Promise<JsonFileStore> {
+  /**
+   * Data from a different version stops the app, because starting empty would hide it. Only the demo passes `onSetAside`:
+   * it keeps the old file under another name, tells which, and starts empty.
+   */
+  static async open(path: string, cipher: Cipher, { onSetAside }: { onSetAside?: (keptAs: string) => void } = {}): Promise<JsonFileStore> {
     const store = new JsonFileStore(path, cipher);
     await mkdir(dirname(path), { recursive: true });
     store.#release = await takeLock(join(dirname(path), 'store.lock'));
     try {
-      store.restore(await store.#read());
+      const saved = await store.#read();
+      try {
+        store.restore(saved);
+      } catch (error) {
+        if (!(error instanceof z.ZodError)) throw error;
+        if (!onSetAside) throw new OldDataError(path, error);
+        const keptAs = path.replace(/(\.enc)?$/, `.${Date.now()}.old.enc`);
+        await rename(path, keptAs);
+        store.restore({});
+        onSetAside(keptAs);
+      }
     } catch (error) {
       await store.#release();
       throw error;

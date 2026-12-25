@@ -41,3 +41,6 @@ export class MockSmsSender extends Outbox<SmsMessage> implements SmsSender {
   }
 }
 export class MockEmailSender extends Outbox<EmailMessage> implements EmailSender {}
+
+export { Msg91SmsSender } from './msg91';
+export { SmtpEmailSender } from './smtp';

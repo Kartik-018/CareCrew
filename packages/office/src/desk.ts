@@ -1,4 +1,4 @@
-import type { Pipeline } from '@carecrew/agents';
+import type { Pipeline, TemplateSync } from '@carecrew/agents';
 import { MINUTE_MS, newId, type Clock, type ClinicRecordStamp, type Doctor, type Entities, type Message, type Patient } from '@carecrew/core';
 import { AccessDenied, assertCan, can, canSeePatient, maskName, maskPhone, type Permission, type StaffIdentity } from '@carecrew/security';
 import type { ClinicStore, FileStore, Store } from '@carecrew/store';
@@ -31,6 +31,7 @@ const PROBLEMS = {
   last_admin: 'At least one administrator must stay active',
   template_values: 'Keep each value once, with words before, after and between the values',
   template_length: 'Write between 1 and 1,024 characters',
+  whatsapp_unavailable: 'WhatsApp did not answer. Try again in a few minutes',
   template_content: 'The Supervisor would stop this wording. Remove medical words, results and offers',
   in_use: 'This patient has a booked visit or an unpaid bill. Settle it first',
   retention_short: 'The law needs records to be kept for at least one year',
@@ -59,6 +60,8 @@ export interface DeskOptions {
   clock: Clock;
   pipeline: Pipeline;
   staff: StaffIdentity;
+  /** Missing while WhatsApp is simulated. */
+  templateSync?: TemplateSync;
 }
 
 /** Open screens refresh themselves, so the same person seeing the same thing again counts as one view for a while. */
@@ -72,6 +75,7 @@ export class Desk {
   protected readonly clock: Clock;
   protected readonly pipeline: Pipeline;
   protected readonly staff: StaffIdentity;
+  protected readonly templateSync: TemplateSync | undefined;
   readonly #views: Map<string, number>;
 
   constructor(options: DeskOptions) {
@@ -83,6 +87,7 @@ export class Desk {
     this.clock = options.clock;
     this.pipeline = options.pipeline;
     this.staff = options.staff;
+    this.templateSync = options.templateSync;
   }
 
   allows(permission: Permission): boolean {

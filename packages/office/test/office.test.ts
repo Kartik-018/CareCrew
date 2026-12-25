@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fromIst, HOUR_MS, type Role } from '@carecrew/core';
 import { demoPhone, sampleReport } from '@carecrew/demo';
 import { AccessDenied } from '@carecrew/security';
-import { BillDesk, CareDesk, FeedbackDesk, PatientDesk, ReportDesk, StaffAssistant, VisitDesk } from '../src/index';
+import { BillDesk, CareDesk, FeedbackDesk, PatientDesk, PublicLinks, ReportDesk, StaffAssistant, VisitDesk, type PaymentRequest } from '../src/index';
 import { openOffice } from './open-office';
 
 let office: Awaited<ReturnType<typeof openOffice>>;
@@ -352,12 +352,46 @@ describe('bills, care plans and feedback', () => {
     const token = tokenIn(channel.sent.at(-1)?.text);
     expect(await links.payment(token)).toMatchObject({ amountPaise: 70_000, status: 'due' });
     const before = channel.sent.length;
-    expect(await links.paid(token)).toBe(true);
-    expect(await links.paid(token)).toBe(true);
+    expect(await links.pay(token)).toEqual({ isPaid: true });
+    expect(await links.pay(token)).toEqual({ isPaid: true });
     expect(channel.sent.slice(before).map((message) => message.text)).toEqual([expect.stringMatching(/₹700/)]);
     await pipeline.queue.fastForward(clock, new Date(clock.now().getTime() + 72 * HOUR_MS));
     expect(channel.sent.slice(before).filter((message) => message.to === patient!.phone && message.template?.name === 'payment_due')).toEqual([]);
     await expect(desk(BillDesk, 'receptionist').list()).rejects.toThrow(AccessDenied);
+  });
+
+  it('sends the patient to a real payment service and waits for its confirmation', async () => {
+    const { desk, clinic, say, channel, clock, services, pipeline } = office;
+    const requests: PaymentRequest[] = [];
+    const provider = { name: 'test', start: (payment: PaymentRequest) => Promise.resolve({ url: `https://pay.example/${requests.push(payment)}` }) };
+    const links = new PublicLinks(services, pipeline, provider);
+    const [patient] = await clinic.patients.list({ where: { phone: demoPhone(2) } });
+    await desk(BillDesk, 'billing').add(patient!.id, 'Consultation', 70_000, clock.now().toISOString());
+    await say(2, 'payment link bhejo');
+    const token = tokenIn(channel.sent.at(-1)?.text);
+    expect(await links.pay(token)).toEqual({ url: 'https://pay.example/1' });
+    expect(requests[0]).toMatchObject({ amountPaise: 70_000 });
+    // What the bill is for says something about health, so the payment service is not told.
+    expect(JSON.stringify(requests)).not.toMatch(/Consultation/);
+    expect(await links.payment(token)).toMatchObject({ status: 'due', canPay: true });
+    const { reference } = requests[0]!;
+    expect(await links.confirmPayment(reference, 100)).toBe(false);
+    expect(await links.confirmPayment(`other-clinic.${reference.split('.')[1]}`, 70_000)).toBe(false);
+    expect(await links.payment(token)).toMatchObject({ status: 'due' });
+    expect(await links.confirmPayment(reference, 70_000)).toBe(true);
+    expect(await links.payment(token)).toMatchObject({ status: 'paid' });
+  });
+
+  it('takes no payment while no payment service is connected', async () => {
+    const { desk, clinic, say, channel, clock, services, pipeline } = office;
+    const links = new PublicLinks(services, pipeline);
+    const [patient] = await clinic.patients.list({ where: { phone: demoPhone(2) } });
+    await desk(BillDesk, 'billing').add(patient!.id, 'Consultation', 70_000, clock.now().toISOString());
+    await say(2, 'payment link bhejo');
+    const token = tokenIn(channel.sent.at(-1)?.text);
+    expect(await links.payment(token)).toMatchObject({ canPay: false });
+    expect(await links.pay(token)).toEqual({ isPaid: false });
+    expect(await links.payment(token)).toMatchObject({ status: 'due' });
   });
 
   it('lets only a doctor write a care plan, for their own patients', async () => {

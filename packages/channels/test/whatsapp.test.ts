@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ChannelError, DemoWhatsAppChannel, isFromWhatsApp, readWebhook, SimulatedWhatsAppChannel, WhatsAppCloudChannel, WhatsAppTemplates, type OutgoingText } from '../src/index';
+import { ChannelError, checkWhatsApp, ClinicNumberChannel, isFromWhatsApp, readWebhook, SimulatedWhatsAppChannel, WhatsAppCloudChannel, WhatsAppTemplates, type OutgoingText } from '../src/index';
 
 const NUMBER_ID = '100000000000001';
 const FROM = '911000000001';
@@ -20,7 +20,7 @@ function graph(...answers: { status?: number; body: unknown }[]) {
     return Promise.resolve(new Response(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body), { status: answer.status ?? 200 }));
   };
   const options = { accessToken: 'test-token', fetch: fake, wait: (ms: number) => Promise.resolve(void waits.push(ms)) };
-  return { requests, waits, channel: new WhatsAppCloudChannel({ ...options, phoneNumberId: NUMBER_ID }), templates: new WhatsAppTemplates({ ...options, businessAccountId: 'WABA' }) };
+  return { requests, waits, options, channel: new WhatsAppCloudChannel({ ...options, phoneNumberId: NUMBER_ID }), templates: new WhatsAppTemplates({ ...options, businessAccountId: 'WABA' }) };
 }
 const sent = { body: { messaging_product: 'whatsapp', messages: [{ id: 'wamid.out' }] } };
 const failure = (code: number, extra: object = {}) => ({ status: 400, body: { error: { message: `(#${code}) Something`, code, ...extra } } });
@@ -144,11 +144,36 @@ describe('sending', () => {
   });
   it('keeps the invented patients of the demo off WhatsApp', async () => {
     const real = new SimulatedWhatsAppChannel();
-    const demo = new DemoWhatsAppChannel(real);
+    const demo = new ClinicNumberChannel(real, () => Promise.resolve('c1'), { isDemo: true });
     await demo.send(text());
-    await demo.send(text({ to: '+919876500000' }));
+    await demo.send(text({ to: '+12025550123' }));
     await demo.send(text({ to: 'IN.77' }));
-    expect(real.sent.map((message) => message.to)).toEqual(['+919876500000', 'IN.77']);
+    await demo.send(text({ to: '+12025550124', clinicId: 'c2' }));
+    expect(real.sent.map((message) => message.to)).toEqual(['+12025550123', 'IN.77']);
+  });
+  it('never sends for another clinic from this number', async () => {
+    const real = new SimulatedWhatsAppChannel();
+    const channel = new ClinicNumberChannel(real, () => Promise.resolve('c1'), { isDemo: false });
+    await channel.send(text());
+    await expect(channel.send(text({ clinicId: 'c2' }))).rejects.toMatchObject({ isTemporary: false });
+    expect(real.sent).toHaveLength(1);
+  });
+});
+
+describe('the live check', () => {
+  it('reads the number, the webhook and the templates, and sends nothing', async () => {
+    const { options, requests } = graph(
+      { body: { display_phone_number: '+91 10000 00000', verified_name: 'Demo Clinic', quality_rating: 'GREEN', id: NUMBER_ID } },
+      { body: { data: [] } },
+      { body: { data: [{ name: 'a_v1', language: 'en', status: 'APPROVED', category: 'UTILITY' }] } },
+    );
+    expect(await checkWhatsApp({ ...options, phoneNumberId: NUMBER_ID, businessAccountId: 'WABA' })).toEqual({ number: '+91 10000 00000', name: 'Demo Clinic', quality: 'GREEN', hasWebhook: false, templates: { approved: 1, total: 1 } });
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+  });
+  it('explains a wrong token', async () => {
+    const wrong = { status: 401, body: { error: { message: 'Invalid OAuth access token', code: 190 } } };
+    const { options } = graph(wrong, wrong, wrong);
+    await expect(checkWhatsApp({ ...options, phoneNumberId: NUMBER_ID, businessAccountId: 'WABA' })).rejects.toThrow('WhatsApp error 190: Invalid OAuth access token');
   });
 });
 
@@ -157,8 +182,8 @@ describe('templates', () => {
 
   it('gives new wording the next name, so the old wording stays in use', async () => {
     const { templates, requests } = graph({ body: { id: '1', status: 'PENDING', category: 'UTILITY' } }, { body: { id: '2', status: 'APPROVED', category: 'MARKETING' } });
-    expect(await templates.submit(reminder)).toEqual({ whatsappName: 'appointment_reminder_hinglish_v1', status: 'pending', category: 'utility' });
-    expect(await templates.submit({ ...reminder, replaces: 'appointment_reminder_hinglish_v1' })).toEqual({ whatsappName: 'appointment_reminder_hinglish_v2', status: 'approved', category: 'marketing' });
+    expect(await templates.submit(reminder)).toEqual({ whatsappName: 'appointment_reminder_hinglish_v1', language: 'hi', status: 'pending', category: 'utility' });
+    expect(await templates.submit({ ...reminder, replaces: 'appointment_reminder_hinglish_v1' })).toEqual({ whatsappName: 'appointment_reminder_hinglish_v2', language: 'hi', status: 'approved', category: 'marketing' });
     expect(requests[0]?.body).toEqual({
       name: 'appointment_reminder_hinglish_v1',
       language: 'hi',

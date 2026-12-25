@@ -174,3 +174,17 @@ Better Auth keeps passwords and sessions (`packages/auth`). It never decides who
 - **Agents do not open voice messages and files.** The patient is asked to write, is told to call 112 in an emergency, and the front desk gets a task. The words under a photo are screened like any other message.
 - **A message that did not arrive becomes a front-desk task.** A visit reminder is sent by SMS instead, if SMS is set up. Emergency guidance that did not arrive shows on the alert.
 - **Busy errors are tried again** twice at once, and later by the job queue. Errors that cannot change, such as a blocked number, go to staff at once.
+
+## 34. Connecting real services
+
+Every service switches with `.env` alone, and each one works without the others.
+
+- **One WhatsApp number belongs to one clinic.** If an installation has several clinics, `WHATSAPP_CLINIC_ID` says which. The other clinics cannot send by accident through that number.
+- **In demo mode with real keys, invented people stay invented.** Test numbers and `.example` addresses go to the simulator and the demo inbox. Only a real person who writes to the number gets a real answer.
+- **New template wording gets a new name** (`appointment_reminder_v2`), so the approved wording stays in use while WhatsApp looks at the new one. Templates are sent only when a manager asks for it, on the Templates page or with `pnpm templates:sync`. CareCrew reads the decisions when WhatsApp reports them, and once a day.
+- **WhatsApp has no code for Hinglish**, so that wording is registered as Hindi with "hinglish" in its name.
+- **SMS is only used for codes and visit reminders.** Indian rules need every SMS wording to be registered, so CareCrew never sends free text by SMS.
+- **Email needs an encrypted connection.** If the mail server does not offer one, nothing is sent.
+- **Payments are an interface, not a promise.** The demo has a pretend payment. A real clinic without a payment service shows the amount and asks the patient to pay at the clinic. A bill can only be marked paid by staff, or later by a payment service that confirms the exact amount.
+- **The live checks are separate commands** (`pnpm check:whatsapp`, `check:email`, `check:sms`, `check:llm`). They are never part of the tests, and they send something only with `--to`.
+- **An old demo file never stops the demo.** If a new version cannot read it, it is kept under another name and the demo starts fresh. A real clinic's file stops the app instead, because starting empty would hide the data.

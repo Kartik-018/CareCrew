@@ -2,11 +2,10 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { EnvError, parseEnv, type Env } from '@carecrew/config';
 import { createClinic, newClinicSchema, type NewClinic } from '@carecrew/office';
-import { createRuntime, databaseUrl, loadEnvFile, migrationsFolder, NotReadyError, projectRoot, removeDemo } from '@carecrew/runtime';
-import { migrateDatabase, StoreInUseError } from '@carecrew/store';
-
-/** A problem the person at the keyboard can fix. Shown without technical details. */
-class CommandError extends Error {}
+import { clinicOfNumber, createRuntime, databaseUrl, loadEnvFile, migrationsFolder, NotReadyError, projectRoot, removeDemo } from '@carecrew/runtime';
+import { migrateDatabase, OldDataError, StoreInUseError } from '@carecrew/store';
+import { checkEmail, checkSms, checkWhatsAppKeys } from './checks';
+import { CommandError } from './command-error';
 
 const root = projectRoot();
 
@@ -80,6 +79,25 @@ const COMMANDS: Record<string, (env: Env, args: string[]) => Promise<void>> = {
       await runtime.close();
     }
   },
+  /** Sends the wording WhatsApp does not have yet, and reads its decisions. The Templates page can do the same. */
+  'sync-templates': async (env) => {
+    const runtime = await createRuntime(env, root);
+    try {
+      const { templateSync, store } = runtime;
+      if (!templateSync) throw new CommandError('Set CHANNEL_PROVIDER=whatsapp and its keys in .env first.');
+      const clinicId = await clinicOfNumber(env, store);
+      const { submitted, refused, isBusy } = await templateSync.submit(clinicId, 'all');
+      const changed = isBusy ? 0 : await templateSync.refresh(clinicId);
+      const templates = await store.forClinic(clinicId).templates.list();
+      console.log(`Sent: ${submitted}. Refused: ${refused}. Changed: ${changed}. Approved: ${templates.filter((item) => item.approval === 'approved').length} of ${templates.length}.`);
+      if (isBusy) throw new CommandError('WhatsApp did not answer every time. Run this again in a few minutes for the rest.');
+    } finally {
+      await runtime.close();
+    }
+  },
+  'check-whatsapp': checkWhatsAppKeys,
+  'check-email': checkEmail,
+  'check-sms': checkSms,
 };
 
 /** The first cause, such as "connect ECONNREFUSED", is more useful than the failed query around it. */
@@ -99,7 +117,7 @@ async function main([name = '', ...args]: string[]): Promise<void> {
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
-  if ([EnvError, CommandError, NotReadyError, StoreInUseError].some((Known) => error instanceof Known)) console.error((error as Error).message);
+  if ([EnvError, CommandError, NotReadyError, OldDataError, StoreInUseError].some((Known) => error instanceof Known)) console.error((error as Error).message);
   else console.error(`This did not work: ${reasonOf(error)}`);
   process.exitCode = 1;
 });

@@ -16,6 +16,8 @@ export interface TemplateSubmission {
 }
 export interface RegisteredTemplate {
   whatsappName: string;
+  /** WhatsApp's code. English and Hindi share their names. */
+  language: string;
   status: TemplateStatus;
   category: 'utility' | 'marketing';
 }
@@ -43,7 +45,7 @@ const status = z.string().transform((value): TemplateStatus => {
   return ['PENDING', 'IN_APPEAL', 'PENDING_REVIEW'].includes(known) ? 'pending' : 'rejected';
 });
 const createdSchema = z.object({ status, category });
-const pageSchema = z.object({ data: z.array(z.object({ name: z.string(), status, category })), paging: z.object({ cursors: z.object({ after: z.string().optional() }).optional(), next: z.string().optional() }).optional() });
+const pageSchema = z.object({ data: z.array(z.object({ name: z.string(), language: z.string(), status, category })), paging: z.object({ cursors: z.object({ after: z.string().optional() }).optional(), next: z.string().optional() }).optional() });
 
 /**
  * Sends template wording to WhatsApp for approval and reads the decisions. New wording always gets a new name. That way
@@ -71,7 +73,7 @@ export class WhatsAppTemplates implements TemplateLibrary {
           parameter_format: 'positional',
           components: [{ type: 'BODY', text: body, ...(examples.length > 0 && { example: { body_text: [examples] } }) }],
         });
-        return { whatsappName, ...created };
+        return { whatsappName, language: WHATSAPP_LANGUAGE[language], ...created };
       } catch (error) {
         // An earlier installation may have used this name.
         if (!(error instanceof WhatsAppError && error.subcode === NAME_TAKEN) || version >= first + MAX_NAMES) throw error;
@@ -83,9 +85,9 @@ export class WhatsAppTemplates implements TemplateLibrary {
     const found: RegisteredTemplate[] = [];
     let after: string | undefined;
     for (let page = 0; page < MAX_PAGES; page++) {
-      const query = new URLSearchParams({ fields: 'name,status,category', limit: String(PAGE), ...(after !== undefined && { after }) });
+      const query = new URLSearchParams({ fields: 'name,language,status,category', limit: String(PAGE), ...(after !== undefined && { after }) });
       const { data, paging } = await this.#api.call('GET', `${this.#accountId}/message_templates?${query.toString()}`, pageSchema);
-      found.push(...data.map((item) => ({ whatsappName: item.name, status: item.status, category: item.category })));
+      found.push(...data.map((item) => ({ whatsappName: item.name, language: item.language, status: item.status, category: item.category })));
       after = paging?.next === undefined ? undefined : paging.cursors?.after;
       if (after === undefined) break;
     }

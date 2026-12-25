@@ -91,12 +91,12 @@ export class InMemoryStore implements Store {
   }
 
   protected restore(snapshot: Partial<Snapshot>): void {
-    Object.assign(this.accounts.tables, snapshot.accounts);
     for (const name of ENTITY_NAMES) {
       const table = this.#table(name);
       table.clear();
       for (const value of snapshot[name] ?? []) table.set(value.id, entitySchemas[name].parse(value));
     }
+    Object.assign(this.accounts.tables, snapshot.accounts);
   }
 
   #table(name: EntityName): Map<string, AnyRecord> {

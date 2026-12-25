@@ -1,4 +1,4 @@
-import type { ChannelAdapter } from '@carecrew/channels';
+import type { ChannelAdapter, TemplateLibrary } from '@carecrew/channels';
 import type { Clinic, Clock, Conversation, EmergencyAlert, Feedback, Handoff, Job, Message, Patient } from '@carecrew/core';
 import type { LlmProvider } from '@carecrew/llm';
 import type { SmsSender } from '@carecrew/notify';
@@ -10,6 +10,8 @@ export interface Services {
   store: Store;
   clock: Clock;
   channel: ChannelAdapter;
+  /** Where WhatsApp keeps the approved wording. Missing while WhatsApp is simulated. */
+  templates?: TemplateLibrary;
   sms: SmsSender;
   /** Gives a second opinion on each message. Everything works without its answer. */
   llm: LlmProvider;

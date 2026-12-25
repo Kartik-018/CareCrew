@@ -215,8 +215,8 @@ export class StaffAuth {
   }
 
   /**
-   * Gives a person an account and sends them a link to choose a password. While no email service is connected, the link
-   * is returned, so that the administrator can hand it over.
+   * Gives a person an account and sends them a link to choose a password. If no email service is connected or the email
+   * does not go out, the link is returned, so that the administrator can hand it over.
    */
   async invite(clinicId: string, staffId: string): Promise<{ link?: string }> {
     const person = await this.#options.store.forClinic(clinicId).staff.get(staffId);
@@ -227,8 +227,13 @@ export class StaffAuth {
     const { internalAdapter } = await this.#auth.$context;
     await internalAdapter.createVerificationValue({ identifier: resetName(token), value: account.id, expiresAt: new Date(Date.now() + INVITE_SECONDS * 1000) });
     const link = this.#link(token);
-    await this.#options.email.send(passwordEmail(person.email, person.name, link, 'invite'));
-    return this.#options.email.name === 'mock' ? { link } : {};
+    try {
+      await this.#options.email.send(passwordEmail(person.email, person.name, link, 'invite'));
+      return this.#options.email.name === 'mock' ? { link } : {};
+    } catch (error) {
+      this.#options.onError(error);
+      return { link };
+    }
   }
 
   /**

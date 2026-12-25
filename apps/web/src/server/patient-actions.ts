@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { registrationSchema } from '@carecrew/office';
 import { getRuntime } from './runtime';
 
@@ -31,11 +32,10 @@ export async function submitRegistration(token: string, form: FormData): Promise
   }
 }
 
-/** Demo payment only. No card or bank details are asked for, and no money moves. */
-export async function payDemoBill(token: string): Promise<boolean> {
-  const { env, links } = await getRuntime();
-  if (!env.DEMO_MODE) return false;
-  const paid = await links.paid(token);
+/** Card and bank details are never asked for here. A real payment service has its own page for them. */
+export async function payBill(token: string): Promise<boolean> {
+  const result = await (await getRuntime()).links.pay(token);
+  if ('url' in result) redirect(result.url);
   revalidatePath('/', 'layout');
-  return paid;
+  return result.isPaid;
 }

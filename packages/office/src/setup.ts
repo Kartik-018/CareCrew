@@ -11,7 +11,7 @@ import {
   type MessageRates,
   type Role,
 } from '@carecrew/core';
-import { isTemplateName, templateProblem, TEMPLATES, type TemplateName } from '@carecrew/agents';
+import { isTemplateName, templateProblem, TEMPLATES, type TemplateName, type TemplateSyncResult } from '@carecrew/agents';
 import { ConflictError } from '@carecrew/store';
 import { Desk, OfficeProblem } from './desk';
 import { crewStep, type CrewStep } from './office';
@@ -147,13 +147,26 @@ export class SetupDesk extends Desk {
     if (problem) throw new OfficeProblem(`template_${problem}`);
     await this.store.templates.update(id, { proposed: { body: body.trim(), status: 'pending', submittedAt: this.now() }, updatedAt: this.now() });
     await this.audit('update', 'templates', id, undefined, `New wording for ${template.name} (${template.language})`);
+    // If WhatsApp does not answer now, the daily check sends it.
+    await this.templateSync?.submit(this.staff.clinicId, 'proposed');
   }
 
-  /** What WhatsApp decided. Until WhatsApp is connected, the demo screen plays WhatsApp's part. */
+  /** Sends all wording that WhatsApp does not have yet, and reads its decisions. */
+  async syncTemplates(): Promise<TemplateSyncResult> {
+    await this.require('knowledge.manage', 'templates');
+    if (!this.templateSync) throw new OfficeProblem('handled');
+    const { submitted, refused, isBusy } = await this.templateSync.submit(this.staff.clinicId, 'all');
+    const changed = isBusy ? 0 : await this.templateSync.refresh(this.staff.clinicId);
+    await this.audit('update', 'templates', undefined, undefined, `Checked with WhatsApp: ${submitted} sent, ${refused} refused, ${changed} changed`);
+    if (isBusy) throw new OfficeProblem('whatsapp_unavailable');
+    return { submitted, refused, isBusy };
+  }
+
+  /** Until WhatsApp is connected, the demo screen plays WhatsApp's part. */
   async decideTemplate(id: string, isApproved: boolean): Promise<void> {
     await this.require('knowledge.manage', 'templates', id);
     const template = await this.store.templates.get(id);
-    if (template?.proposed?.status !== 'pending') throw new OfficeProblem('handled');
+    if (template?.proposed?.status !== 'pending' || this.templateSync) throw new OfficeProblem('handled');
     const changes = isApproved ? { body: template.proposed.body, approval: 'approved' as const, proposed: undefined } : { proposed: { ...template.proposed, status: 'rejected' as const } };
     await this.store.templates.update(id, { ...changes, updatedAt: this.now() });
     await this.audit('update', 'templates', id, undefined, isApproved ? 'Wording approved' : 'Wording rejected');

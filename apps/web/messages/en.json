@@ -339,7 +339,8 @@
     "pay": "Pay now",
     "demo": "Demo payment. No money moves and no card details are needed.",
     "done": "Paid. Thank you.",
-    "failed": "That did not work. Please message the clinic."
+    "failed": "That did not work. Please message the clinic.",
+    "atClinic": "Please pay at the clinic. You can call them here:"
   },
   "problems": {
     "not_yours": "This does not exist, or you do not have access to it.",
@@ -372,7 +373,8 @@
     "in_use": "This patient has a booked visit or an unpaid bill. Settle it first.",
     "retention_short": "The law needs records to be kept for at least one year.",
     "backup_unreadable": "This is not a CareCrew backup, or it was made with another encryption key.",
-    "backup_other_clinic": "This backup belongs to another clinic."
+    "backup_other_clinic": "This backup belongs to another clinic.",
+    "whatsapp_unavailable": "WhatsApp did not answer. Please try again in a few minutes."
   },
   "calendar": {
     "intro": "Drag a visit to a free time, or press Move. The Scheduler tells the patient.",
@@ -678,7 +680,11 @@
     "playNote": "WhatsApp is not connected, so you can play its part here.",
     "playApprove": "Approve as WhatsApp",
     "playRefuse": "Refuse as WhatsApp",
-    "withdraw": "Withdraw the new wording"
+    "withdraw": "Withdraw the new wording",
+    "syncTitle": "{approved} of {total} messages are approved",
+    "syncText": "Sends every message that WhatsApp does not have yet, and reads its decisions. WhatsApp usually decides within a day.",
+    "sync": "Send to WhatsApp and check",
+    "synced": "Done. {submitted} sent, {refused} refused."
   },
   "privacy": {
     "intro": "What patients agreed to, what they asked for, and who looked at their data.",
@@ -903,7 +909,7 @@
     "service_email": "Email",
     "service_email_text": "Staff get password links. Until this is connected, you hand the links over yourself.",
     "service_payments": "Payments",
-    "service_payments_text": "The payment page is a demo. No money moves.",
+    "service_payments_text": "No payment service is connected. In the demo, no money moves. Real patients are asked to pay at the clinic.",
     "ratesTitle": "WhatsApp rates",
     "ratesHint": "In rupees per message, before tax. Only used to estimate your costs in Logs.",
     "rateTemplate": "Utility template",

@@ -54,6 +54,15 @@ export async function proposeTemplate(id: string, body: string): Promise<DeskRes
   return at(SetupDesk, (desk) => desk.proposeTemplate(id, body));
 }
 /** Plays WhatsApp's part while the app has no real connection. */
+export async function syncTemplates(): Promise<DeskResult> {
+  const t = await getTranslations('templates');
+  let message: string | undefined;
+  const result = await at(SetupDesk, async (desk) => {
+    const { submitted, refused } = await desk.syncTemplates();
+    message = t('synced', { submitted, refused });
+  });
+  return { ...result, message };
+}
 export async function decideTemplate(id: string, isApproved: boolean): Promise<DeskResult> {
   const { env } = await getRuntime();
   if (env.CHANNEL_PROVIDER !== 'simulated') return { ok: false };

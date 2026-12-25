@@ -6,7 +6,7 @@ import { MockLlmProvider } from '@carecrew/llm';
 import { MockSmsSender } from '@carecrew/notify';
 import { Cipher } from '@carecrew/security';
 import { InMemoryStore } from '@carecrew/store';
-import { Office, PublicLinks, type DeskOptions } from '../src/index';
+import { DemoPayments, Office, PublicLinks, type DeskOptions } from '../src/index';
 
 /** The demo clinic on Friday 25 December 2026 at 3 pm, seen by any role. */
 export async function openOffice() {
@@ -25,7 +25,7 @@ export async function openOffice() {
     clock.advanceBy(1000);
     await pipeline.receive({ clinicId: DEMO_CLINIC_ID, from: demoPhone(patient), text, externalId: `t.${++count}` });
   };
-  const links = new PublicLinks(services, pipeline);
+  const links = new PublicLinks(services, pipeline, new DemoPayments());
   const desk = <D extends object>(Type: new (options: DeskOptions) => D, role: Role, doctorId?: string) => new Type({ store, clock, pipeline, staff: { staffId: `${DEMO_CLINIC_ID}-${role}`, clinicId: DEMO_CLINIC_ID, role, doctorId } });
   return { clinic, clock, channel, as, say, desk, links, pipeline, services };
 }

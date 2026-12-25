@@ -7,7 +7,7 @@ const base = (id: string, clinicId = 'c1') => ({ id, clinicId, createdAt: time, 
 export const patient = (id: string, extra: Partial<Patient> = {}): Patient => ({
   ...base(id),
   name: `Demo ${id}`,
-  phone: '+919000000001',
+  phone: '+911000000001',
   language: 'hinglish',
   ...extra,
 });
@@ -81,12 +81,12 @@ export function repositorySuite(name: string, open: () => Promise<Store>): void 
     it('filters, sorts and limits', async () => {
       const { patients } = store.forClinic('c1');
       await patients.insert(patient('p1', { name: 'C', language: 'en' }));
-      await patients.insert(patient('p2', { name: 'A', phone: '+919000000002' }));
+      await patients.insert(patient('p2', { name: 'A', phone: '+911000000002' }));
       await patients.insert(patient('p3', { name: 'B' }));
       const names = async (options: Parameters<typeof patients.list>[0]) => (await patients.list(options)).map((p) => p.name);
       expect(await names({ orderBy: 'name' })).toEqual(['A', 'B', 'C']);
       expect(await names({ orderBy: 'name', descending: true, limit: 2 })).toEqual(['C', 'B']);
-      expect(await names({ where: { phone: '+919000000002' } })).toEqual(['A']);
+      expect(await names({ where: { phone: '+911000000002' } })).toEqual(['A']);
       expect(await names({ where: { language: 'hinglish' }, orderBy: 'name' })).toEqual(['A', 'B']);
     });
 

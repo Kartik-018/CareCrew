@@ -7,7 +7,7 @@ import { readMessage } from '../src/index';
 const model = AI_MODEL_NAMES.find((name) => name === process.env.ANTHROPIC_MODEL) ?? DEFAULT_AI_MODEL;
 const llm = new AnthropicLlmProvider({ apiKey: process.env.ANTHROPIC_API_KEY ?? '', model, usdToInr: Number(process.env.USD_TO_INR ?? 90) });
 const at = '2026-12-01T00:00:00.000Z';
-const patient = { id: 'p1', clinicId: 'c1', createdAt: at, updatedAt: at, name: 'Demo Patient', phone: '+919000000001', language: 'hinglish' as const };
+const patient = { id: 'p1', clinicId: 'c1', createdAt: at, updatedAt: at, name: 'Demo Patient', phone: '+911000000001', language: 'hinglish' as const };
 const costs: number[] = [];
 
 async function read(text: string) {

@@ -21,7 +21,11 @@
     "clinic:create": "tsx apps/worker/src/cli.ts create-clinic",
     "demo:remove": "tsx apps/worker/src/cli.ts remove-demo",
     "db:generate": "pnpm --filter @carecrew/store exec drizzle-kit generate",
-    "check:llm": "node scripts/check-llm.mjs"
+    "check:llm": "node scripts/check-llm.mjs",
+    "templates:sync": "tsx apps/worker/src/cli.ts sync-templates",
+    "check:whatsapp": "tsx apps/worker/src/cli.ts check-whatsapp",
+    "check:email": "tsx apps/worker/src/cli.ts check-email",
+    "check:sms": "tsx apps/worker/src/cli.ts check-sms"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

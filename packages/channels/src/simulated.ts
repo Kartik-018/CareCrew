@@ -1,5 +1,5 @@
 import { newId } from '@carecrew/core';
-import type { ChannelAdapter, OutgoingText } from './channel';
+import { ChannelError, type ChannelAdapter, type OutgoingText } from './channel';
 
 /** Stands in for WhatsApp in demo mode and tests. Nothing leaves the computer. */
 export class SimulatedWhatsAppChannel implements ChannelAdapter {
@@ -18,21 +18,30 @@ export class SimulatedWhatsAppChannel implements ChannelAdapter {
   }
 }
 
-/**
- * Lets the demo use a real WhatsApp number. The invented patients have numbers that cannot exist, so their messages stay
- * on this computer, and only a real person who writes to the number gets real answers.
- */
-export class DemoWhatsAppChannel implements ChannelAdapter {
-  readonly name = 'whatsapp';
-  readonly #real: ChannelAdapter;
-  readonly #simulated = new SimulatedWhatsAppChannel();
+/** The numbers of invented patients. No Indian mobile number starts with 1, so they can never reach a real person. */
+export const isInventedPhone = (phone: string): boolean => phone.startsWith('+911');
 
-  constructor(real: ChannelAdapter) {
+/**
+ * A WhatsApp number belongs to one clinic, so no other clinic can send from it. The demo can use a real number too: its
+ * invented patients stay on this computer, and only a real person who writes to the number gets real messages.
+ */
+export class ClinicNumberChannel implements ChannelAdapter {
+  readonly name: string;
+  readonly #real: ChannelAdapter;
+  readonly #owner: () => Promise<string>;
+  readonly #simulated: SimulatedWhatsAppChannel | undefined;
+
+  constructor(real: ChannelAdapter, owner: () => Promise<string>, { isDemo }: { isDemo: boolean }) {
+    this.name = real.name;
     this.#real = real;
+    this.#owner = owner;
+    this.#simulated = isDemo ? new SimulatedWhatsAppChannel() : undefined;
   }
 
-  send(message: OutgoingText): Promise<{ externalId: string }> {
-    // No Indian mobile number starts with 1.
-    return (message.to.startsWith('+911') ? this.#simulated : this.#real).send(message);
+  async send(message: OutgoingText): Promise<{ externalId: string }> {
+    const isOwner = message.clinicId === (await this.#owner());
+    if (this.#simulated && (!isOwner || isInventedPhone(message.to))) return this.#simulated.send(message);
+    if (!isOwner) throw new ChannelError('This clinic has no WhatsApp number', { isTemporary: false });
+    return this.#real.send(message);
   }
 }

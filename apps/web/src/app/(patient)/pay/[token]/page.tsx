@@ -18,8 +18,15 @@ export default async function PaymentPage({ params }: { params: Promise<{ token:
           <CircleCheck aria-hidden className="size-5" />
           {t('done')}
         </p>
-      ) : (
+      ) : bill.canPay ? (
         <PayButton token={token} />
+      ) : (
+        <p className="mt-6">
+          {t('atClinic')}{' '}
+          <a href={`tel:${bill.phone}`} className="text-link inline-flex min-h-11 items-center underline underline-offset-2">
+            {bill.phone}
+          </a>
+        </p>
       )}
     </div>
   );

@@ -6,7 +6,7 @@ import { JsonFileStore, PostgresStore, type Store } from '@carecrew/store';
 import { logError } from './log';
 
 /** The project folder. The web app, the worker and the commands start in different folders inside it. */
-export function projectRoot(from: string = process.cwd()): string {
+export function projectRoot(from: string = /*turbopackIgnore: true*/ process.cwd()): string {
   for (let folder = resolve(from); ; folder = dirname(folder)) {
     if (existsSync(join(folder, 'pnpm-workspace.yaml'))) return folder;
     if (dirname(folder) === folder) return resolve(from);
@@ -29,5 +29,6 @@ export function databaseUrl({ DATABASE_URL = '' }: Pick<Env, 'DATABASE_URL'>, ro
 
 export function openStore(env: Env, cipher: Cipher, root: string): Promise<Store> {
   if (env.STORE_PROVIDER === 'postgres') return PostgresStore.open({ url: databaseUrl(env, root), cipher, migrationsFolder: migrationsFolder(root), onError: logError });
-  return JsonFileStore.open(join(resolve(root, env.DATA_DIR ?? 'data'), 'store.enc'), cipher);
+  const onSetAside = env.DEMO_MODE ? (keptAs: string) => console.warn(`The demo starts again, because its data came from a different version. The old data is in ${keptAs}`) : undefined;
+  return JsonFileStore.open(join(resolve(root, env.DATA_DIR ?? 'data'), 'store.enc'), cipher, { onSetAside });
 }

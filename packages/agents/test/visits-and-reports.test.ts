@@ -116,15 +116,15 @@ describe('scenario 7: no-show and waitlist', () => {
     const clinic = await openClinic();
     const { say, store, pipeline, clock, channel } = clinic;
     clock.advanceTo(fromIst(2026, 12, 26, 10));
-    const visit = await book(clinic, '+919000000001');
-    const others = ['+919000000002', '+919000000003'];
+    const visit = await book(clinic, '+911000000001');
+    const others = ['+911000000002', '+911000000003'];
     for (const phone of others) {
       await say('hello', phone);
       const [person] = await store.patients.list({ where: { phone } });
       await store.waitlist.insert({ ...clinic.stamp, id: `w${phone.at(-1)}`, createdAt: clock.now().toISOString(), patientId: person!.id, doctorId: 'd1', from: clock.now().toISOString(), until: fromIst(2026, 12, 28).toISOString(), status: 'waiting' });
       clock.advanceBy(1);
     }
-    await say('appointment cancel karna hai', '+919000000001');
+    await say('appointment cancel karna hai', '+911000000001');
     await pipeline.queue.runDue();
     expect(channel.sent.at(-1)).toMatchObject({ to: others[0], text: expect.stringContaining('opened') as string });
     expect((await say('no', others[0]))[0]).toMatch(/No problem/);
@@ -140,11 +140,11 @@ describe('scenario 7: no-show and waitlist', () => {
     const clinic = await openClinic();
     const { store, pipeline, clock, channel, say } = clinic;
     clock.advanceTo(fromIst(2026, 12, 26, 10));
-    await book(clinic, '+919000000001');
-    await say('hello', '+919000000002');
-    const [person] = await store.patients.list({ where: { phone: '+919000000002' } });
+    await book(clinic, '+911000000001');
+    await say('hello', '+911000000002');
+    const [person] = await store.patients.list({ where: { phone: '+911000000002' } });
     await store.waitlist.insert({ ...clinic.stamp, id: 'w1', patientId: person!.id, doctorId: 'd1', from: clock.now().toISOString(), until: fromIst(2026, 12, 28).toISOString(), status: 'waiting' });
-    await say('appointment cancel karna hai', '+919000000001');
+    await say('appointment cancel karna hai', '+911000000001');
     await pipeline.queue.runDue();
     const offers = channel.sent.length;
     await pipeline.queue.fastForward(clock, new Date(clock.now().getTime() + 31 * MINUTE_MS));
@@ -184,7 +184,7 @@ describe('scenario 11: a child is booked by a parent', () => {
   it('asks the front desk to call when the guardian uses another phone', async () => {
     const { say, store, patient } = await openClinic();
     await say('hi');
-    await store.patients.update((await patient()).id, { dateOfBirth: '2012-01-01', guardian: { name: 'Demo Parent', phone: '+919000000009' } });
+    await store.patients.update((await patient()).id, { dateOfBirth: '2012-01-01', guardian: { name: 'Demo Parent', phone: '+911000000009' } });
     expect(await say('appointment chahiye')).toEqual([]);
     expect(await store.handoffs.list()).toMatchObject([{ blockedReason: expect.stringContaining('guardian') as string }]);
   });

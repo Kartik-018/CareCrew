@@ -1,19 +1,17 @@
-import { Pipeline, type Services } from '@carecrew/agents';
+import { Pipeline, TemplateSync, type Services } from '@carecrew/agents';
 import { StaffAuth } from '@carecrew/auth';
-import { SimulatedWhatsAppChannel } from '@carecrew/channels';
+import { isInventedPhone, SimulatedWhatsAppChannel } from '@carecrew/channels';
 import type { Env } from '@carecrew/config';
 import { AdjustableClock } from '@carecrew/core';
 import { DEMO_CLINIC_ID, DEMO_CLINIC_IDS, DEMO_PASSWORD, seedDemo } from '@carecrew/demo';
 import { AnthropicLlmProvider, MockLlmProvider, type LlmProvider } from '@carecrew/llm';
-import { MockEmailSender, MockSmsSender } from '@carecrew/notify';
-import { PublicLinks } from '@carecrew/office';
+import { MockEmailSender, MockSmsSender, Msg91SmsSender, SmtpEmailSender, type EmailSender, type SmsSender } from '@carecrew/notify';
+import { DemoPayments, PublicLinks } from '@carecrew/office';
 import { Cipher } from '@carecrew/security';
 import { copyClinic, InMemoryStore, type Store } from '@carecrew/store';
 import { logError } from './log';
 import { openStore, projectRoot } from './settings';
-
-/** Something the person who installs CareCrew has to do first. The message says what. */
-export class NotReadyError extends Error {}
+import { clinicOfNumber, connectWhatsApp, NotReadyError, WhatsAppInbox } from './whatsapp';
 
 /** Everything the web app and the worker need, made from the settings in `.env`. */
 export interface Runtime {
@@ -24,6 +22,9 @@ export interface Runtime {
   links: PublicLinks;
   cipher: Cipher;
   auth: StaffAuth;
+  /** Takes messages from WhatsApp. Missing while WhatsApp is simulated. */
+  whatsapp?: WhatsAppInbox;
+  templateSync?: TemplateSync;
   /** Codes sent in demo mode, shown on the simulator phone. */
   demoSms: MockSmsSender;
   /** Emails to staff in demo mode, shown in the demo inbox. */
@@ -73,10 +74,22 @@ function createLlm({ LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, USD_TO_IN
   return new AnthropicLlmProvider({ apiKey: ANTHROPIC_API_KEY, model: ANTHROPIC_MODEL, usdToInr: USD_TO_INR });
 }
 
-export async function createRuntime(env: Env, root: string = projectRoot()): Promise<Runtime> {
-  if (env.CHANNEL_PROVIDER !== 'simulated' || env.SMS_PROVIDER !== 'mock' || env.EMAIL_PROVIDER !== 'mock') {
-    throw new Error('WhatsApp, SMS and email are not built yet. Set CHANNEL_PROVIDER=simulated, SMS_PROVIDER=mock and EMAIL_PROVIDER=mock in .env');
-  }
+/** With a real SMS service, codes for the invented patients of the demo still appear on the simulator phone. */
+function createSms({ SMS_PROVIDER, MSG91_AUTH_KEY, MSG91_TEMPLATE_ID, MSG91_REMINDER_TEMPLATE_ID, DEMO_MODE }: Env, demo: MockSmsSender): SmsSender {
+  if (SMS_PROVIDER === 'mock' || !MSG91_AUTH_KEY || !MSG91_TEMPLATE_ID) return demo;
+  const real = new Msg91SmsSender({ authKey: MSG91_AUTH_KEY, codeTemplateId: MSG91_TEMPLATE_ID, reminderTemplateId: MSG91_REMINDER_TEMPLATE_ID });
+  return DEMO_MODE ? { name: real.name, send: (message) => (isInventedPhone(message.to) ? demo : real).send(message) } : real;
+}
+
+/** Addresses that end in ".example" belong to nobody, so the demo's emails stay in the demo inbox. */
+function createEmail({ DEMO_MODE, EMAIL_PROVIDER, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM }: Env, demo: MockEmailSender): EmailSender {
+  if (EMAIL_PROVIDER === 'mock' || !SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASSWORD || !EMAIL_FROM) return demo;
+  const real = new SmtpEmailSender({ host: SMTP_HOST, port: SMTP_PORT, user: SMTP_USER, password: SMTP_PASSWORD, from: EMAIL_FROM });
+  return DEMO_MODE ? { name: real.name, send: (message) => (message.to.endsWith('.example') ? demo : real).send(message) } : real;
+}
+
+/** `request` replaces the network in tests. */
+export async function createRuntime(env: Env, root: string = projectRoot(), { request }: { request?: typeof fetch } = {}): Promise<Runtime> {
   const cipher = new Cipher(env.ENCRYPTION_KEY);
   const store = await openStore(env, cipher, root);
   if (!env.DEMO_MODE && (await demoClinicsIn(store)).length > 0) {
@@ -85,9 +98,12 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
   }
   const clock = new AdjustableClock();
   const [demoSms, demoEmail] = [new MockSmsSender(), new MockEmailSender()];
-  const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, llm: createLlm(env), appUrl: env.APP_URL, onError: logError };
+  const [sms, email] = [createSms(env, demoSms), createEmail(env, demoEmail)];
+  const isOnWhatsApp = env.CHANNEL_PROVIDER === 'whatsapp';
+  const { channel, templates } = isOnWhatsApp ? connectWhatsApp(env, store, request) : { channel: new SimulatedWhatsAppChannel(), templates: undefined };
+  const services: Services = { store, clock, cipher, channel, templates, sms, llm: createLlm(env), appUrl: env.APP_URL, onError: logError };
   const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
-  const auth = new StaffAuth({ store, clock, email: demoEmail, secret: env.AUTH_SECRET, appUrl: env.APP_URL, google: clientId && clientSecret ? { clientId, clientSecret } : undefined, onError: logError });
+  const auth = new StaffAuth({ store, clock, email, secret: env.AUTH_SECRET, appUrl: env.APP_URL, google: clientId && clientSecret ? { clientId, clientSecret } : undefined, onError: logError });
   if (env.DEMO_MODE) {
     // The web app and the worker can start at the same moment.
     await store.exclusive('demo', async () => {
@@ -97,8 +113,11 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
     await resumeClock(store, clock);
   }
   const pipeline = new Pipeline(services);
+  const templateSync = TemplateSync.from(services);
   const planCleanUp = async () => {
-    for (const clinicId of await store.clinicIds()) await pipeline.outreach.scheduleCleanUp(clinicId);
+    const clinicIds = await store.clinicIds();
+    for (const clinicId of clinicIds) await pipeline.outreach.scheduleCleanUp(clinicId);
+    if (isOnWhatsApp && !env.DEMO_MODE && clinicIds.length > 0) await clinicOfNumber(env, store).then((id) => pipeline.outreach.scheduleTemplateCheck(id), logError);
     await auth.cleanUp();
   };
   await planCleanUp();
@@ -118,11 +137,13 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
     clock,
     pipeline,
     cipher,
-    links: new PublicLinks(services, pipeline),
+    links: new PublicLinks(services, pipeline, env.DEMO_MODE ? new DemoPayments() : undefined),
     auth,
+    whatsapp: isOnWhatsApp ? new WhatsAppInbox({ env, store, pipeline, templates: templateSync }) : undefined,
+    templateSync,
     demoSms,
     demoEmail,
-    connected: { whatsapp: false, ai: services.llm instanceof AnthropicLlmProvider, database: env.STORE_PROVIDER === 'postgres', sms: false, email: false, payments: false },
+    connected: { whatsapp: isOnWhatsApp, ai: services.llm instanceof AnthropicLlmProvider, database: env.STORE_PROVIDER === 'postgres', sms: sms !== demoSms, email: email !== demoEmail, payments: false },
     runDueJobs: async () => {
       if (!running) await runAlone(() => pipeline.queue.runDue());
     },

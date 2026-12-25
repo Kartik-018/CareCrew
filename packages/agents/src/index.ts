@@ -6,6 +6,7 @@ export * from './pipeline';
 export { readMessage, type MessageToRead, type Reading } from './reading';
 export type { PipelineEvents, Services } from './services';
 export * from './specialists';
+export * from './template-sync';
 export * from './templates';
 export * from './tools';
 export * from './understand';

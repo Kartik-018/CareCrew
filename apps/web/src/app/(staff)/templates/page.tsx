@@ -6,7 +6,7 @@ import { ActionButton, TextAction } from '@/components/actions';
 import { Allowed, Badge, PageTitle } from '@/components/page-parts';
 import { LANGUAGES } from '@/components/sections/agents';
 import { getRuntime } from '@/server/runtime';
-import { decideTemplate, dropProposal, proposeTemplate } from '@/server/setup-actions';
+import { decideTemplate, dropProposal, proposeTemplate, syncTemplates } from '@/server/setup-actions';
 import { getDesk } from '@/server/staff';
 
 const TONES = { approved: 'good', pending: 'wait', rejected: 'wait', draft: 'plain' } as const;
@@ -25,9 +25,17 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
       <PageTitle title={t('nav.templates')} intro={t('templates.intro')} />
       <Allowed permission="knowledge.manage">
         {async () => {
-          const rows = (await (await getDesk(SetupDesk)).templates()).filter((row) => row.language === language);
+          const all = await (await getDesk(SetupDesk)).templates();
+          const rows = all.filter((row) => row.language === language);
           return (
             <>
+              {env.CHANNEL_PROVIDER === 'whatsapp' && (
+                <section className="card mb-5">
+                  <h2 className="text-lg font-semibold">{t('templates.syncTitle', { approved: all.filter((row) => row.approval === 'approved').length, total: all.length })}</h2>
+                  <p className="text-muted mt-1 mb-3 text-sm">{t('templates.syncText')}</p>
+                  <ActionButton label={t('templates.sync')} run={syncTemplates} />
+                </section>
+              )}
               <nav aria-label={t('templates.language')} className="mb-5 flex flex-wrap gap-2">
                 {(['en', 'hi', 'hinglish'] as const).map((item) => (
                   <Link key={item} href={`/templates?language=${item}`} aria-current={item === language ? 'page' : undefined} className={item === language ? 'button-primary' : 'button-quiet'}>

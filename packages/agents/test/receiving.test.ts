@@ -157,7 +157,7 @@ describe('delivery', () => {
     expect(reminder.templateId ?? reminder.text).toBeTruthy();
     if (!reminder.templateId) await clinic.store.messages.update(reminder.id, { templateId: 'appointment_reminder-hinglish' });
     await report(reminder.externalId!, 'failed', 131026);
-    expect(clinic.sms.sent).toMatchObject([{ kind: 'reminder', to: clinic.phone, clinic: 'Demo Clinic', phone: '+917900000000' }]);
+    expect(clinic.sms.sent).toMatchObject([{ kind: 'reminder', to: clinic.phone, clinic: 'Demo Clinic', phone: '+911000000900' }]);
     expect(await clinic.store.handoffs.list()).toHaveLength(0);
   });
 });
