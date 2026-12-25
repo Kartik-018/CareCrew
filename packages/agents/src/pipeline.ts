@@ -124,8 +124,9 @@ export class Pipeline {
     if (!clinic) throw new Error('This clinic is not set up');
     let [patient] = await store.patients.list({ where: { phone: from }, limit: 1 });
     if (!patient) {
-      patient = await store.patients.insert({ ...this.#stamp(clinicId), name: profileName?.trim() || 'New patient', phone: from, language: detectLanguage(text, 'en') });
-      await store.consents.insert({ ...this.#stamp(clinicId), patientId: patient.id, purpose: 'care', granted: true, channel: 'whatsapp', text: clinic.consentTexts.care, recordedAt: this.#now() });
+      const spoken = detectLanguage(text, 'en');
+      patient = await store.patients.insert({ ...this.#stamp(clinicId), name: profileName?.trim() || 'New patient', phone: from, language: spoken });
+      await store.consents.insert({ ...this.#stamp(clinicId), patientId: patient.id, purpose: 'care', granted: true, channel: 'whatsapp', text: clinic.consentTexts.care[spoken], recordedAt: this.#now() });
     }
     const language = detectLanguage(text, patient.language);
     if (language !== patient.language) patient = await store.patients.update(patient.id, { language, updatedAt: this.#now() });

@@ -7,7 +7,7 @@ const CHILD_DETAILS_VALID_MS = DAY_MS;
 /** Asks the parent or guardian to agree with a code sent by SMS, so the agreement can be verified later. */
 export async function askGuardian({ tools, language, clinic }: Pick<AgentInput, 'tools' | 'language' | 'clinic'>, doctorId?: string, prefix = ''): Promise<AgentResult> {
   const code = await tools.use('sendGuardianCode', {});
-  return { reply: prefix + wording.guardianConsent[language](clinic.consentTexts.guardian), asksGuardian: true, pending: { kind: 'guardian_code', doctorId, ...code } };
+  return { reply: prefix + wording.guardianConsent[language](clinic.consentTexts.guardian[language]), asksGuardian: true, pending: { kind: 'guardian_code', doctorId, ...code } };
 }
 
 /** Collects what is needed before a visit: the child's details, a guardian's agreement and the registration form. */

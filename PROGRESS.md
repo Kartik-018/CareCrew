@@ -4,15 +4,15 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** simulator scripts and screens for the phase 6 and 7 agents. The agents themselves are done.
+- **Working on:** staff screens for calendar, patients, reports, follow-ups, billing and feedback. Their logic is in `packages/office`, and the form actions are in `apps/web/src/server/desk-actions.ts`.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Simulator scripts: no-show and waitlist, reports, payment, feedback, minor.
-2. Patient pages for private links (`/r`, `/f`, `/pay`) and staff screens: calendar, reports, follow-ups, billing, feedback. Their logic is in `packages/office`.
+1. Sidebar navigation, then the staff screens listed under "Working on".
+2. Staff assistant: morning summary, task list, end-of-day report.
 3. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
 4. Live agent activity on the command centre, together with the agents screen (phase 8).
 
@@ -57,7 +57,7 @@ Staff screens read and change patient data only through `packages/office`, which
 
 ### Phase 5: demo screens
 - [x] Simulator with 6 scripts and guided demo
-- [ ] Remaining scripts: no-show and waitlist, reports, payment, feedback, minor (each needs its agent first)
+- [x] Remaining scripts: no-show and waitlist, reports, payment, feedback, minor
 - [x] Patient inbox
 - [x] Emergency panel
 - [x] Approval inbox
@@ -69,12 +69,14 @@ Staff screens read and change patient data only through `packages/office`, which
 ### Phase 6: visits and reports
 - [x] Pre-visit, Reports and Follow-up agents
 - [x] Scenario tests 5, 7, 11
-- [ ] Screens: reports, follow-ups, report link and registration form
+- [x] Report link and registration form for patients
+- [ ] Staff screens: reports, follow-ups
 
 ### Phase 7: billing and feedback
 - [x] Billing and Feedback agents
 - [x] Scenario test 9
-- [ ] Screens: billing, feedback, payment link
+- [x] Payment link for patients
+- [ ] Staff screens: billing, feedback
 - [ ] Staff assistant
 
 ### Phase 8: remaining screens

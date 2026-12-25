@@ -1,7 +1,7 @@
 import { DAY_MS, type Approval, type Conversation, type EmergencyAlert, type Handoff, type Message, type Patient } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
 import { AccessDenied, type Permission } from '@carecrew/security';
-import { Desk, type PatientSummary } from './desk';
+import { Desk, OfficeProblem, type PatientSummary } from './desk';
 
 export type ConversationFilter = 'all' | 'new' | 'booked' | 'needs_staff' | 'emergency';
 
@@ -107,7 +107,7 @@ export class Office extends Desk {
   async setPaused(conversationId: string, paused: boolean): Promise<void> {
     await this.require('conversations.reply', 'conversations', conversationId);
     const { conversation, patient } = await this.#openConversation(conversationId);
-    if (conversation.status === 'emergency') throw new Error('Close the emergency first. The agents stay paused until then');
+    if (conversation.status === 'emergency') throw new OfficeProblem('close_emergency_first');
     await this.store.conversations.update(conversationId, { agentsPausedAt: paused ? this.now() : undefined, updatedAt: this.now() });
     await this.audit('update', 'conversations', conversationId, patient.id, paused ? 'Paused the agents' : 'Resumed the agents');
   }
@@ -269,7 +269,7 @@ export class Office extends Desk {
     const patient = conversation && (await this.visiblePatients()).get(conversation.patientId);
     if (!conversation || !patient) {
       await this.audit('denied', 'conversations', conversationId);
-      throw new Error('This conversation does not exist or is not yours to see');
+      throw new OfficeProblem('not_yours');
     }
     return { conversation, patient };
   }
@@ -303,7 +303,7 @@ export class Office extends Desk {
   async #openClinical(handoffId: string): Promise<Handoff> {
     const handoff = await this.store.handoffs.get(handoffId);
     if (handoff?.queue !== 'clinical' || handoff.status !== 'open' || !(await this.#clinicalPatients()).has(handoff.patientId)) {
-      throw new Error('This question has already been handled or is not yours to see');
+      throw new OfficeProblem('handled');
     }
     return handoff;
   }
@@ -341,7 +341,7 @@ export class Office extends Desk {
   async #pendingApproval(approvalId: string): Promise<Approval> {
     await this.require('approvals.decide', 'approvals', approvalId);
     const approval = await this.store.approvals.get(approvalId);
-    if (approval?.status !== 'pending') throw new Error('This draft has already been handled');
+    if (approval?.status !== 'pending') throw new OfficeProblem('handled');
     if (!this.#mayDecide(approval)) await this.#deny(approvalId);
     return approval;
   }

@@ -1,7 +1,7 @@
 import { freeSlots, istDayAt, type Appointment, type Doctor } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
 import { ConflictError } from '@carecrew/store';
-import { Desk, type PatientSummary } from './desk';
+import { Desk, OfficeProblem, type PatientSummary } from './desk';
 
 export interface VisitCard {
   id: string;
@@ -67,30 +67,29 @@ export class VisitDesk extends Desk {
   }
 
   /** Books a visit for a patient who called or walked in. */
-  async book(patientId: string, doctorId: string, startsAt: string): Promise<{ id: string } | { taken: true }> {
+  async book(patientId: string, doctorId: string, startsAt: string): Promise<string> {
     await this.require('appointments.manage', 'appointments');
     const patient = await this.openPatient(patientId);
     const { endsAt } = await this.#freeTime(doctorId, startsAt);
-    if (!endsAt) return { taken: true };
+    if (!endsAt) throw new OfficeProblem('taken');
     const earlier = await this.store.appointments.list({ where: { patientId, status: 'completed' }, limit: 1 });
     const visit: Appointment = { ...this.stamp(), patientId, doctorId, startsAt, endsAt, token: await this.pipeline.outreach.nextToken(this.store, doctorId, new Date(startsAt)), status: 'booked', visitType: earlier.length > 0 ? 'follow_up' : 'new' };
-    if (!(await this.#save(() => this.store.appointments.insert(visit)))) return { taken: true };
+    await this.#save(() => this.store.appointments.insert(visit));
     await this.pipeline.outreach.scheduleBooked(visit);
     await this.audit('create', 'appointments', visit.id, patient.id);
-    return { id: visit.id };
+    return visit.id;
   }
 
   /** Moves a visit. The Scheduler agent tells the patient. */
-  async move(visitId: string, doctorId: string, startsAt: string): Promise<{ taken: true } | { verdict: Verdict | undefined }> {
+  async move(visitId: string, doctorId: string, startsAt: string): Promise<Verdict | undefined> {
     await this.require('appointments.manage', 'appointments', visitId);
     const before = await this.#booked(visitId);
     const { endsAt } = await this.#freeTime(doctorId, startsAt, visitId);
-    if (!endsAt) return { taken: true };
+    if (!endsAt) throw new OfficeProblem('taken');
     const token = await this.pipeline.outreach.nextToken(this.store, doctorId, new Date(startsAt));
     const after = await this.#save(() => this.store.appointments.update(visitId, { doctorId, startsAt, endsAt, token, updatedAt: this.now() }));
-    if (!after) return { taken: true };
     await this.audit('update', 'appointments', visitId, before.patientId, 'Moved');
-    return { verdict: await this.pipeline.outreach.visitMoved(before, after) };
+    return this.pipeline.outreach.visitMoved(before, after);
   }
 
   async cancel(visitId: string): Promise<void> {
@@ -115,8 +114,8 @@ export class VisitDesk extends Desk {
   async #finish(visitId: string, status: 'completed' | 'no_show'): Promise<Appointment> {
     await this.require('visits.finish', 'appointments', visitId);
     const visit = await this.#booked(visitId);
-    if (this.staff.role === 'doctor' && visit.doctorId !== this.staff.doctorId) throw new Error('This visit is with another doctor');
-    if (visit.startsAt > this.now()) throw new Error('This visit has not started yet');
+    if (this.staff.role === 'doctor' && visit.doctorId !== this.staff.doctorId) throw new OfficeProblem('other_doctor');
+    if (visit.startsAt > this.now()) throw new OfficeProblem('not_started');
     const updated = await this.store.appointments.update(visitId, { status, updatedAt: this.now() });
     await this.audit('update', 'appointments', visitId, visit.patientId, status);
     return updated;
@@ -124,13 +123,13 @@ export class VisitDesk extends Desk {
 
   async #booked(visitId: string): Promise<Appointment> {
     const visit = await this.store.appointments.get(visitId);
-    if (visit?.status !== 'booked') throw new Error('This visit is not booked any more');
+    if (visit?.status !== 'booked') throw new OfficeProblem('not_booked');
     return visit;
   }
 
   async #freeTime(doctorId: string, startsAt: string, ignoreVisitId?: string): Promise<{ doctor: Doctor; endsAt?: string }> {
     const doctor = await this.store.doctors.get(doctorId);
-    if (!doctor?.active) throw new Error('This doctor is not available');
+    if (!doctor?.active) throw new OfficeProblem('doctor_away');
     const booked = (await this.store.appointments.list({ where: { doctorId, status: 'booked' } })).filter((visit) => visit.id !== ignoreVisitId);
     const start = new Date(startsAt);
     const [slot] = freeSlots(doctor, booked, start, new Date(start.getTime() + 1), this.clock.now());
@@ -138,11 +137,11 @@ export class VisitDesk extends Desk {
   }
 
   /** Two people can choose the same time at once. The store lets only one of them have it. */
-  async #save(write: () => Promise<Appointment>): Promise<Appointment | undefined> {
+  async #save(write: () => Promise<Appointment>): Promise<Appointment> {
     try {
       return await write();
     } catch (error) {
-      if (error instanceof ConflictError) return undefined;
+      if (error instanceof ConflictError) throw new OfficeProblem('taken');
       throw error;
     }
   }

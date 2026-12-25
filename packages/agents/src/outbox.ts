@@ -69,7 +69,7 @@ export class Outbox {
       identityVerified: (conversation.identityVerifiedUntil ?? '') > now.toISOString() || isTrustedPhone,
       templateApproved: template?.approval === 'approved',
       verbatim: plans.filter((plan) => plan?.patientId === patient.id).map((plan) => plan?.text ?? ''),
-      published: [thread.clinic.consentTexts.guardian, ...entries.map((entry) => entry?.body ?? '')],
+      published: [thread.clinic.consentTexts.guardian[patient.language], ...entries.map((entry) => entry?.body ?? '')],
     });
     const needsPerson = verdict.decision === 'needs_approval' || (verdict.decision === 'send' && setting?.autonomy === 'draft_only');
     if (needsPerson && author.kind === 'agent') {

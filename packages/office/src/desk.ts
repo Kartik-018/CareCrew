@@ -3,6 +3,38 @@ import { newId, type Clock, type ClinicRecordStamp, type Doctor, type Entities, 
 import { AccessDenied, assertCan, can, canSeePatient, maskName, maskPhone, type Permission, type StaffIdentity } from '@carecrew/security';
 import type { ClinicStore, FileStore, Store } from '@carecrew/store';
 
+/** Mistakes and conflicts a person can fix. Screens translate the code, and the text is for logs and tests. */
+const PROBLEMS = {
+  not_yours: 'This does not exist or is not yours to see',
+  handled: 'This has already been handled',
+  text_length: 'Write between 1 and 4,000 characters',
+  taken: 'That time has just been taken',
+  not_booked: 'This visit is not booked any more',
+  not_started: 'This visit has not started yet',
+  other_doctor: 'This visit is with another doctor',
+  doctor_away: 'This doctor is not available',
+  file_type: 'Use a PDF, JPG or PNG file',
+  file_size: 'This file is larger than 10 MB',
+  no_file: 'This has no file yet',
+  past_time: 'Choose a time in the future',
+  future_birth_date: 'The date of birth is in the future',
+  doctor_only: 'Only a doctor can add this',
+  amount: 'Enter an amount above zero',
+  nothing_due: 'There is nothing to pay on this bill',
+  close_emergency_first: 'Close the emergency first. The agents stay paused until then',
+  phone_exists: 'Another patient already has this number',
+  invalid: 'Some details are missing or not valid',
+} as const;
+export type Problem = keyof typeof PROBLEMS;
+export class OfficeProblem extends Error {
+  readonly problem: Problem;
+  constructor(problem: Problem) {
+    super(PROBLEMS[problem]);
+    this.name = 'OfficeProblem';
+    this.problem = problem;
+  }
+}
+
 export interface PatientSummary {
   id: string;
   name: string;
@@ -47,7 +79,7 @@ export class Desk {
 
   protected textOf(text: string): string {
     const trimmed = text.trim();
-    if (trimmed.length === 0 || trimmed.length > 4_000) throw new Error('Write between 1 and 4,000 characters');
+    if (trimmed.length === 0 || trimmed.length > 4_000) throw new OfficeProblem('text_length');
     return trimmed;
   }
 
@@ -107,7 +139,7 @@ export class Desk {
     const patient = (await this.visiblePatients()).get(patientId);
     if (!patient) {
       await this.audit('denied', 'patients', patientId);
-      throw new Error('This patient does not exist or is not yours to see');
+      throw new OfficeProblem('not_yours');
     }
     return patient;
   }

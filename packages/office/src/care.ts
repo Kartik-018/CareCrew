@@ -1,5 +1,5 @@
 import type { CarePlan } from '@carecrew/core';
-import { Desk, type PatientSummary } from './desk';
+import { Desk, OfficeProblem, type PatientSummary } from './desk';
 
 export interface CareCard {
   id: string;
@@ -50,8 +50,8 @@ export class CareDesk extends Desk {
   async add(input: NewCarePlan): Promise<void> {
     await this.require('care_plans.write', 'carePlans');
     const patient = await this.openPatient(input.patientId);
-    if (!this.staff.doctorId) throw new Error('Only a doctor can add this');
-    if (input.dueAt <= this.now()) throw new Error('Choose a time in the future');
+    if (!this.staff.doctorId) throw new OfficeProblem('doctor_only');
+    if (input.dueAt <= this.now()) throw new OfficeProblem('past_time');
     const plan = await this.store.carePlans.insert({ ...this.stamp(), patientId: patient.id, doctorId: this.staff.doctorId, kind: input.kind, text: this.textOf(input.text), dueAt: input.dueAt, repeatDays: input.repeatDays, status: 'scheduled' });
     await this.pipeline.outreach.scheduleCarePlan(plan);
     await this.audit('create', 'carePlans', plan.id, patient.id);
@@ -60,7 +60,7 @@ export class CareDesk extends Desk {
   async stop(planId: string): Promise<void> {
     await this.require('patients.view', 'carePlans', planId);
     const plan = await this.store.carePlans.get(planId);
-    if (!plan) throw new Error('This reminder does not exist');
+    if (!plan) throw new OfficeProblem('not_yours');
     await this.openPatient(plan.patientId);
     await this.store.carePlans.update(planId, { status: 'stopped', updatedAt: this.now() });
     await this.pipeline.outreach.stopCarePlan(plan);

@@ -1,6 +1,6 @@
 import type { Invoice } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
-import { Desk, type PatientSummary } from './desk';
+import { Desk, OfficeProblem, type PatientSummary } from './desk';
 
 export interface BillCard {
   id: string;
@@ -31,7 +31,7 @@ export class BillDesk extends Desk {
   async add(patientId: string, description: string, amountPaise: number, dueAt: string): Promise<void> {
     await this.require('billing.manage', 'invoices');
     const patient = await this.openPatient(patientId);
-    if (amountPaise <= 0) throw new Error('Enter an amount above zero');
+    if (amountPaise <= 0) throw new OfficeProblem('amount');
     const bill = await this.store.invoices.insert({ ...this.stamp(), patientId: patient.id, description: this.textOf(description), amountPaise, status: 'due', dueAt, claimStatus: 'none' });
     await this.pipeline.outreach.schedulePaymentReminder(bill);
     await this.audit('create', 'invoices', bill.id, patient.id);
@@ -60,7 +60,7 @@ export class BillDesk extends Desk {
   async #due(billId: string): Promise<Invoice> {
     await this.require('billing.manage', 'invoices', billId);
     const bill = await this.store.invoices.get(billId);
-    if (bill?.status !== 'due') throw new Error('There is nothing to pay on this bill');
+    if (bill?.status !== 'due') throw new OfficeProblem('nothing_due');
     return bill;
   }
 }

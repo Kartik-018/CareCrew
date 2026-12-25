@@ -37,6 +37,9 @@ const timeRange = z
   .object({ start: clockTime, end: clockTime })
   .refine((range) => range.start < range.end, 'The end must be after the start');
 
+/** The same text in each language a patient can use. Agreeing to a text you cannot read is not consent. */
+const localText = z.object({ en: z.string().min(1), hi: z.string().min(1), hinglish: z.string().min(1) });
+
 export const clinicSchema = record({
   name: z.string().min(1),
   kind: z.enum(['clinic', 'lab']),
@@ -45,7 +48,7 @@ export const clinicSchema = record({
   phone,
   emergencyNumbers: clinicEmergencyNumbersSchema,
   hours: z.array(z.object({ weekday, open: clockTime, close: clockTime })),
-  consentTexts: z.object({ care: z.string().min(1), marketing: z.string().min(1), guardian: z.string().min(1) }),
+  consentTexts: z.object({ care: localText, marketing: localText, guardian: localText }),
   retentionDays: z.number().int().min(30),
   reviewLink: z.url().optional(),
 });

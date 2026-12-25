@@ -9,6 +9,7 @@ const CLINIC = 'c1';
 const PHONE = '+919000000001';
 const stamp = { clinicId: CLINIC, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' };
 const cipher = new Cipher(Buffer.alloc(32, 7).toString('base64'));
+const same = (text: string) => ({ en: text, hi: text, hinglish: text });
 const everyDay = [0, 1, 2, 3, 4, 5, 6];
 const doctor = (id: string, name: string, speciality: string): Doctor => ({
   ...stamp,
@@ -36,7 +37,7 @@ export async function openClinic() {
     phone: '+917900000000',
     emergencyNumbers: { ambulance: '108' },
     hours: everyDay.map((weekday) => ({ weekday, open: '09:00', close: '20:00' })),
-    consentTexts: { care: 'Care messages', marketing: 'Offers', guardian: 'I am the guardian and agree to messages from Demo Clinic.' },
+    consentTexts: { care: same('Care messages'), marketing: same('Offers'), guardian: { ...same('I am the guardian and agree to messages from Demo Clinic.'), hinglish: 'Main guardian hoon aur messages ke liye agree karta hoon.' } },
     reviewLink: 'https://example.com/review',
     retentionDays: 365,
   });

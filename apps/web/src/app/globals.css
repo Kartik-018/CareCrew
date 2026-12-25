@@ -105,3 +105,12 @@
 .arrive {
   animation: arrive 0.25s ease-out;
 }
+
+@layer components {
+  .field {
+    @apply border-border bg-background mt-1 block min-h-11 w-full rounded-xl border px-3 text-base;
+  }
+  .badge {
+    @apply border-border inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+}

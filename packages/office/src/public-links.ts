@@ -1,3 +1,4 @@
+import { OfficeProblem } from './desk';
 import { findLink, type Pipeline, type Services } from '@carecrew/agents';
 import { ageOn, newId, type ClinicRecordStamp, type Clinic, type Invoice, type Patient } from '@carecrew/core';
 import { z } from 'zod';
@@ -11,6 +12,8 @@ export const registrationSchema = z.object({
   /** Needed when the patient is under 18. */
   guardianName: z.string().trim().min(2).max(100).optional(),
   guardianAgrees: z.boolean(),
+  /** The language the consent texts were shown in, so the record holds what the person really read. */
+  language: z.enum(['en', 'hi']),
 });
 export type Registration = z.infer<typeof registrationSchema>;
 export type RegistrationResult = 'saved' | 'expired' | 'guardian_needed';
@@ -62,7 +65,7 @@ export class PublicLinks {
     const now = this.#now();
     const isMinor = ageOn(input.birthDate, this.#services.clock.now()) < 18;
     if (isMinor && (!input.guardianName || !input.guardianAgrees)) return 'guardian_needed';
-    if (input.birthDate > now.slice(0, 10)) throw new Error('The date of birth is in the future');
+    if (input.birthDate > now.slice(0, 10)) throw new OfficeProblem('future_birth_date');
     const checked = files.slice(0, MAX_FILES).map((file) => ({ ...file, type: checkFile(file.content) }));
 
     const clinic = await this.#clinic(store);
@@ -74,8 +77,8 @@ export class PublicLinks {
       updatedAt: now,
     });
     const consents = [
-      { purpose: 'marketing' as const, granted: input.marketing, text: clinic.consentTexts.marketing },
-      ...(isMinor ? [{ purpose: 'guardian' as const, granted: true, text: clinic.consentTexts.guardian }] : []),
+      { purpose: 'marketing' as const, granted: input.marketing, text: clinic.consentTexts.marketing[input.language] },
+      ...(isMinor ? [{ purpose: 'guardian' as const, granted: true, text: clinic.consentTexts.guardian[input.language] }] : []),
     ];
     for (const consent of consents) await store.consents.insert({ ...this.#stamp(clinic.clinicId), patientId: patient.id, ...consent, channel: 'form', recordedAt: now });
     for (const file of checked) {

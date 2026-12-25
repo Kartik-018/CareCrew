@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { approveDraft, loadSimulator, sendAsPatient, skipTime, type SimulatorState } from '@/server/simulator';
+import { approveDraft, clinicEvent, loadSimulator, sendAsPatient, skipTime, type SimulatorState } from '@/server/simulator';
+import { LinkedText } from './linked-text';
 import { SCRIPT_NAMES, SCRIPTS, type ScriptName, type Step } from './simulator-scripts';
 
 const AGENTS: Readonly<Record<string, { icon: LucideIcon; color: string }>> = {
@@ -111,6 +112,8 @@ export function Simulator() {
   const runStep = (target: string, step: Step, current: SimulatorState) => {
     if ('say' in step) return act(() => sendAsPatient(target, step.say));
     if ('skip' in step) return act(() => skipTime(target, step.skip));
+    if ('clinic' in step) return act(() => clinicEvent(target, step.clinic));
+    if ('sayCode' in step) return act(() => sendAsPatient(target, current.sms?.code ?? ''));
     const draft = current.waiting.find((item) => item.kind === 'approval');
     return draft ? act(() => approveDraft(target, draft.id)) : Promise.resolve(current);
   };
@@ -176,7 +179,7 @@ export function Simulator() {
         )}
       </div>
 
-      <section aria-label={t('simulator.scripts')} className="flex gap-2 overflow-x-auto pb-1">
+      <section aria-label={t('simulator.scripts')} className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
         {SCRIPT_NAMES.map((name) => (
           <button key={name} type="button" className="button-quiet shrink-0" aria-pressed={scene === name} disabled={locked} onClick={() => void play([name])}>
             {t(`scripts.${name}.title`)}
@@ -214,6 +217,11 @@ export function Simulator() {
             <span className="flex-1 font-medium">{t('simulator.phone')}</span>
             {state.now && <span className="text-sm">{time(state.now)}</span>}
           </div>
+          {state.sms && (
+            <p key={state.sms.code} role="status" className="border-accent bg-surface arrive border-b-2 px-4 py-2 text-sm">
+              <span className="font-semibold">SMS</span> {state.sms.text}
+            </p>
+          )}
           <div className="bg-background flex-1 space-y-2 overflow-y-auto p-4" role="log">
             {state.messages.length === 0 && <p className="text-muted py-16 text-center text-sm">{t('simulator.empty')}</p>}
             {state.messages.map((message, index) => {
@@ -223,7 +231,9 @@ export function Simulator() {
                   {(!previous || day(previous.at) !== day(message.at)) && <p className="text-muted py-1 text-center text-xs">{day(message.at)}</p>}
               <div className={`arrive flex ${message.mine ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-[0.95rem] ${message.mine ? 'bg-bubble' : 'bg-surface border-border border'}`}>
-                  <p className="break-words whitespace-pre-wrap">{message.text}</p>
+                  <p className="break-words whitespace-pre-wrap">
+                    <LinkedText text={message.text} />
+                  </p>
                   <p className="text-muted mt-1 text-right text-xs">{time(message.at)}</p>
                 </div>
               </div>
@@ -301,7 +311,7 @@ export function Simulator() {
               <p className="text-muted mt-2 text-sm">{t('simulator.crewEmpty')}</p>
             ) : (
               <ol className="mt-4 space-y-4">
-                {state.runs.map((run) => {
+                {state.runs.toReversed().map((run) => {
                   const { icon: Icon, color } = AGENTS[run.agent] ?? { icon: Sparkles, color: '#475569' };
                   const decision = `decisions.${run.decision}` as Parameters<typeof t>[0];
                   return (

@@ -31,7 +31,7 @@ describe('scenario 5: report delivery', () => {
     const token = linkIn(shared).split('/r/')[1] ?? '';
     expect(await findLink(services, token, 'report')).toMatchObject({ link: { targetId: 'r1' } });
     expect(await findLink(services, token, 'payment')).toBeUndefined();
-    expect(await findLink(services, `${token.slice(0, -1)}0`, 'report')).toBeUndefined();
+    expect(await findLink(services, `${token.slice(0, -1)}${token.endsWith('0') ? '1' : '0'}`, 'report')).toBeUndefined();
     expect(await store.reports.get('r1')).toMatchObject({ status: 'shared' });
 
     const [answer] = await say('is my sugar 180 normal?');
@@ -166,7 +166,7 @@ describe('scenario 11: a child is booked by a parent', () => {
     const { say, store, code, patient, channel, pipeline, clinicId } = await openClinic();
     expect((await say('meri beti ke liye skin doctor ka appointment chahiye'))[0]).toMatch(/date of birth/);
     const [request] = await say('Asha Demo, 14-05-2018');
-    expect(request).toContain('I am the guardian');
+    expect(request).toContain('Main guardian hoon');
     expect(await patient()).toMatchObject({ name: 'Asha Demo', dateOfBirth: '2018-05-14', guardian: { name: 'Demo Patient' } });
 
     const before = channel.sent.length;

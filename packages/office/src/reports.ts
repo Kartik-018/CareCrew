@@ -1,6 +1,6 @@
 import type { Report } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
-import { Desk, type PatientSummary } from './desk';
+import { Desk, OfficeProblem, type PatientSummary } from './desk';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SIGNATURES = [
@@ -17,8 +17,8 @@ export function fileTypeOf(content: Uint8Array): StoredFileType | undefined {
 
 export function checkFile(content: Uint8Array): StoredFileType {
   const type = fileTypeOf(content);
-  if (!type) throw new Error('Use a PDF, JPG or PNG file');
-  if (content.length > MAX_FILE_BYTES) throw new Error('This file is larger than 10 MB');
+  if (!type) throw new OfficeProblem('file_type');
+  if (content.length > MAX_FILE_BYTES) throw new OfficeProblem('file_size');
   return type;
 }
 
@@ -77,14 +77,14 @@ export class ReportDesk extends Desk {
     await this.require('reports.view_contents', 'reports', reportId);
     const report = await this.#open(reportId);
     const content = report.fileKey === undefined ? undefined : await this.files.get(this.staff.clinicId, report.fileKey);
-    if (!content) throw new Error('This report has no file yet');
+    if (!content) throw new OfficeProblem('no_file');
     await this.audit('view', 'reports', reportId, report.patientId, 'Opened the report');
     return { content, type: checkFile(content) };
   }
 
   async #open(reportId: string): Promise<Report> {
     const report = await this.store.reports.get(reportId);
-    if (!report) throw new Error('This report does not exist');
+    if (!report) throw new OfficeProblem('not_yours');
     await this.openPatient(report.patientId);
     return report;
   }

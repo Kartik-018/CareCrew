@@ -55,7 +55,8 @@
     "gentle": "Told staff quietly",
     "opted_out": "Stopped all messages to this patient",
     "guidance_not_delivered": "Guidance could not be delivered",
-    "failed": "Could not finish, so staff were asked to help"
+    "failed": "Could not finish, so staff were asked to help",
+    "done": "Saved the answer"
   },
   "scripts": {
     "booking": {
@@ -81,6 +82,26 @@
     "stop": {
       "title": "Patient says STOP",
       "caption": "All messages stop at once, including reminders that were already planned."
+    },
+    "waitlist": {
+      "title": "No-show and waitlist",
+      "caption": "The visit is moved, then missed. The Scheduler offers new times, and gives a cancelled time to the first person waiting."
+    },
+    "report": {
+      "title": "Get a report",
+      "caption": "Reports checks an SMS code and date of birth before it shares a private link. Questions about the result go to the doctor's team."
+    },
+    "payment": {
+      "title": "Payment due",
+      "caption": "Billing sends a polite reminder with a payment link. It never says what the bill is for."
+    },
+    "feedback": {
+      "title": "Unhappy patient",
+      "caption": "A poor rating goes straight to the manager. The patient is not asked for a public review."
+    },
+    "minor": {
+      "title": "Parent books for a child",
+      "caption": "For anyone under 18, a parent or guardian must agree first. The SMS code records who agreed and when."
     }
   },
   "actions": {
@@ -89,7 +110,38 @@
     "nextAppointment": "Looked up the patient's next visit",
     "cancelAppointment": "Cancelled the visit and its reminders",
     "lookupClinic": "Checked the clinic records",
-    "appointment_reminder": "Sent the planned reminder"
+    "appointment_reminder": "Sent the planned reminder",
+    "lastDoctor": "Remembered which doctor the patient saw",
+    "joinWaitlist": "Added the patient to the waitlist",
+    "settleOffer": "Closed the waitlist offer",
+    "lookupKnowledge": "Checked what the clinic has written",
+    "findReports": "Looked for a finished report",
+    "isIdentityVerified": "Checked if the patient is confirmed",
+    "startIdentityCheck": "Sent a code by SMS",
+    "checkCode": "Checked the code",
+    "checkBirthDate": "Checked the date of birth",
+    "shareReportLink": "Made a private link that expires",
+    "findCareNote": "Found the doctor's note",
+    "createFormLink": "Made a form link",
+    "registerChild": "Added the child, with the parent as guardian",
+    "sendGuardianCode": "Sent the guardian a code by SMS",
+    "recordGuardianConsent": "Recorded the guardian's agreement",
+    "listDues": "Looked up what is due",
+    "createPaymentLink": "Made a payment link",
+    "claimStatus": "Checked the claim status staff entered",
+    "saveRating": "Saved the rating",
+    "saveFeedbackComment": "Saved the comment for the manager",
+    "visit_moved": "Told the patient about the new time",
+    "missed_visit": "Followed up on a missed visit",
+    "slot_opened": "Offered a free time from the waitlist",
+    "report_ready": "Told the patient the report is ready",
+    "follow_up_due": "Reminded the patient about a follow-up",
+    "care_reminder": "Passed on the doctor's words",
+    "care_notice": "Told the patient there is a note from the doctor",
+    "payment_due": "Sent a payment reminder",
+    "feedback_request": "Asked how the visit went",
+    "payment_received": "Confirmed the payment",
+    "visit_booked": "Sent the form and the clinic's instructions"
   },
   "nav": {
     "label": "Main",
@@ -187,5 +239,38 @@
     "banner": "{count, plural, one {# emergency needs someone now} other {# emergencies need someone now}}",
     "see": "Open emergency panel",
     "gentle": "Past event, please check"
+  },
+  "links": {
+    "endedTitle": "This link does not work any more",
+    "ended": "Please message the clinic for a new one.",
+    "reportTitle": "Your report",
+    "openReport": "Open report",
+    "until": "This link works until",
+    "reportQuestions": "If you have a question about your report, reply in the chat. The doctor's team will answer."
+  },
+  "form": {
+    "title": "Before your visit",
+    "name": "Patient's full name",
+    "birthDate": "Date of birth",
+    "guardian": "Parent or guardian",
+    "guardianName": "Your full name",
+    "insurer": "Insurance",
+    "noInsurer": "None, or not in this list",
+    "files": "Earlier reports, if you have any",
+    "filesHint": "Up to 5 files. PDF, JPG or PNG, 10 MB each. Only the doctor's team can open them.",
+    "optional": "(optional)",
+    "send": "Send",
+    "thanks": "Thank you. We have your details.",
+    "close": "You can close this page.",
+    "problem_expired": "This form does not work any more. Please message the clinic.",
+    "problem_guardian_needed": "A parent or guardian must fill in their name and agree.",
+    "problem_invalid": "Please check your answers and send again.",
+    "problem_bad_file": "One of the files could not be used. Send PDF, JPG or PNG files under 10 MB."
+  },
+  "pay": {
+    "pay": "Pay now",
+    "demo": "Demo payment. No money moves and no card details are needed.",
+    "done": "Paid. Thank you.",
+    "failed": "That did not work. Please message the clinic."
   }
 }

@@ -6,7 +6,7 @@ import { DEMO_CLINIC_ID, demoPhone, sampleReport, seedDemo } from '@carecrew/dem
 import { MockSmsSender } from '@carecrew/notify';
 import { AccessDenied, Cipher } from '@carecrew/security';
 import { InMemoryStore } from '@carecrew/store';
-import { BillDesk, CareDesk, FeedbackDesk, Office, PublicLinks, ReportDesk, VisitDesk, type DeskOptions } from '../src/index';
+import { BillDesk, CareDesk, FeedbackDesk, Office, PatientDesk, PublicLinks, ReportDesk, VisitDesk, type DeskOptions } from '../src/index';
 
 async function openOffice() {
   const store = new InMemoryStore();
@@ -182,11 +182,11 @@ describe('visits', () => {
     const [visit] = booked;
     const days = await visits.day(new Date(visit!.startsAt));
     const free = days.find((day) => day.id === 'demo-dr-rao')!.free.at(-1)!;
-    expect(await visits.move(visit!.id, 'demo-dr-rao', free)).toHaveProperty('verdict');
+    expect(await visits.move(visit!.id, 'demo-dr-rao', free)).toBeDefined();
     expect(await clinic.appointments.get(visit!.id)).toMatchObject({ startsAt: free, status: 'booked' });
     expect(channel.sent.at(-1)?.template?.name ?? channel.sent.at(-1)?.text).toMatch(/visit_moved|appointment/);
     const [patient] = await clinic.patients.list({ limit: 1 });
-    expect(await visits.book(patient!.id, 'demo-dr-rao', free)).toEqual({ taken: true });
+    await expect(visits.book(patient!.id, 'demo-dr-rao', free)).rejects.toThrow(/taken/);
   });
 
   it('does not let staff finish a visit before it starts, or a doctor finish another doctor\'s visit', async () => {
@@ -258,7 +258,7 @@ describe('registration form', () => {
     await say(500, '1');
     return tokenIn(channel.sent.at(-1)?.text);
   }
-  const answers = { name: 'Demo Person', birthDate: '1985-02-03', marketing: false, guardianAgrees: false };
+  const answers = { name: 'Demo Person', birthDate: '1985-02-03', marketing: false, guardianAgrees: false, language: 'hi' as const };
 
   it('saves details, separate marketing consent and earlier reports, and works once', async () => {
     const { links, clinic } = office;
@@ -268,7 +268,7 @@ describe('registration form', () => {
     const [patient] = await clinic.patients.list({ where: { phone: demoPhone(500) } });
     expect(patient).toMatchObject({ name: 'Demo Person', dateOfBirth: '1985-02-03', insurer: 'Star Health' });
     expect(await clinic.documents.list({ where: { patientId: patient!.id } })).toMatchObject([{ title: 'old.pdf', kind: 'previous_report', addedBy: 'patient' }]);
-    expect(await clinic.consents.list({ where: { patientId: patient!.id, purpose: 'marketing' } })).toMatchObject([{ granted: false, channel: 'form' }]);
+    expect(await clinic.consents.list({ where: { patientId: patient!.id, purpose: 'marketing' } })).toMatchObject([{ granted: false, channel: 'form', text: expect.stringContaining('ऑफ़र') as string }]);
     expect(await links.submitRegistration(token, answers, [])).toBe('expired');
   });
 
@@ -322,5 +322,50 @@ describe('bills, care plans and feedback', () => {
     const closed = (await manager.list()).find((entry) => entry.id === open.id)!;
     expect(closed).toMatchObject({ state: 'resolved' });
     expect(closed.patient.phone).toContain('•');
+  });
+});
+
+describe('patient records', () => {
+  const details = { name: 'Demo Walk-in', phone: '+911000009999', dateOfBirth: '1980-01-01', language: 'hi' as const };
+
+  it('adds a patient with recorded consent and refuses a number that is already used', async () => {
+    const { desk, clinic } = office;
+    const reception = desk(PatientDesk, 'receptionist');
+    const id = await reception.add(details);
+    expect(await clinic.consents.list({ where: { patientId: id } })).toMatchObject([{ purpose: 'care', granted: true, channel: 'front_desk', text: expect.stringContaining('मैसेज') as string }]);
+    await expect(reception.add(details)).rejects.toThrow(/already has this number/);
+    expect(await reception.search('walk-in')).toMatchObject([{ id, age: 46 }]);
+    expect(await reception.search('009999')).toHaveLength(1);
+  });
+
+  it('forgets a confirmed phone when the number changes', async () => {
+    const { desk, clinic } = office;
+    const reception = desk(PatientDesk, 'receptionist');
+    const id = await reception.add(details);
+    await clinic.patients.update(id, { phoneVerifiedAt: '2026-12-25T00:00:00.000Z' });
+    await reception.update(id, { ...details, phone: '+911000009998' });
+    expect((await clinic.patients.get(id))?.phoneVerifiedAt).toBeUndefined();
+  });
+
+  it('shows reception no medical files, test names or doctor notes, and a doctor no other doctor\'s patient', async () => {
+    const { desk, clinic } = office;
+    const [plan] = await clinic.carePlans.list();
+    const [visit] = await clinic.appointments.list({ where: { patientId: plan!.patientId } });
+    const seen = await desk(PatientDesk, 'receptionist').profile(plan!.patientId);
+    expect(seen.documents).toBeUndefined();
+    expect(JSON.stringify(seen)).not.toContain(plan!.text);
+    expect(JSON.stringify(await desk(PatientDesk, 'nurse').profile(plan!.patientId))).toContain(plan!.text);
+    const other = visit!.doctorId === 'demo-dr-rao' ? 'demo-dr-sheikh' : 'demo-dr-rao';
+    const stranger = desk(PatientDesk, 'doctor', other);
+    if (!(await stranger.search()).some((patient) => patient.id === plan!.patientId)) await expect(stranger.profile(plan!.patientId)).rejects.toThrow(/not yours/);
+    expect(await clinic.auditLog.list({ where: { action: 'view', entity: 'patients', entityId: plan!.patientId } })).not.toEqual([]);
+  });
+
+  it('stops every message when consent is withdrawn at the desk', async () => {
+    const { desk, clinic } = office;
+    const reception = desk(PatientDesk, 'receptionist');
+    const id = await reception.add(details);
+    await reception.recordConsent(id, 'care', false);
+    expect((await clinic.patients.get(id))?.optedOutAt).toBeDefined();
   });
 });

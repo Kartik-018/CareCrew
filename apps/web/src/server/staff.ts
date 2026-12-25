@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { ROLES, type Role } from '@carecrew/core';
 import { DEMO_CLINIC_ID } from '@carecrew/demo';
-import { Office } from '@carecrew/office';
+import { Office, type DeskOptions } from '@carecrew/office';
 import type { StaffIdentity } from '@carecrew/security';
 import { getRuntime } from './runtime';
 
@@ -20,7 +20,10 @@ export const currentStaff = cache(async (): Promise<StaffIdentity> => {
   return { staffId: person.id, clinicId: person.clinicId, role: person.role, doctorId: person.doctorId };
 });
 
-export async function getOffice(): Promise<Office> {
+/** Opens one part of the office as the signed-in person. */
+export async function getDesk<D>(Type: new (options: DeskOptions) => D): Promise<D> {
   const [runtime, staff] = await Promise.all([getRuntime(), currentStaff()]);
-  return new Office({ ...runtime, staff });
+  return new Type({ ...runtime, staff });
 }
+
+export const getOffice = (): Promise<Office> => getDesk(Office);

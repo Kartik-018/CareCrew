@@ -221,7 +221,6 @@ export const tools = {
       name: z.string(),
       address: z.string(),
       hours: z.array(z.object({ weekday: z.number(), open: z.string(), close: z.string() })),
-      consentTexts: z.object({ guardian: z.string() }),
       reviewLink: z.string().optional(),
     }),
     async run(_input, { store }) {
@@ -355,8 +354,9 @@ export const tools = {
     output: z.object({ ok: z.boolean(), locked: z.boolean() }),
     async run({ code, codeHash: expected }, context) {
       if (codeHash(code, context) !== expected) return recordFailure(context);
-      const [clinic] = await context.store.clinics.list({ limit: 1 });
-      await context.store.consents.insert({ ...stampOf(context), patientId: context.patientId, purpose: 'guardian', granted: true, channel: 'whatsapp', text: clinic?.consentTexts.guardian ?? '', recordedAt: nowOf(context) });
+      const [[clinic], patient] = await Promise.all([context.store.clinics.list({ limit: 1 }), context.store.patients.get(context.patientId)]);
+      if (!clinic || !patient) throw new Error('This patient does not exist');
+      await context.store.consents.insert({ ...stampOf(context), patientId: context.patientId, purpose: 'guardian', granted: true, channel: 'whatsapp', text: clinic.consentTexts.guardian[patient.language], recordedAt: nowOf(context) });
       await context.store.conversations.update(context.conversationId, { identityFailures: undefined, updatedAt: nowOf(context) });
       return { ok: true, locked: false };
     },

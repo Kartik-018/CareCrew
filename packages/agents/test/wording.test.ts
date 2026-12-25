@@ -41,5 +41,8 @@ describe('formatting', () => {
     expect(detectLanguage('kal ka appointment', 'en')).toBe('hinglish');
     expect(detectLanguage('I need an appointment', 'hi')).toBe('en');
     expect(detectLanguage('2', 'hi')).toBe('hi');
+    expect(detectLanguage('Asha Demo, 14-05-2018', 'hinglish')).toBe('hinglish');
+    expect(detectLanguage('payment link bhejo', 'en')).toBe('hinglish');
+    expect(detectLanguage('What do you charge', 'hinglish')).toBe('en');
   });
 });

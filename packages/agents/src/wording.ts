@@ -328,13 +328,16 @@ export function formatRupees(paise: number): string {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: paise % 100 === 0 ? 0 : 2 }).format(paise / 100);
 }
 
-const HINGLISH_WORDS = /\b(hai|hain|ka|ki|ke|ko|se|mein|kya|chahiye|karna|karo|kab|kal|aaj|nahi|nahin|mujhe|mera|meri|haan|ji|baje|bhej|kitni|kitna|raha|rahi|hoon|namaste|jeena|jaan|dard)\b/i;
+const HINGLISH_WORDS =
+  /\b(hai|hain|ka|ki|ke|ko|se|mein|kya|kyun|kaise|chahiye|chaiye|karna|karo|kar|karein|kab|kal|aaj|parso|nahi|nahin|nhi|mujhe|mera|meri|mere|hum|aap|aapka|haan|ji|baje|bhej|bhejo|bhejiye|batao|bataiye|dijiye|kitni|kitna|kitne|kahan|raha|rahi|hoon|tha|thi|namaste|bahut|liye|saath|milega|jeena|jaan|dard|bukhar)\b/i;
+/** Everyday words that show a sentence is English. A name, a date or a code is not enough to switch. */
+const ENGLISH_WORDS = /\b(i|is|are|am|was|my|me|you|your|the|a|an|to|for|of|on|at|in|can|could|please|what|when|where|how|need|want|have|has|do|does|not|with|this|that|it|hello|thanks|thank|yes)\b/i;
 
-/** Replies in the language of the message. A message too short to tell keeps the patient's last language. */
+/** Replies in the language of the message. A message that does not show a language keeps the patient's last one. */
 export function detectLanguage(text: string, previous: Language): Language {
   if (/[\u0900-\u097F]/.test(text)) return 'hi';
   if (HINGLISH_WORDS.test(text)) return 'hinglish';
-  return text.trim().split(/\s+/).length >= 3 ? 'en' : previous;
+  return ENGLISH_WORDS.test(text) && text.trim().split(/\s+/).length >= 3 ? 'en' : previous;
 }
 
 export function sameIstDay(a: Date, b: Date): boolean {

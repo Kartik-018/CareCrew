@@ -5,7 +5,6 @@ import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 import { brand } from '@carecrew/config/brand';
 import { Header } from '@/components/header';
-import { StaffBar } from '@/components/staff-bar';
 import './globals.css';
 
 export const metadata: Metadata = { title: { default: brand.name, template: `%s | ${brand.name}` }, description: brand.tagline };
@@ -23,10 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <NextIntlClientProvider>
           <ThemeProvider attribute="class" disableTransitionOnChange>
             <Header />
-            <StaffBar />
-            <main id="content" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-              {children}
-            </main>
+            {children}
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>
