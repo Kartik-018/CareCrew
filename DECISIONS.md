@@ -19,3 +19,12 @@ It is self-hostable, supports email and password with reset, and allows a custom
 
 ## 6. Rules first, AI second
 Emergency detection, clinical routing and the Supervisor use rules only. The AI provider can improve understanding and wording, but its output is checked like any other draft.
+
+## 7. pnpm 11, not 12
+pnpm 12 does not start through the Corepack version that ships with Node.js 22.21. pnpm 11.29.1 does, so a fresh computer needs only Node.js and `corepack enable`.
+
+## 8. `pnpm run setup` and `pnpm run doctor`
+`pnpm setup` and `pnpm doctor` are built-in pnpm commands, and the built-in `pnpm setup` changes the computer's PATH. The project scripts keep the names from the brief but must be called with `run`.
+
+## 9. SMTP for email and MSG91 for SMS
+SMTP works with any email provider, so the clinic is not tied to one. MSG91 is an Indian SMS provider, which suits India's sender and template registration rules.

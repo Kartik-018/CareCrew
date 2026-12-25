@@ -4,16 +4,16 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** phase 1, monorepo setup.
+- **Working on:** phase 2, core package (clock, event bus, job queue, domain types).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Workspace files: root `package.json`, `pnpm-workspace.yaml`, `turbo.json`, shared TypeScript and ESLint config, `.nvmrc`.
-2. `packages/config` with brand, defaults, emergency numbers and environment validation, with tests.
-3. GitHub Actions workflow for type check, lint, tests and build.
+1. `packages/core`: clock, India-time helpers, event bus, job queue, domain types.
+2. `packages/safety`: write the detector and policy tests first, then the code.
+3. `packages/security` and `packages/store`: encryption, masking, access rules, in-memory and JSON stores.
 4. `apps/web` shell with the design system, fonts and English/Hindi.
 
 ## Checklist
@@ -21,9 +21,9 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 ### Phase 1: foundation
 - [x] Git remote connected and first push verified
 - [x] `PROJECT_BRIEF.md`, `ARCHITECTURE.md`, `PROGRESS.md`, `DECISIONS.md`
-- [ ] Monorepo, pinned toolchain, lint and type check
-- [ ] CI workflow
-- [ ] Environment validation and brand config
+- [x] Monorepo, pinned toolchain, lint and type check
+- [x] CI workflow
+- [x] Environment validation and brand config
 - [ ] Design system, layout shell, fonts, light and dark themes
 - [ ] English and Hindi UI
 - [ ] Encrypted JSON store for demo mode
@@ -103,4 +103,14 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Run, test and build
 
-Commands are added here once the workspace exists.
+Run `corepack enable` once, then:
+
+| Command | What it does |
+| --- | --- |
+| `pnpm install` | Install dependencies |
+| `pnpm typecheck` | Type check every package |
+| `pnpm lint` | Lint |
+| `pnpm test` | Unit tests |
+| `pnpm build` | Production build (no buildable app yet) |
+
+Do not run `pnpm setup` or `pnpm doctor` without `run`: those are pnpm's own commands. See decision 8.
