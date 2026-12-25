@@ -5,7 +5,8 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { ActionButton, TextAction } from '@/components/actions';
 import { CrewSteps } from '@/components/crew-steps';
 import { Allowed } from '@/components/page-parts';
-import { formatter, Time } from '@/components/time';
+import { formatter } from '@/components/format';
+import { Time } from '@/components/time';
 import { getOffice } from '@/server/staff';
 import { pauseAction, replyAction } from '@/server/staff-actions';
 

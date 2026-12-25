@@ -1,8 +1,5 @@
 import { getLocale } from 'next-intl/server';
-
-export function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { timeZone: 'Asia/Kolkata', ...options });
-}
+import { formatter } from './format';
 
 /** "Fri, 25 Dec, 5:00 pm" in India time, or only the date. */
 export async function Time({ at, dateOnly = false }: { at: string; dateOnly?: boolean }) {

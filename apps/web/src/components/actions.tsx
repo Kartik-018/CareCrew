@@ -9,6 +9,7 @@ export interface ActionResult {
   reason?: string;
   problem?: Problem;
   notSent?: boolean;
+  message?: string;
 }
 
 export function Outcome({ result }: { result: ActionResult | undefined }) {
@@ -17,7 +18,7 @@ export function Outcome({ result }: { result: ActionResult | undefined }) {
   const text = (): string => {
     if (!result) return '';
     if (result.notSent) return result.reason ? t('staff.savedNotSent', { reason: result.reason }) : t('staff.savedPaused');
-    if (result.ok) return t('staff.saved');
+    if (result.ok) return result.message ?? t('staff.saved');
     if (result.problem) return t(`problems.${result.problem}`);
     return result.reason ? t('staff.blocked', { reason: result.reason }) : t('staff.failed');
   };
@@ -59,16 +60,16 @@ export function ActionForm({ submit, run, children, keep = false }: { submit: st
   );
 }
 
-/** One button that runs one change. */
-export function ActionButton({ label, run, primary = false }: { label: string; run: () => Promise<ActionResult>; primary?: boolean }) {
+/** One button that runs one change. `name` says which item it is for, when a list repeats the same button. */
+export function ActionButton({ label, name, run, primary = false }: { label: string; name?: string; run: () => Promise<ActionResult>; primary?: boolean }) {
   const [result, setResult] = useState<ActionResult>();
   const [isPending, startTransition] = useTransition();
   return (
     <div>
-      <button type="button" className={primary ? 'button-primary' : 'button-quiet'} disabled={isPending} onClick={() => startTransition(async () => setResult(await run()))}>
+      <button type="button" aria-label={name} className={primary ? 'button-primary' : 'button-quiet'} disabled={isPending} onClick={() => startTransition(async () => setResult(await run()))}>
         {label}
       </button>
-      {result && (!result.ok || result.notSent) && <Outcome result={result} />}
+      {result && (!result.ok || result.notSent || result.message) && <Outcome result={result} />}
     </div>
   );
 }

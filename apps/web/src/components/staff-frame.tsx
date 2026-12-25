@@ -25,6 +25,12 @@ export async function StaffFrame({ children }: { children: ReactNode }) {
     { name: 'care', show: seesPatients && seesVisits },
     { name: 'bills', show: office.allows('billing.manage') },
     { name: 'feedback', show: office.allows('feedback.view') },
+    { name: 'agents', show: office.allows('agents.manage'), startsGroup: true },
+    { name: 'knowledge', show: office.allows('knowledge.manage') },
+    { name: 'templates', show: office.allows('knowledge.manage') },
+    { name: 'privacy', show: office.allows('privacy.manage') },
+    { name: 'logs', show: office.allows('logs.view') },
+    { name: 'settings', show: office.allows('clinic.manage') },
     { name: 'simulator', show: true, startsGroup: true },
   ];
   return (

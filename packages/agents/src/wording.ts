@@ -291,18 +291,18 @@ export const wording = {
  * approved templates, so each one here is also a template with the same words.
  */
 export const TEMPLATES = {
-  appointment_reminder: { wording: 'reminder', values: 3, agent: 'scheduler' },
-  visit_moved: { wording: 'visitMoved', values: 3, agent: 'scheduler' },
-  visit_cancelled: { wording: 'visitCancelled', values: 2, agent: 'scheduler' },
-  missed_visit: { wording: 'missedVisit', values: 1, agent: 'scheduler' },
-  slot_opened: { wording: 'slotOpened', values: 2, agent: 'scheduler' },
-  report_ready: { wording: 'reportReady', values: 1, agent: 'reports' },
-  follow_up_due: { wording: 'followUpDue', values: 2, agent: 'follow_up' },
-  care_reminder: { wording: 'careReminder', values: 2, agent: 'follow_up' },
-  care_notice: { wording: 'careNotice', values: 1, agent: 'follow_up' },
-  payment_due: { wording: 'paymentDue', values: 3, agent: 'billing' },
-  feedback_request: { wording: 'feedbackRequest', values: 1, agent: 'feedback' },
-} as const satisfies Record<string, { wording: keyof typeof wording; values: number; agent: AgentId }>;
+  appointment_reminder: { wording: 'reminder', values: ['doctor', 'time', 'token'], agent: 'scheduler' },
+  visit_moved: { wording: 'visitMoved', values: ['doctor', 'time', 'token'], agent: 'scheduler' },
+  visit_cancelled: { wording: 'visitCancelled', values: ['doctor', 'time'], agent: 'scheduler' },
+  missed_visit: { wording: 'missedVisit', values: ['doctor'], agent: 'scheduler' },
+  slot_opened: { wording: 'slotOpened', values: ['doctor', 'time'], agent: 'scheduler' },
+  report_ready: { wording: 'reportReady', values: ['clinic'], agent: 'reports' },
+  follow_up_due: { wording: 'followUpDue', values: ['doctor', 'date'], agent: 'follow_up' },
+  care_reminder: { wording: 'careReminder', values: ['doctor', 'text'], agent: 'follow_up' },
+  care_notice: { wording: 'careNotice', values: ['doctor'], agent: 'follow_up' },
+  payment_due: { wording: 'paymentDue', values: ['clinic', 'amount', 'link'], agent: 'billing' },
+  feedback_request: { wording: 'feedbackRequest', values: ['doctor'], agent: 'feedback' },
+} as const satisfies Record<string, { wording: keyof typeof wording; values: readonly string[]; agent: AgentId }>;
 export type TemplateName = keyof typeof TEMPLATES;
 
 const fill = (name: TemplateName, language: Language) => wording[TEMPLATES[name].wording][language] as (...values: string[]) => string;
@@ -313,7 +313,7 @@ export function templateText(name: TemplateName, language: Language, values: rea
 
 /** The template as WhatsApp stores it, with {{1}} in place of each value. */
 export function templateBody(name: TemplateName, language: Language): string {
-  return fill(name, language)(...Array.from({ length: TEMPLATES[name].values }, (_, index) => `{{${index + 1}}}`));
+  return fill(name, language)(...TEMPLATES[name].values.map((_, index) => `{{${index + 1}}}`));
 }
 
 const LOCALE: Readonly<Record<Language, string>> = { en: 'en-IN', hi: 'hi-IN', hinglish: 'en-IN' };

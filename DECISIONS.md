@@ -120,3 +120,19 @@ A record with a booked visit or an unpaid bill is never erased, by hand or autom
 ## 27. WhatsApp cost estimates
 
 Since 1 October 2026 WhatsApp also charges for replies, after 1,000 free ones a month for each number. The default rates (template and reply ₹0.115, marketing ₹0.8631, before tax) come from several published reports, not from Meta's own rate card, which could not be opened without an account. They can be changed in Settings and are only used for estimates.
+
+## 28. Restoring a backup never undoes a promise to a patient
+
+A backup is one encrypted file for one clinic, and only that clinic can open it with the same `ENCRYPTION_KEY`. A restore replaces the clinic in a single step or changes nothing. These things survive it:
+
+- Patients erased after the backup stay erased.
+- STOP, and a hold on a record, stay in force.
+- Consent records and the audit log are joined with the current ones, never replaced.
+- Staff accounts stay as they are now, so an old backup cannot give someone their access back.
+- Messages that were waiting in the backup are not sent if their time has passed.
+
+"Start again" in Settings works the same way for the demo: a fresh clinic is built first and then swapped in.
+
+## 29. Set-up uses the same forms as Settings
+
+The set-up page is a list of steps that opens the same forms as the Settings, Knowledge, Agents and Privacy pages. Two sets of forms would drift apart, and a clinic can stop halfway and carry on later.

@@ -9,7 +9,7 @@ import { AnthropicLlmProvider, MockLlmProvider, type LlmProvider } from '@carecr
 import { MockSmsSender } from '@carecrew/notify';
 import { PublicLinks } from '@carecrew/office';
 import { Cipher } from '@carecrew/security';
-import { JsonFileStore, type Store } from '@carecrew/store';
+import { copyClinic, InMemoryStore, JsonFileStore, type Store } from '@carecrew/store';
 
 export interface Runtime {
   env: Env;
@@ -17,9 +17,17 @@ export interface Runtime {
   clock: AdjustableClock;
   pipeline: Pipeline;
   links: PublicLinks;
+  cipher: Cipher;
   /** Codes sent in demo mode, shown on the simulator phone. */
   demoSms: MockSmsSender;
+  /** Which outside services are really connected. The others are played by the demo. */
+  connected: Readonly<Record<ServiceName, boolean>>;
+  /** Starts the demo again with new data and the real time. */
+  resetDemo(): Promise<void>;
 }
+
+export const SERVICES = ['whatsapp', 'ai', 'database', 'sms', 'email', 'payments'] as const;
+export type ServiceName = (typeof SERVICES)[number];
 
 const JOB_CHECK_MS = 15_000;
 // The dev server reloads modules, so the one running copy is kept on the global object.
@@ -44,8 +52,8 @@ function createLlm({ LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, USD_TO_IN
 
 async function start(): Promise<Runtime> {
   const env = parseEnv(process.env);
-  if (env.STORE_PROVIDER !== 'json' || env.CHANNEL_PROVIDER !== 'simulated') {
-    throw new Error('Only the demo services are built so far. Set STORE_PROVIDER=json and CHANNEL_PROVIDER=simulated in .env');
+  if (env.STORE_PROVIDER !== 'json' || env.CHANNEL_PROVIDER !== 'simulated' || env.SMS_PROVIDER !== 'mock' || env.EMAIL_PROVIDER !== 'mock') {
+    throw new Error('Only the demo services are built so far. Set STORE_PROVIDER=json, CHANNEL_PROVIDER=simulated, SMS_PROVIDER=mock and EMAIL_PROVIDER=mock in .env');
   }
   const cipher = new Cipher(env.ENCRYPTION_KEY);
   const store = await JsonFileStore.open(join(env.DATA_DIR ?? join(process.cwd(), '../../data'), 'store.enc'), cipher);
@@ -57,17 +65,37 @@ async function start(): Promise<Runtime> {
     await resumeClock(store, clock);
   }
   const pipeline = new Pipeline(services);
-  for (const clinicId of await store.clinicIds()) await pipeline.outreach.scheduleCleanUp(clinicId);
-  let running = false;
+  const planCleanUp = async () => {
+    for (const clinicId of await store.clinicIds()) await pipeline.outreach.scheduleCleanUp(clinicId);
+  };
+  await planCleanUp();
+
+  // Planned work and a demo reset must never run at the same time.
+  let running: Promise<unknown> | undefined;
+  const runAlone = <T>(work: () => Promise<T>): Promise<T> => {
+    const result = work();
+    const done = result.catch(() => undefined).finally(() => running === done && (running = undefined));
+    running = done;
+    return result;
+  };
   setInterval(() => {
-    if (running) return;
-    running = true;
-    pipeline.queue
-      .runDue()
-      .catch(logError)
-      .finally(() => (running = false));
+    if (!running) runAlone(() => pipeline.queue.runDue()).catch(logError);
   }, JOB_CHECK_MS).unref();
-  return { env, store, clock, pipeline, links: new PublicLinks(services, pipeline), demoSms };
+
+  const resetDemo = async () => {
+    if (!env.DEMO_MODE) throw new Error('Only the demo can be started again');
+    while (running) await running;
+    await runAlone(async () => {
+      // The new data is made apart first, so open pages never see half of it.
+      const fresh = new InMemoryStore();
+      await seedDemo({ ...services, store: fresh, clock: new AdjustableClock() });
+      for (const clinicId of await fresh.clinicIds()) await copyClinic(fresh, store, clinicId);
+      clock.reset();
+      await planCleanUp();
+    });
+  };
+  const connected = { whatsapp: false, ai: services.llm instanceof AnthropicLlmProvider, database: false, sms: false, email: false, payments: false };
+  return { env, store, clock, pipeline, cipher, links: new PublicLinks(services, pipeline), demoSms, connected, resetDemo };
 }
 
 export function getRuntime(): Promise<Runtime> {

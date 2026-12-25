@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Appointment, Job, Message, Patient } from '@carecrew/core';
-import { ConflictError, NotFoundError, type Store } from '../src/index';
+import { entitySchemas, type Appointment, type Job, type Message, type Patient } from '@carecrew/core';
+import { ConflictError, NotFoundError, type ClinicRecords, type Store } from '../src/index';
 
 const time = '2026-12-25T12:00:00.000Z';
 const base = (id: string, clinicId = 'c1') => ({ id, clinicId, createdAt: time, updatedAt: time });
@@ -43,6 +43,28 @@ export function repositorySuite(name: string, open: () => Promise<Store>): void 
       expect(await patients.delete('p1')).toBe(true);
       expect(await patients.delete('p1')).toBe(false);
       expect(await patients.get('p1')).toBeUndefined();
+    });
+
+    it('replaces one clinic in a single step, or not at all', async () => {
+      const own = store.forClinic('c1');
+      const empty = Object.fromEntries(Object.keys(entitySchemas).map((name) => [name, []])) as unknown as ClinicRecords;
+      await own.patients.insert(patient('old'));
+      await store.forClinic('c2').patients.insert({ ...patient('other'), clinicId: 'c2' });
+      const refused = [
+        { ...empty, patients: [patient('new'), patient('new')] },
+        { ...empty, patients: [patient('new')], appointments: [appointment('a1'), appointment('a2')] },
+        { ...empty, patients: [{ ...patient('new'), name: '' }] },
+        { ...empty, patients: [{ ...patient('new'), clinicId: 'c2' }] },
+        { ...empty, patients: [patient('other')] },
+      ];
+      for (const records of refused) {
+        await expect(store.replaceClinic('c1', records)).rejects.toThrow();
+        expect((await own.patients.list()).map((item) => item.id)).toEqual(['old']);
+      }
+      await store.replaceClinic('c1', { ...empty, patients: [patient('new')], appointments: [appointment('a1')] });
+      expect((await own.patients.list()).map((item) => item.id)).toEqual(['new']);
+      expect(await own.appointments.list()).toHaveLength(1);
+      expect(await store.forClinic('c2').patients.list()).toHaveLength(1);
     });
 
     it('never shows or changes another clinic', async () => {

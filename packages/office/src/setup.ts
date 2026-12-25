@@ -41,17 +41,22 @@ export interface TemplateRow {
   name: TemplateName;
   agent: AgentId;
   language: Language;
+  /** What {{1}}, {{2}} and so on stand for. */
+  values: readonly TemplateValue[];
   body: string;
   approval: Template['approval'];
   category: Template['category'];
   proposed?: Template['proposed'];
 }
+export type TemplateValue = (typeof TEMPLATES)[TemplateName]['values'][number];
 /** What a new clinic still has to fill in. */
 export type SetupStep = 'clinic' | 'doctors' | 'knowledge' | 'staff' | 'agents' | 'consent';
 
 const RECENT_DAYS = 7;
 const RECENT_STEPS = 5;
 const MAX_RESULTS = 200;
+/** The Supervisor has no runs of its own. Its decision is saved with the message it checked. */
+const CHECKED: readonly string[] = ['send', 'needs_approval', 'block'];
 const DEFAULTS: AgentChoices = { enabled: true, autonomy: 'auto_safe', tone: 'warm' };
 
 /** How the clinic and its agents are set up. */
@@ -62,7 +67,7 @@ export class SetupDesk extends Desk {
     const since = new Date(this.clock.now().getTime() - RECENT_DAYS * DAY_MS).toISOString();
     return AGENT_IDS.map((agent) => {
       const saved = settings.find((setting) => setting.agent === agent) ?? DEFAULTS;
-      const own = runs.filter((run) => run.agent === agent);
+      const own = runs.filter((run) => (agent === 'supervisor' ? CHECKED.includes(run.decision) : run.agent === agent));
       const recent = own.filter((run) => run.createdAt >= since);
       return {
         agent,
@@ -93,7 +98,13 @@ export class SetupDesk extends Desk {
     const [saved] = await this.store.agentSettings.list({ where: { agent }, limit: 1 });
     if (saved) await this.store.agentSettings.update(saved.id, changes);
     else await this.store.agentSettings.insert({ ...this.stamp(), agent, ...changes });
-    await this.audit('update', 'agentSettings', agent, undefined, `${enabled ? 'On' : 'Off'}, ${autonomy}`);
+    await this.audit('update', 'agentSettings', agent, undefined, `${enabled ? 'On' : 'Off'}, ${autonomy.replaceAll('_', ' ')}`);
+  }
+
+  /** The switch on the agent's card. */
+  async switchAgent(agent: AgentId, enabled: boolean): Promise<void> {
+    const [saved] = await this.store.agentSettings.list({ where: { agent }, limit: 1 });
+    await this.saveAgent(agent, { ...(saved ?? DEFAULTS), enabled });
   }
 
   async knowledge(): Promise<Knowledge[]> {
@@ -122,7 +133,7 @@ export class SetupDesk extends Desk {
     await this.require('knowledge.manage', 'templates');
     const names = Object.keys(TEMPLATES);
     const rows = (await this.store.templates.list()).flatMap(({ id, name, language, body, approval, category, proposed }) =>
-      isTemplateName(name) ? [{ id, name, agent: TEMPLATES[name].agent, language, body, approval, category, proposed }] : [],
+      isTemplateName(name) ? [{ id, name, agent: TEMPLATES[name].agent, values: TEMPLATES[name].values, language, body, approval, category, proposed }] : [],
     );
     return rows.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
   }

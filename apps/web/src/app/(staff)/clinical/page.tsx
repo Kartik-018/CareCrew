@@ -3,7 +3,7 @@ import { ActionButton, TextAction } from '@/components/actions';
 import { Allowed, Empty, PageTitle } from '@/components/page-parts';
 import { Time } from '@/components/time';
 import { getOffice } from '@/server/staff';
-import { answerAction, handledAction } from '@/server/staff-actions';
+import { answerAction, askToVisitAction, handledAction } from '@/server/staff-actions';
 
 export default async function ClinicalPage() {
   const t = await getTranslations();
@@ -26,7 +26,10 @@ export default async function ClinicalPage() {
                   </div>
                   <blockquote className="border-accent my-4 border-l-4 pl-4 text-lg">{question.text ?? t('clinical.unread')}</blockquote>
                   <TextAction label={t('staff.reply')} submit={t('clinical.answer')} run={answerAction.bind(null, question.id)} />
-                  <ActionButton label={t('clinical.done')} run={handledAction.bind(null, question.id)} />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <ActionButton label={t('clinical.askToVisit')} run={askToVisitAction.bind(null, question.id)} />
+                    <ActionButton label={t('clinical.done')} run={handledAction.bind(null, question.id)} />
+                  </div>
                 </li>
               ))}
             </ul>

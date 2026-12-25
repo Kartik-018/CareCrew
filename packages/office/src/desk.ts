@@ -34,6 +34,8 @@ const PROBLEMS = {
   template_content: 'The Supervisor would stop this wording. Remove medical words, results and offers',
   in_use: 'This patient has a booked visit or an unpaid bill. Settle it first',
   retention_short: 'The law needs records to be kept for at least one year',
+  backup_unreadable: 'This is not a CareCrew backup, or it was made with another encryption key',
+  backup_other_clinic: 'This backup belongs to another clinic',
 } as const;
 export type Problem = keyof typeof PROBLEMS;
 export class OfficeProblem extends Error {

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, ClipboardCheck, FileText, HeartPulse, House, IndianRupee, MessageCircle, Siren, Smartphone, Star, Stethoscope, Users } from 'lucide-react';
+import { BookOpen, Bot, CalendarDays, ClipboardCheck, FileText, HeartPulse, House, IndianRupee, LockKeyhole, MessageCircle, MessageSquareText, ScrollText, Settings, Siren, Smartphone, Star, Stethoscope, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,6 +20,12 @@ const ICONS = {
   care: HeartPulse,
   bills: IndianRupee,
   feedback: Star,
+  agents: Bot,
+  knowledge: BookOpen,
+  templates: MessageSquareText,
+  privacy: LockKeyhole,
+  logs: ScrollText,
+  settings: Settings,
   simulator: Smartphone,
 };
 export interface NavLink {

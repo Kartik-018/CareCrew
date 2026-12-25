@@ -2,11 +2,12 @@
 
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { getTranslations } from 'next-intl/server';
 import { ROLES } from '@carecrew/core';
 import { OfficeProblem, type Office, type Problem } from '@carecrew/office';
 import { getOffice, ROLE_COOKIE } from './staff';
 
-export type ActionResult = { ok: true } | { ok: false; reason?: string; problem?: Problem };
+export type ActionResult = { ok: true; message?: string } | { ok: false; reason?: string; problem?: Problem };
 
 /** Runs one change. The Office checks the role again here, so a hidden button is never the only protection. */
 async function change(work: (office: Office) => Promise<{ decision: string; violations: { reason: string }[] } | void>): Promise<ActionResult> {
@@ -36,11 +37,21 @@ export async function pauseAction(conversationId: string, paused: boolean): Prom
 export async function answerAction(handoffId: string, text: string): Promise<ActionResult> {
   return change((office) => office.answerClinical(handoffId, text));
 }
+export async function askToVisitAction(handoffId: string): Promise<ActionResult> {
+  return change((office) => office.askToVisit(handoffId));
+}
 export async function handledAction(handoffId: string): Promise<ActionResult> {
   return change((office) => office.markHandled(handoffId));
 }
 export async function approveAction(approvalId: string, text: string): Promise<ActionResult> {
   return change((office) => office.approve(approvalId, text));
+}
+export async function approveRoutineAction(): Promise<ActionResult> {
+  let count = { sent: 0, left: 0 };
+  const result = await change(async (office) => {
+    count = await office.approveRoutine();
+  });
+  return result.ok ? { ok: true, message: (await getTranslations('approvals'))('routineSent', count) } : result;
 }
 export async function rejectAction(approvalId: string, note: string): Promise<ActionResult> {
   return change((office) => office.reject(approvalId, note));

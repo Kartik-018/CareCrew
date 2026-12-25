@@ -30,6 +30,13 @@ describe('agents screen', () => {
     expect(await office.clinic.auditLog.list({ where: { action: 'denied', entity: 'agentSettings' } })).toHaveLength(2);
   });
 
+  it('counts every checked message as work of the Supervisor', async () => {
+    const supervisor = (await office.desk(SetupDesk, 'manager').agents()).find((card) => card.agent === 'supervisor');
+    const checked = (await office.clinic.agentRuns.list()).filter((run) => ['send', 'needs_approval', 'block'].includes(run.decision));
+    expect(supervisor?.runs).toBe(checked.length);
+    expect(supervisor?.recent).toHaveLength(5);
+  });
+
   it('is closed to everyone but managers and administrators', async () => {
     for (const role of ['receptionist', 'nurse', 'doctor', 'billing'] as const) {
       const setup = office.desk(SetupDesk, role);

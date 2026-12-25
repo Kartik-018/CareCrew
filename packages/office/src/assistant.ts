@@ -5,6 +5,8 @@ import { Office } from './office';
 export type TaskName = 'emergencies' | 'clinical' | 'front_desk' | 'approvals' | 'to_mark' | 'unhappy' | 'not_sent' | 'reports_to_add' | 'overdue_bills';
 
 export interface DayBrief {
+  /** The clinic can turn the summary off. The list of waiting work always stays. */
+  isOn: boolean;
   name: string;
   part: 'morning' | 'afternoon' | 'evening';
   /** Work that is waiting for this person, most urgent first. */
@@ -21,7 +23,7 @@ const EVENING = 17;
 /** The Staff assistant: the morning summary, the task list and the end-of-day report, always up to date. */
 export class StaffAssistant extends Office {
   async brief(): Promise<DayBrief> {
-    const [person, waiting, visits, tasks, money] = await Promise.all([this.store.staff.get(this.staff.staffId), this.waiting(), this.#visits(), this.#otherTasks(), this.#money()]);
+    const [[setting], person, waiting, visits, tasks, money] = await Promise.all([this.store.agentSettings.list({ where: { agent: 'staff_assistant' }, limit: 1 }), this.store.staff.get(this.staff.staffId), this.waiting(), this.#visits(), this.#otherTasks(), this.#money()]);
     const { hour } = toIst(this.clock.now());
     const all: DayBrief['tasks'] = [
       { name: 'emergencies', count: waiting.emergencies },
@@ -31,7 +33,7 @@ export class StaffAssistant extends Office {
       { name: 'to_mark', count: this.allows('visits.finish') ? (visits?.toMark ?? 0) : 0 },
       ...tasks,
     ];
-    return { name: person?.name ?? '', part: hour < NOON ? 'morning' : hour < EVENING ? 'afternoon' : 'evening', tasks: all.filter((task) => task.count > 0), visits, money };
+    return { isOn: setting?.enabled ?? true, name: person?.name ?? '', part: hour < NOON ? 'morning' : hour < EVENING ? 'afternoon' : 'evening', tasks: all.filter((task) => task.count > 0), visits, money };
   }
 
   async #visits(): Promise<DayBrief['visits']> {

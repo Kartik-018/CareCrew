@@ -21,7 +21,7 @@ describe.each(['en', 'hi', 'hinglish'] as const)('fixed wording in %s', (languag
   });
 
   it.each(Object.keys(TEMPLATES) as TemplateName[])('template %s has the same words as the message', (name) => {
-    const values = Array.from({ length: TEMPLATES[name].values }, (_, index) => `value${index}`);
+    const values = TEMPLATES[name].values.map((_, index) => `value${index}`);
     const body = templateBody(name, language);
     expect(values.reduce((text, value, index) => text.replaceAll(`{{${index + 1}}}`, value), body)).toBe(templateText(name, language, values));
     expect(templateProblem(name, body)).toBeUndefined();

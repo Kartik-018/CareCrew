@@ -19,6 +19,9 @@ export interface Repository<T extends { id: string; clinicId: string }> {
   delete(id: string): Promise<boolean>;
 }
 
+/** All records of one clinic. */
+export type ClinicRecords = { [Name in EntityName]: Entities[Name][] };
+
 export type ClinicStore = { readonly [Name in EntityName]: Repository<Entities[Name]> };
 
 /** Encrypted files, such as reports. Kept apart from records because they are large. */
@@ -33,6 +36,8 @@ export interface Store {
   /** The only way to reach clinic data, so a query without a clinic is not possible. */
   forClinic(clinicId: string): ClinicStore;
   clinicIds(): Promise<string[]>;
+  /** Swaps every record of one clinic in a single step. If any record is not valid, nothing changes. */
+  replaceClinic(clinicId: string, records: ClinicRecords): Promise<void>;
   readonly jobs: JobStore;
   readonly files: FileStore;
   close(): Promise<void>;

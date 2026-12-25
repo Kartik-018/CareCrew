@@ -2,7 +2,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Cipher } from '@carecrew/security';
 import { DiskFileStore } from './files';
-import { InMemoryStore, type Snapshot } from './memory';
+import { InMemoryStore } from './memory';
+import type { ClinicRecords } from './types';
 
 const CONTEXT = 'carecrew:json-store';
 
@@ -29,7 +30,7 @@ export class JsonFileStore extends InMemoryStore {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     // A file that cannot be decrypted stops the app. Starting empty would overwrite the clinic's data.
-    if (content !== undefined) store.restore(JSON.parse(cipher.decrypt(content, CONTEXT)) as Partial<Snapshot>);
+    if (content !== undefined) store.restore(JSON.parse(cipher.decrypt(content, CONTEXT)) as Partial<ClinicRecords>);
     return store;
   }
 

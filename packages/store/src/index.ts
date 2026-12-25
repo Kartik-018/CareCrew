@@ -1,3 +1,4 @@
+export * from './backup';
 export * from './erasure';
 export * from './files';
 export * from './json-file';

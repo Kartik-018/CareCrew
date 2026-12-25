@@ -5,11 +5,12 @@ import { getTranslations } from 'next-intl/server';
 import { istDateKey } from '@carecrew/core';
 import { PatientDesk } from '@carecrew/office';
 import { ActionButton, ActionForm } from '@/components/actions';
-import { Allowed, Badge, Fold } from '@/components/page-parts';
+import { Allowed, Badge, Field, Fold } from '@/components/page-parts';
 import { PatientFields } from '@/components/patient-fields';
 import { Time } from '@/components/time';
 import { savePatient, setConsent } from '@/server/desk-actions';
 import { getRuntime } from '@/server/runtime';
+import { askPrivacy } from '@/server/setup-actions';
 import { getDesk } from '@/server/staff';
 
 const LANGUAGES = { en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish' };
@@ -141,6 +142,23 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                 <Fold title={t('patients.edit')}>
                   <ActionForm submit={t('patients.save')} run={savePatient.bind(null, patient.id)} keep>
                     <PatientFields patient={patient} today={istDateKey(clock.now())} />
+                  </ActionForm>
+                </Fold>
+                <Fold title={t('privacy.ask')}>
+                  <p className="text-muted mb-4 text-sm">{t('privacy.askIntro')}</p>
+                  <ActionForm submit={t('privacy.askSubmit')} run={askPrivacy.bind(null, patient.id)}>
+                    <Field label={t('privacy.askKind')}>
+                      <select name="kind" className="field">
+                        {(['export', 'correct', 'erase'] as const).map((kind) => (
+                          <option key={kind} value={kind}>
+                            {t(`privacy.kind_${kind}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('privacy.askNote')}>
+                      <textarea name="note" className="field min-h-20 py-2" maxLength={1_000} />
+                    </Field>
                   </ActionForm>
                 </Fold>
               </div>

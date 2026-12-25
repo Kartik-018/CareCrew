@@ -5,7 +5,8 @@ import { fromIst, istDateKey, istDayAt } from '@carecrew/core';
 import { VisitDesk } from '@carecrew/office';
 import { CalendarBoard } from '@/components/calendar-board';
 import { Allowed, PageTitle } from '@/components/page-parts';
-import { formatter, Time } from '@/components/time';
+import { formatter } from '@/components/format';
+import { Time } from '@/components/time';
 import { getRuntime } from '@/server/runtime';
 import { getDesk } from '@/server/staff';
 

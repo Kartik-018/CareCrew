@@ -53,3 +53,16 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
     </label>
   );
 }
+
+/** A yes-or-no choice in a form. */
+export function Tick({ name, label, hint, isOn }: { name: string; label: string; hint?: string; isOn: boolean }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+      <input type="checkbox" name={name} defaultChecked={isOn} className="accent-primary size-5 shrink-0" />
+      <span>
+        <span className="font-medium">{label}</span>
+        {hint && <span className="text-muted block text-xs">{hint}</span>}
+      </span>
+    </label>
+  );
+}

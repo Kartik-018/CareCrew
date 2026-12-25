@@ -5,7 +5,7 @@ import { formatRupees } from '@carecrew/agents';
 import { StaffAssistant, type TaskName } from '@carecrew/office';
 import { AgentIcon, CrewSteps } from '@/components/crew-steps';
 import { PageTitle } from '@/components/page-parts';
-import { formatter } from '@/components/time';
+import { formatter } from '@/components/format';
 import { getDesk } from '@/server/staff';
 
 const TASK_LINKS: Readonly<Record<TaskName, string>> = {
@@ -54,19 +54,21 @@ export default async function HomePage() {
   return (
     <>
       <PageTitle title={t('nav.home')} />
-      <section aria-labelledby="brief" className="card border-l-accent flex gap-4 border-l-4">
-        <AgentIcon agent="staff_assistant" />
-        <div>
-          <h2 id="brief" className="text-xl font-semibold">
-            {t(`home.${brief.part}`, { name: brief.name })}
-          </h2>
-          <ul className="text-muted mt-1 flex flex-wrap gap-x-5 gap-y-1">
-            {facts.map((fact) => (
-              <li key={fact}>{fact}</li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      {brief.isOn && (
+        <section aria-labelledby="brief" className="card border-l-accent flex gap-4 border-l-4">
+          <AgentIcon agent="staff_assistant" />
+          <div>
+            <h2 id="brief" className="text-xl font-semibold">
+              {t(`home.${brief.part}`, { name: brief.name })}
+            </h2>
+            <ul className="text-muted mt-1 flex flex-wrap gap-x-5 gap-y-1">
+              {facts.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <h2 className="mt-8 mb-3 text-xl font-semibold">{t('home.needsYou')}</h2>
       {brief.tasks.length === 0 ? (

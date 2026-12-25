@@ -1,54 +1,11 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { fromIst } from '@carecrew/core';
-import { BillDesk, CareDesk, FeedbackDesk, OfficeProblem, PatientDesk, ReportDesk, VisitDesk, type DeskOptions, type Problem } from '@carecrew/office';
-import type { Verdict } from '@carecrew/safety';
+import { BillDesk, CareDesk, FeedbackDesk, OfficeProblem, PatientDesk, ReportDesk, VisitDesk } from '@carecrew/office';
+import { at, atAndTell, istTime, phoneNumber, text, type DeskResult } from './changes';
 import { getDesk } from './staff';
 
-export interface DeskResult {
-  ok: boolean;
-  problem?: Problem;
-  /** The change is saved, but the patient could not be messaged. */
-  notSent?: boolean;
-  reason?: string;
-}
-
-/** Runs one change at one desk. The desk checks the role, and only known problems are explained to the person. */
-async function at<D>(Type: new (options: DeskOptions) => D, work: (desk: D) => Promise<unknown>): Promise<DeskResult> {
-  try {
-    await work(await getDesk(Type));
-    return { ok: true };
-  } catch (error) {
-    if (error instanceof z.ZodError) return { ok: false, problem: 'invalid' };
-    return { ok: false, problem: error instanceof OfficeProblem ? error.problem : undefined };
-  } finally {
-    revalidatePath('/', 'layout');
-  }
-}
-
-/** For changes that also message the patient. Says so if the message did not go out. */
-async function atAndTell<D>(Type: new (options: DeskOptions) => D, work: (desk: D) => Promise<Verdict | undefined>): Promise<DeskResult> {
-  let verdict: Verdict | undefined;
-  const result = await at(Type, async (desk) => {
-    verdict = await work(desk);
-  });
-  if (!result.ok || verdict?.decision === 'send') return result;
-  return { ok: true, notSent: true, reason: verdict?.violations.map((violation) => violation.reason).join('. ') };
-}
-
-const text = (form: FormData, name: string) => {
-  const value = form.get(name);
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
-};
-/** A date and time typed in the clinic, which is always India time. */
-function istTime(date: string | undefined, time: string | undefined): string {
-  const parts = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(`${date} ${time}`)?.slice(1).map(Number);
-  if (!parts) throw new OfficeProblem('invalid');
-  return fromIst(...(parts as [number, number, number, number, number])).toISOString();
-}
 async function fileFrom(form: FormData): Promise<Uint8Array> {
   const file = form.get('file');
   if (!(file instanceof File) || file.size === 0) throw new OfficeProblem('no_file');
@@ -60,15 +17,14 @@ export async function findPatients(query: string): Promise<{ id: string; name: s
   return found.map(({ id, name, phone }) => ({ id, name, phone }));
 }
 
-const phone = z.string().transform((value) => value.replace(/[\s-]/g, '')).transform((value) => (/^\d{10}$/.test(value) ? `+91${value}` : value)).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/));
 const patientForm = z.object({
   name: z.string().min(2).max(100),
-  phone,
+  phone: phoneNumber,
   dateOfBirth: z.iso.date().optional(),
   language: z.enum(['en', 'hi', 'hinglish']),
   insurer: z.string().max(100).optional(),
   guardianName: z.string().max(100).optional(),
-  guardianPhone: phone.optional(),
+  guardianPhone: phoneNumber.optional(),
 });
 function patientFrom(form: FormData) {
   const { guardianName, guardianPhone, ...details } = patientForm.parse(Object.fromEntries(Object.keys(patientForm.shape).map((name) => [name, text(form, name)])));

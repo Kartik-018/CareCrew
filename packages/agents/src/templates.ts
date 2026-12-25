@@ -19,7 +19,7 @@ export function templateProblem(name: TemplateName, body: string): 'values' | 'l
   const text = body.trim();
   if (text.length === 0 || text.length > MAX_LENGTH) return 'length';
   const found = [...text.matchAll(VALUE)].map((match) => Number(match[1])).sort((a, b) => a - b);
-  const isComplete = found.length === TEMPLATES[name].values && found.every((value, index) => value === index + 1);
+  const isComplete = found.length === TEMPLATES[name].values.length && found.every((value, index) => value === index + 1);
   const hasLooseBraces = /[{}]/.test(text.replace(VALUE, ''));
   // A value counts as being at the edge when only punctuation is beyond it.
   if (!isComplete || hasLooseBraces || /^\P{L}*\{\{|\}\}\P{L}*$|\}\}\P{L}*\{\{/u.test(text)) return 'values';

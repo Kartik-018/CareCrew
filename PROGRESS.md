@@ -4,17 +4,17 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** agents screen, knowledge base, templates, privacy centre, logs, settings and onboarding (next steps 1).
+- **Working on:** PostgreSQL store, staff sign-in and worker (next steps 1).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Agents, knowledge base, templates, privacy centre, logs, settings and onboarding (phase 8).
-2. PostgreSQL store, staff sign-in and worker (phase 9).
+1. PostgreSQL store, staff sign-in and worker (phase 9).
+2. WhatsApp, email and SMS adapters (phase 10).
 
-Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts`.
+Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
 
 Staff screens read and change patient data only through `packages/office`, which checks the role and writes the audit log.
 
@@ -31,7 +31,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Encrypted JSON store for demo mode (and in-memory store, same test suite)
 - [x] Access control and masking
 - [x] Audit log for staff reading and changing patient data
-- [ ] Audit log for exports (with the privacy centre, phase 8)
+- [x] Audit log for exports
 - [x] Synthetic demo data
 
 ### Phase 2: core
@@ -82,8 +82,9 @@ Staff screens read and change patient data only through `packages/office`, which
 ### Phase 8: remaining screens
 - [x] Agent hours, languages, tone and autonomy change what agents do, and templates follow WhatsApp's rules (decisions 24 and 25)
 - [x] Patients, calendar
-- [ ] Agents, knowledge base, templates
-- [ ] Privacy centre, logs, settings, onboarding
+- [x] Agents, knowledge base, templates
+- [x] Privacy centre, logs, settings, onboarding
+- [x] Backup, restore and demo reset (decision 28)
 - [x] Scenario test 10, and rules for setup, privacy requests, retention and logs (decisions 26 and 27)
 
 ### Phase 9: database and sign-in
@@ -96,7 +97,8 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Anthropic provider with fixture tests, and `pnpm check:llm` (not run live yet: no API key)
 - [ ] WhatsApp Cloud channel with fixture tests
 - [ ] Email and SMS adapters
-- [ ] Integrations status screen and opt-in live checks
+- [x] Integrations status screen
+- [ ] Opt-in live checks for each service
 
 ### Phase 11: deployment
 - [ ] Dockerfile, compose file, devcontainer, health check
@@ -107,6 +109,7 @@ Staff screens read and change patient data only through `packages/office`, which
 ### Phase 12: polish
 - [ ] Empty and error states, motion, accessibility, performance
 - [x] Playwright tests for the first screens, run in CI
+- [x] Playwright tests for the phase 8 screens
 - [ ] Playwright tests for every screen added later
 - [ ] `README.md`, `SAFETY.md`, `PRIVACY.md`, `.env.example`
 - [ ] Fresh-clone test
@@ -115,6 +118,7 @@ Staff screens read and change patient data only through `packages/office`, which
 
 - **There is no sign-in yet (phase 9). Run the app on your own computer only, and do not deploy it.**
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
+- The Connections screen links to `BROWSER_SETUP.md`, which is written in phase 11. Its headings must be `whatsapp`, `ai`, `database`, `sms`, `email` and `payments`.
 - Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
 - Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
 - On Windows, start tests with `pnpm test`. Running `pnpm exec vitest` from a folder opened as `c:\` (lowercase drive letter) loads Vitest twice, and every file fails with "reading 'config'".
@@ -134,6 +138,6 @@ Run `corepack enable` once, then:
 | `pnpm build` | Production build |
 | `pnpm test:e2e` | Browser tests against the production build (run `pnpm build` first) |
 
-To reset the demo, stop the app and delete `data/store.enc`.
+To reset the demo, open Settings, then Data and backup, and choose "Start again". If the app does not start, stop it and delete `data/store.enc`.
 
 Do not run `pnpm setup` or `pnpm doctor` without `run`: those are pnpm's own commands. See decision 8.

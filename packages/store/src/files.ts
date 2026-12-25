@@ -9,7 +9,11 @@ const KEY = /^[0-9a-f-]{36}$/;
 const contextOf = (clinicId: string, key: string) => `file:${clinicId}:${key}`;
 
 export class MemoryFileStore implements FileStore {
-  readonly #files = new Map<string, Uint8Array>();
+  readonly #files: Map<string, Uint8Array>;
+
+  constructor(files: readonly { clinicId: string; key: string; content: Uint8Array }[] = []) {
+    this.#files = new Map(files.map(({ clinicId, key, content }) => [contextOf(clinicId, key), new Uint8Array(content)]));
+  }
 
   put(clinicId: string, content: Uint8Array): Promise<string> {
     const key = randomUUID();

@@ -1,8 +1,7 @@
-import { entitySchemas, type Entities, type EntityName, type Job, type JobStore } from '@carecrew/core';
+import { entitySchemas, type EntityName, type Job, type JobStore } from '@carecrew/core';
 import { MemoryFileStore } from './files';
-import { ConflictError, NotFoundError, uniqueKeys, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
+import { ConflictError, NotFoundError, uniqueKeys, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
 
-export type Snapshot = { [Name in EntityName]: Entities[Name][] };
 const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];
 
 type AnyRecord = { id: string; clinicId: string; createdAt: string; updatedAt: string };
@@ -63,12 +62,22 @@ export class InMemoryStore implements Store {
     return Promise.resolve();
   }
 
-  /** Removes every record and file. Used only to start the demo again. */
-  async clear(): Promise<void> {
-    for (const { clinicId, fileKey } of [...this.#table('reports').values(), ...this.#table('documents').values()] as Entities['reports'][]) {
-      if (fileKey) await this.files.delete(clinicId, fileKey);
+  async replaceClinic(clinicId: string, records: ClinicRecords): Promise<void> {
+    const next = new Map<EntityName, AnyRecord[]>();
+    for (const name of ENTITY_NAMES) {
+      const rows = records[name].map((value) => structuredClone(entitySchemas[name].parse(value)) as AnyRecord);
+      const keyOf = uniqueKeys[name] as ((record: AnyRecord) => string | undefined) | undefined;
+      const keys = rows.map((row) => keyOf?.(row)).filter((key) => key !== undefined);
+      const isTaken = rows.some((row) => (this.#table(name).get(row.id)?.clinicId ?? clinicId) !== clinicId);
+      if (isTaken || new Set(rows.map((row) => row.id)).size < rows.length || new Set(keys).size < keys.length) throw new ConflictError(name);
+      if (rows.some((row) => row.clinicId !== clinicId)) throw new Error('This record belongs to another clinic');
+      next.set(name, rows);
     }
-    for (const table of this.#tables.values()) table.clear();
+    for (const [name, rows] of next) {
+      const table = this.#table(name);
+      for (const row of [...table.values()]) if (row.clinicId === clinicId) table.delete(row.id);
+      for (const row of rows) table.set(row.id, row);
+    }
     await this.changed();
   }
 
@@ -77,11 +86,11 @@ export class InMemoryStore implements Store {
     return Promise.resolve();
   }
 
-  protected snapshot(): Snapshot {
-    return Object.fromEntries(ENTITY_NAMES.map((name) => [name, [...this.#table(name).values()]])) as unknown as Snapshot;
+  protected snapshot(): ClinicRecords {
+    return Object.fromEntries(ENTITY_NAMES.map((name) => [name, [...this.#table(name).values()]])) as unknown as ClinicRecords;
   }
 
-  protected restore(snapshot: Partial<Snapshot>): void {
+  protected restore(snapshot: Partial<ClinicRecords>): void {
     for (const name of ENTITY_NAMES) {
       const table = this.#table(name);
       table.clear();
