@@ -90,5 +90,102 @@
     "cancelAppointment": "Cancelled the visit and its reminders",
     "lookupClinic": "Checked the clinic records",
     "appointment_reminder": "Sent the planned reminder"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Command centre",
+    "inbox": "Patient inbox",
+    "clinical": "Clinical inbox",
+    "approvals": "Approvals",
+    "emergencies": "Emergencies",
+    "simulator": "Simulator",
+    "viewAs": "View demo as"
+  },
+  "roles": {
+    "receptionist": "Receptionist",
+    "nurse": "Nurse",
+    "doctor": "Doctor",
+    "billing": "Billing",
+    "manager": "Manager",
+    "admin": "Admin"
+  },
+  "staff": {
+    "noAccess": "Your role does not include this page.",
+    "sent": "Sent",
+    "saved": "Saved",
+    "failed": "That did not work. Please try again.",
+    "empty": "Nothing is waiting. Well done!",
+    "blocked": "Not sent: {reason}",
+    "reply": "Write a reply",
+    "send": "Send",
+    "open": "Open conversation",
+    "all": "All",
+    "status": "Show",
+    "hidden": "Medical message. Only doctors and nurses can read it.",
+    "patient": "Patient",
+    "staffMember": "Staff",
+    "pause": "Pause agents",
+    "resume": "Resume agents",
+    "paused": "Agents are paused in this conversation",
+    "noConversations": "No conversations here.",
+    "back": "Back to the inbox",
+    "steps": "What the crew did"
+  },
+  "status": {
+    "new": "New",
+    "open": "Open",
+    "booked": "Booked",
+    "needs_staff": "Needs staff",
+    "emergency": "Emergency"
+  },
+  "home": {
+    "intro": "What needs you now, and what the crew has done in the last 7 days.",
+    "needsYou": "Needs you now",
+    "numbers": "Last 7 days",
+    "openEmergencies": "Open emergencies",
+    "frontDesk": "Front-desk messages",
+    "clinical": "Medical questions",
+    "approvals": "Drafts to approve",
+    "reply": "Median first reply",
+    "instant": "Under 1 sec",
+    "seconds": "{count} sec",
+    "minutes": "{count} min",
+    "automatic": "Messages answered by the crew",
+    "bookings": "Visits booked by the crew",
+    "hours": "Front-desk hours saved (estimate)",
+    "noShow": "No-shows, all recorded visits",
+    "stopped": "Messages stopped by the Supervisor",
+    "due": "Dues to collect",
+    "none": "No data yet"
+  },
+  "clinical": {
+    "intro": "Medical questions from patients. Your answer is sent exactly as you write it.",
+    "done": "Mark handled",
+    "answer": "Send answer",
+    "unread": "The agent needs help with this conversation."
+  },
+  "approvals": {
+    "intro": "Messages the crew has written and is holding until a person decides.",
+    "approve": "Approve and send",
+    "edit": "You can change the text first",
+    "reject": "Reject",
+    "note": "Why reject it?",
+    "managerOnly": "Only a manager can decide on discounts.",
+    "from": "Written by {agent}"
+  },
+  "emergencies": {
+    "intro": "Call the patient first. Then record what happened.",
+    "active": "Open now",
+    "past": "Closed",
+    "call": "Call {phone}",
+    "acknowledge": "I am handling this",
+    "acknowledged": "Someone is handling this",
+    "close": "Close with note",
+    "note": "What happened?",
+    "nonePast": "No closed emergencies.",
+    "noneActive": "No open emergencies.",
+    "banner": "{count, plural, one {# emergency needs someone now} other {# emergencies need someone now}}",
+    "see": "Open emergency panel",
+    "gentle": "Past event, please check"
   }
 }

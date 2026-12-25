@@ -36,7 +36,7 @@ async function start(): Promise<Runtime> {
   if (env.STORE_PROVIDER !== 'json' || env.CHANNEL_PROVIDER !== 'simulated') {
     throw new Error('Only the demo services are built so far. Set STORE_PROVIDER=json and CHANNEL_PROVIDER=simulated in .env');
   }
-  const store = await JsonFileStore.open(join(process.cwd(), '../../data/store.enc'), new Cipher(env.ENCRYPTION_KEY));
+  const store = await JsonFileStore.open(join(env.DATA_DIR ?? join(process.cwd(), '../../data'), 'store.enc'), new Cipher(env.ENCRYPTION_KEY));
   const clock = new AdjustableClock();
   if (env.DEMO_MODE) {
     await seedDemo(store, clock);

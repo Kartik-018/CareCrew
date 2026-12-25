@@ -11,6 +11,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_URL: z.url().default('http://localhost:3000'),
   DEMO_MODE: flag.default(true),
+  /** Folder for the encrypted demo file. The default is `data` in the project folder. */
+  DATA_DIR: optionalText,
 
   ENCRYPTION_KEY: z
     .string({ error: 'is missing. Run "pnpm run setup" to create one' })

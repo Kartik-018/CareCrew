@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
     "lint": "eslint .",
     "test": "vitest run",
-    "build": "turbo run build"
+    "build": "turbo run build",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

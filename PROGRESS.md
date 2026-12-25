@@ -4,16 +4,18 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** phase 5 staff screens: patient inbox, clinical inbox, approval inbox, emergency panel, command centre.
+- **Working on:** mock AI provider (`packages/llm`), then the phase 6 agents.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. App navigation and a demo role switch, then the staff screens listed above. Use `can` and `canSeePatient` from `packages/security` on the server for each one.
-2. Write the audit log on every read and change of patient data.
-3. Mock AI provider (`packages/llm`), then the phase 6 agents.
+1. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
+2. Phase 6 agents: Pre-visit, Reports, Follow-up, each with its simulator script and staff screen.
+3. Live agent activity on the command centre, together with the agents screen (phase 8).
+
+Staff screens read and change patient data only through `packages/office`, which checks the role and writes the audit log.
 
 ## Checklist
 
@@ -27,7 +29,8 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [x] English and Hindi UI, with a test that both have the same lines
 - [x] Encrypted JSON store for demo mode (and in-memory store, same test suite)
 - [x] Access control and masking
-- [ ] Audit log written by every read, change and export of patient data
+- [x] Audit log for staff reading and changing patient data
+- [ ] Audit log for exports (with the privacy centre, phase 8)
 - [x] Synthetic demo data
 
 ### Phase 2: core
@@ -54,11 +57,12 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 ### Phase 5: demo screens
 - [x] Simulator with 6 scripts and guided demo
 - [ ] Remaining scripts: no-show and waitlist, reports, payment, feedback, minor (each needs its agent first)
-- [ ] Patient inbox
-- [ ] Emergency panel
-- [ ] Approval inbox
-- [ ] Clinical inbox
-- [ ] Command centre
+- [x] Patient inbox
+- [x] Emergency panel
+- [x] Approval inbox
+- [x] Clinical inbox
+- [x] Command centre: what needs staff, and the numbers
+- [ ] Command centre: live agent activity
 - [x] Scenario test 2 (done with phase 4)
 
 ### Phase 6: visits and reports
@@ -94,7 +98,8 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ### Phase 12: polish
 - [ ] Empty and error states, motion, accessibility, performance
-- [ ] Playwright tests
+- [x] Playwright tests for the first screens, run in CI
+- [ ] Playwright tests for every screen added later
 - [ ] `README.md`, `SAFETY.md`, `PRIVACY.md`, `.env.example`
 - [ ] Fresh-clone test
 
@@ -119,6 +124,7 @@ Run `corepack enable` once, then:
 | `pnpm lint` | Lint |
 | `pnpm test` | Unit tests |
 | `pnpm build` | Production build |
+| `pnpm test:e2e` | Browser tests against the production build (run `pnpm build` first) |
 
 To reset the demo, stop the app and delete `data/store.enc`.
 

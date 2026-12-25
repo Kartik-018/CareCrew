@@ -50,6 +50,9 @@ importers:
       '@carecrew/demo':
         specifier: workspace:*
         version: link:../../packages/demo
+      '@carecrew/office':
+        specifier: workspace:*
+        version: link:../../packages/office
       '@carecrew/safety':
         specifier: workspace:*
         version: link:../../packages/safety
