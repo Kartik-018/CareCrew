@@ -37,7 +37,8 @@ flowchart LR
 | `packages/auth` | Staff sign-in, sessions, password reset, role checks | core, security, store, notify, config |
 | `packages/agents` | Orchestrator, agents, tools, job queue, shared memory | every package above except auth |
 | `apps/web` | Next.js screens, route handlers, server actions, simulator | all packages |
-| `apps/worker` | Runs due jobs and scheduled agent work | all packages except UI code |
+| `packages/runtime` | Builds the running system from `.env`: store, services, pipeline, demo data and the job loop | every package above except auth |
+| `apps/worker` | Runs due jobs apart from the web app, and the database commands | runtime, store, config |
 
 `core`, `safety` and `agents` never import a web framework, so they can be tested without a browser or a server.
 
@@ -88,7 +89,7 @@ sequenceDiagram
 
 - The job queue is stored with the rest of the data. Jobs have a due time, attempts, a backoff delay and a dead-letter state.
 - Every component reads time from the clock service. The simulator moves that clock forward and runs the jobs that fall due, in order, so reminders behave as they would in real time.
-- `apps/worker` polls for due jobs. In development and demo mode the web app can run the same loop itself.
+- The web app checks for due jobs itself. With `JOB_RUNNER=worker`, `apps/worker` does it instead. Several workers can run at once, because each job is claimed by one of them.
 
 ## Data
 

@@ -23,6 +23,8 @@ const envSchema = z.object({
     .min(32, 'must be at least 32 characters. Run "pnpm run setup" to create one'),
 
   STORE_PROVIDER: z.enum(['json', 'postgres']).default('json'),
+  /** Which program runs planned work such as reminders. The worker needs a database that both programs can reach. */
+  JOB_RUNNER: z.enum(['web', 'worker']).default('web'),
   LLM_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
   CHANNEL_PROVIDER: z.enum(['simulated', 'whatsapp']).default('simulated'),
   EMAIL_PROVIDER: z.enum(['mock', 'smtp']).default('mock'),
@@ -98,6 +100,10 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
         problems.push(`${key} is missing. It is needed because ${rule.variable}=${rule.value}. See BROWSER_SETUP.md`);
       }
     }
+  }
+
+  if (filled['JOB_RUNNER'] === 'worker' && !/^postgres(ql)?:/.test(filled['DATABASE_URL'] ?? '')) {
+    problems.push('JOB_RUNNER=worker needs STORE_PROVIDER=postgres and a DATABASE_URL that starts with postgres://');
   }
 
   if (!result.success || problems.length > 0) throw new EnvError(problems);

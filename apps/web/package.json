@@ -18,6 +18,7 @@
     "@carecrew/llm": "workspace:*",
     "@carecrew/notify": "workspace:*",
     "@carecrew/office": "workspace:*",
+    "@carecrew/runtime": "workspace:*",
     "@carecrew/safety": "workspace:*",
     "@carecrew/security": "workspace:*",
     "@carecrew/store": "workspace:*",

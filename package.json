@@ -15,6 +15,9 @@
     "test": "vitest run",
     "build": "turbo run build",
     "test:e2e": "playwright test",
+    "worker": "tsx apps/worker/src/worker.ts",
+    "db:migrate": "tsx apps/worker/src/cli.ts migrate",
+    "db:seed": "tsx apps/worker/src/cli.ts seed",
     "db:generate": "pnpm --filter @carecrew/store exec drizzle-kit generate",
     "check:llm": "node scripts/check-llm.mjs"
   },
@@ -23,6 +26,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.0.0",
     "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
     "turbo": "^2.11.17",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",

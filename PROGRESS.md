@@ -4,14 +4,14 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** PostgreSQL store, staff sign-in and worker (next steps 1).
+- **Working on:** staff sign-in (next steps 1).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. PostgreSQL store, staff sign-in and worker (phase 9).
+1. Staff sign-in with roles and password reset (phase 9).
 2. WhatsApp, email and SMS adapters (phase 10).
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
@@ -89,10 +89,10 @@ Staff screens read and change patient data only through `packages/office`, which
 
 ### Phase 9: database and sign-in
 - [x] Postgres schema, migrations, row-level security, encrypted columns (decision 30)
-- [ ] Switch the app to Postgres with `.env`, and commands to migrate and seed
+- [x] The app switches to Postgres with `.env` (all browser tests also passed on a real server), and commands to migrate and seed
 - [x] Same repository suite on all three stores, on PGlite and on a real server in CI
 - [ ] Staff sign-in, roles, password reset
-- [ ] Worker app
+- [x] Worker app, and `packages/runtime` shared with the web app
 
 ### Phase 10: real adapters
 - [x] Anthropic provider with fixture tests, and `pnpm check:llm` (not run live yet: no API key)
@@ -120,7 +120,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - **There is no sign-in yet (phase 9). Run the app on your own computer only, and do not deploy it.**
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
 - The Connections screen links to `BROWSER_SETUP.md`, which is written in phase 11. Its headings must be `whatsapp`, `ai`, `database`, `sms`, `email` and `payments`.
-- To run the store tests on a real server, set `TEST_DATABASE_URL` to an empty database made for tests. The Postgres 17 programs in `C:\Program Files\PostgreSQL\17\bin` can start a temporary one on another port.
+- To run the store tests on a real server, set `TEST_DATABASE_URL` to an empty database made for tests. For the browser tests, run `db:migrate` on it and set `E2E_DATABASE_URL`. The Postgres 17 programs in `C:\Program Files\PostgreSQL\17\bin` can start a temporary one on another port.
 - Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
 - Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
 - On Windows, start tests with `pnpm test`. Running `pnpm exec vitest` from a folder opened as `c:\` (lowercase drive letter) loads Vitest twice, and every file fails with "reading 'config'".
@@ -138,6 +138,9 @@ Run `corepack enable` once, then:
 | `pnpm lint` | Lint |
 | `pnpm test` | Unit tests |
 | `pnpm build` | Production build |
+| `pnpm db:migrate` | Create or update the PostgreSQL tables |
+| `pnpm db:seed` | Fill an empty database with the demo clinics |
+| `pnpm worker` | Run planned work apart from the web app (`JOB_RUNNER=worker`) |
 | `pnpm db:generate` | Write the next SQL migration after a change to `packages/store/src/postgres/schema.ts` |
 | `pnpm test:e2e` | Browser tests against the production build (run `pnpm build` first) |
 

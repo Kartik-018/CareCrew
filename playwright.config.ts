@@ -5,6 +5,8 @@ import { defineConfig } from '@playwright/test';
 
 // Another port lets two test files run at the same time, each with its own server and data.
 const port = Number(process.env['E2E_PORT'] ?? 3199);
+// Tests the app on PostgreSQL instead of the encrypted file. The tables must be there already.
+const database = process.env['E2E_DATABASE_URL'];
 
 /** Runs against the production build (`pnpm build` first) with its own temporary data. */
 export default defineConfig({
@@ -23,7 +25,9 @@ export default defineConfig({
       DATA_DIR: mkdtempSync(join(tmpdir(), 'carecrew-e2e-')),
       APP_URL: `http://localhost:${port}`,
       DEMO_MODE: 'true',
-      STORE_PROVIDER: 'json',
+      STORE_PROVIDER: database ? 'postgres' : 'json',
+      DATABASE_URL: database ?? '',
+      JOB_RUNNER: 'web',
       CHANNEL_PROVIDER: 'simulated',
       // Test-only values. They protect nothing but the temporary data above.
       ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),

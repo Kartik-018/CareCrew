@@ -1,0 +1,112 @@
+import { Pipeline, type Services } from '@carecrew/agents';
+import { SimulatedWhatsAppChannel } from '@carecrew/channels';
+import type { Env } from '@carecrew/config';
+import { AdjustableClock } from '@carecrew/core';
+import { DEMO_CLINIC_ID, seedDemo } from '@carecrew/demo';
+import { AnthropicLlmProvider, MockLlmProvider, type LlmProvider } from '@carecrew/llm';
+import { MockSmsSender } from '@carecrew/notify';
+import { PublicLinks } from '@carecrew/office';
+import { Cipher } from '@carecrew/security';
+import { copyClinic, InMemoryStore, type Store } from '@carecrew/store';
+import { logError } from './log';
+import { openStore, projectRoot } from './settings';
+
+/** Everything the web app and the worker need, made from the settings in `.env`. */
+export interface Runtime {
+  env: Env;
+  store: Store;
+  clock: AdjustableClock;
+  pipeline: Pipeline;
+  links: PublicLinks;
+  cipher: Cipher;
+  /** Codes sent in demo mode, shown on the simulator phone. */
+  demoSms: MockSmsSender;
+  /** Which outside services are really connected. The others are played by the demo. */
+  connected: Readonly<Record<ServiceName, boolean>>;
+  /** Runs the planned work that is due. Does nothing if it is already running. */
+  runDueJobs(): Promise<void>;
+  /** Starts the demo again with new data and the real time. */
+  resetDemo(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export const SERVICES = ['whatsapp', 'ai', 'database', 'sms', 'email', 'payments'] as const;
+export type ServiceName = (typeof SERVICES)[number];
+
+/** If time was skipped before a restart, carry on from there, so nothing appears to happen in the future. */
+async function resumeClock(store: Store, clock: AdjustableClock): Promise<void> {
+  const { agentRuns } = store.forClinic(DEMO_CLINIC_ID);
+  const [latest] = await agentRuns.list({ descending: true, limit: 1 });
+  if (latest && new Date(latest.createdAt) > clock.now()) clock.advanceTo(new Date(latest.createdAt));
+}
+
+/** Makes the demo data in memory first. That is faster, and nobody ever sees half of it. */
+async function fillWithDemo(services: Services): Promise<void> {
+  const fresh = new InMemoryStore();
+  await seedDemo({ ...services, store: fresh, clock: new AdjustableClock() });
+  for (const clinicId of await fresh.clinicIds()) await copyClinic(fresh, services.store, clinicId);
+}
+
+function createLlm({ LLM_PROVIDER, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, USD_TO_INR }: Env): LlmProvider {
+  if (LLM_PROVIDER === 'mock' || ANTHROPIC_API_KEY === undefined) return new MockLlmProvider();
+  return new AnthropicLlmProvider({ apiKey: ANTHROPIC_API_KEY, model: ANTHROPIC_MODEL, usdToInr: USD_TO_INR });
+}
+
+export async function createRuntime(env: Env, root: string = projectRoot()): Promise<Runtime> {
+  if (env.CHANNEL_PROVIDER !== 'simulated' || env.SMS_PROVIDER !== 'mock' || env.EMAIL_PROVIDER !== 'mock') {
+    throw new Error('WhatsApp, SMS and email are not built yet. Set CHANNEL_PROVIDER=simulated, SMS_PROVIDER=mock and EMAIL_PROVIDER=mock in .env');
+  }
+  const cipher = new Cipher(env.ENCRYPTION_KEY);
+  const store = await openStore(env, cipher, root);
+  const clock = new AdjustableClock();
+  const demoSms = new MockSmsSender();
+  const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, llm: createLlm(env), appUrl: env.APP_URL, onError: logError };
+  if (env.DEMO_MODE) {
+    // The web app and the worker can start at the same moment.
+    await store.exclusive('demo', async () => {
+      if ((await store.clinicIds()).length === 0) await fillWithDemo(services);
+    });
+    await resumeClock(store, clock);
+  }
+  const pipeline = new Pipeline(services);
+  const planCleanUp = async () => {
+    for (const clinicId of await store.clinicIds()) await pipeline.outreach.scheduleCleanUp(clinicId);
+  };
+  await planCleanUp();
+
+  // Planned work and a demo reset must never run at the same time.
+  let running: Promise<unknown> | undefined;
+  const runAlone = async (work: () => Promise<unknown>): Promise<void> => {
+    const result = work();
+    const done = result.catch(() => undefined).finally(() => running === done && (running = undefined));
+    running = done;
+    await result;
+  };
+
+  return {
+    env,
+    store,
+    clock,
+    pipeline,
+    cipher,
+    links: new PublicLinks(services, pipeline),
+    demoSms,
+    connected: { whatsapp: false, ai: services.llm instanceof AnthropicLlmProvider, database: env.STORE_PROVIDER === 'postgres', sms: false, email: false, payments: false },
+    runDueJobs: async () => {
+      if (!running) await runAlone(() => pipeline.queue.runDue());
+    },
+    resetDemo: async () => {
+      if (!env.DEMO_MODE) throw new Error('Only the demo can be started again');
+      while (running) await running;
+      await runAlone(async () => {
+        await fillWithDemo(services);
+        clock.reset();
+        await planCleanUp();
+      });
+    },
+    close: async () => {
+      while (running) await running;
+      await store.close();
+    },
+  };
+}

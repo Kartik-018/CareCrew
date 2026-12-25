@@ -1,0 +1,20 @@
+{
+  "name": "@carecrew/runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@carecrew/agents": "workspace:*",
+    "@carecrew/channels": "workspace:*",
+    "@carecrew/config": "workspace:*",
+    "@carecrew/core": "workspace:*",
+    "@carecrew/demo": "workspace:*",
+    "@carecrew/llm": "workspace:*",
+    "@carecrew/notify": "workspace:*",
+    "@carecrew/office": "workspace:*",
+    "@carecrew/security": "workspace:*",
+    "@carecrew/store": "workspace:*"
+  }
+}

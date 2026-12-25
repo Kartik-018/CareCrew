@@ -20,6 +20,9 @@ importers:
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
       turbo:
         specifier: ^2.11.17
         version: 2.11.17
@@ -59,6 +62,9 @@ importers:
       '@carecrew/office':
         specifier: workspace:*
         version: link:../../packages/office
+      '@carecrew/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@carecrew/safety':
         specifier: workspace:*
         version: link:../../packages/safety
@@ -114,6 +120,22 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+
+  apps/worker:
+    dependencies:
+      '@carecrew/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@carecrew/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@carecrew/store':
+        specifier: workspace:*
+        version: link:../../packages/store
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   packages/agents:
     dependencies:
@@ -236,6 +258,39 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/runtime:
+    dependencies:
+      '@carecrew/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@carecrew/channels':
+        specifier: workspace:*
+        version: link:../channels
+      '@carecrew/config':
+        specifier: workspace:*
+        version: link:../config
+      '@carecrew/core':
+        specifier: workspace:*
+        version: link:../core
+      '@carecrew/demo':
+        specifier: workspace:*
+        version: link:../demo
+      '@carecrew/llm':
+        specifier: workspace:*
+        version: link:../llm
+      '@carecrew/notify':
+        specifier: workspace:*
+        version: link:../notify
+      '@carecrew/office':
+        specifier: workspace:*
+        version: link:../office
+      '@carecrew/security':
+        specifier: workspace:*
+        version: link:../security
+      '@carecrew/store':
+        specifier: workspace:*
+        version: link:../store
 
   packages/safety:
     dependencies:

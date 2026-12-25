@@ -53,6 +53,13 @@ describe('parseEnv', () => {
     expect(env.STORE_PROVIDER).toBe('postgres');
   });
 
+  it('lets a separate worker run only on a database that both programs can reach', () => {
+    const worker = { ...base, JOB_RUNNER: 'worker', STORE_PROVIDER: 'postgres' };
+    expect(parseEnv({ ...worker, DATABASE_URL: 'postgres://localhost:5433/carecrew' }).JOB_RUNNER).toBe('worker');
+    expect(problemsOf({ ...worker, DATABASE_URL: 'pglite:data/postgres' })).toHaveLength(1);
+    expect(problemsOf({ ...base, JOB_RUNNER: 'worker' })).toHaveLength(1);
+  });
+
   it('never prints a secret in an error', () => {
     const secret = 'short-secret-value';
     expect(problemsOf({ ...base, AUTH_SECRET: secret, ENCRYPTION_KEY: secret }).join('\n')).not.toContain(secret);
