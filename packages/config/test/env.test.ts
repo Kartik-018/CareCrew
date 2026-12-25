@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { EnvError, parseEnv, REQUIRED_KEYS } from '../src/index';
+
+const base = {
+  ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  AUTH_SECRET: 'x'.repeat(40),
+};
+
+function problemsOf(source: Record<string, string | undefined>): readonly string[] {
+  try {
+    parseEnv(source);
+  } catch (error) {
+    if (error instanceof EnvError) return error.problems;
+    throw error;
+  }
+  return [];
+}
+
+describe('parseEnv', () => {
+  it('uses mocks for every external service by default', () => {
+    expect(parseEnv(base)).toMatchObject({
+      STORE_PROVIDER: 'json',
+      LLM_PROVIDER: 'mock',
+      CHANNEL_PROVIDER: 'simulated',
+      EMAIL_PROVIDER: 'mock',
+      SMS_PROVIDER: 'mock',
+      DEMO_MODE: true,
+    });
+  });
+
+  it('treats blank values as not set', () => {
+    expect(parseEnv({ ...base, ANTHROPIC_API_KEY: '', LLM_PROVIDER: ' ' }).LLM_PROVIDER).toBe('mock');
+  });
+
+  it('explains how to create missing secrets', () => {
+    const problems = problemsOf({});
+    expect(problems).toHaveLength(2);
+    expect(problems.join('\n')).toContain('pnpm run setup');
+  });
+
+  it('rejects an encryption key of the wrong length', () => {
+    expect(problemsOf({ ...base, ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') })).toHaveLength(1);
+  });
+
+  it.each(REQUIRED_KEYS)('names every missing key when $variable=$value', ({ variable, value, keys }) => {
+    const problems = problemsOf({ ...base, [variable]: value });
+    expect(problems).toHaveLength(keys.length);
+    for (const key of keys) expect(problems.some((problem) => problem.startsWith(`${key} is missing`))).toBe(true);
+  });
+
+  it('accepts a real service once its keys are set', () => {
+    const env = parseEnv({ ...base, STORE_PROVIDER: 'postgres', DATABASE_URL: 'postgres://localhost:5433/carecrew' });
+    expect(env.STORE_PROVIDER).toBe('postgres');
+  });
+
+  it('never prints a secret in an error', () => {
+    const secret = 'short-secret-value';
+    expect(problemsOf({ ...base, AUTH_SECRET: secret, ENCRYPTION_KEY: secret }).join('\n')).not.toContain(secret);
+  });
+});

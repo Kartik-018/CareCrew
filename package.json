@@ -1,0 +1,23 @@
+{
+  "name": "carecrew",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.29.1",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "turbo run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.0.0",
+    "eslint": "^10.17.0",
+    "turbo": "^2.11.17",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

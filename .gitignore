@@ -46,3 +46,16 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# monorepo
+node_modules/
+dist/
+.next/
+.env.*
+!.env.example
+
+# local data, backups and test output
+/data/
+*.enc
+test-results/
+playwright-report/
