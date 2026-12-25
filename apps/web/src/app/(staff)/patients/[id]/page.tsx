@@ -28,7 +28,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
           { label: t('patients.birthDate'), value: patient.dateOfBirth && <Time at={`${patient.dateOfBirth}T00:00:00Z`} dateOnly /> },
           { label: t('patients.language'), value: LANGUAGES[patient.language] },
           { label: t('patients.insurer'), value: patient.insurer },
-          { label: t('patients.guardian'), value: patient.guardian && `${patient.guardian.name}, ${patient.guardian.phone}` },
+          { label: t('patients.guardian'), value: patient.guardian && [patient.guardian.name, patient.guardian.phone].filter(Boolean).join(', ') },
         ];
         return (
           <>
@@ -40,7 +40,7 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
               <div>
                 <h1 className="text-3xl font-semibold">{patient.name}</h1>
                 <p className="text-muted mt-1">
-                  {patient.phone}
+                  {patient.phone ?? t('staff.noPhone')}
                   {patient.age !== undefined && ` · ${t('patients.age', { age: patient.age })}`}
                 </p>
                 <p className="mt-2 flex flex-wrap gap-2">
@@ -49,10 +49,12 @@ export default async function PatientPage({ params }: { params: Promise<{ id: st
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <a href={`tel:${patient.phone}`} className="button-quiet">
-                  <Phone aria-hidden className="size-4" />
-                  {t('patients.call')}
-                </a>
+                {patient.phone && (
+                  <a href={`tel:${patient.phone}`} className="button-quiet">
+                    <Phone aria-hidden className="size-4" />
+                    {t('patients.call')}
+                  </a>
+                )}
                 {patient.conversationId && (
                   <Link href={`/inbox/${patient.conversationId}`} className="button-primary">
                     <MessageCircle aria-hidden className="size-4" />

@@ -76,8 +76,10 @@ export const patients = pgTable(
   {
     ...record(),
     name: sealed().notNull(),
-    phone: sealed().notNull(),
-    phoneLookup: text().notNull(),
+    phone: sealed(),
+    phoneLookup: text(),
+    whatsappId: sealed(),
+    whatsappIdLookup: text(),
     dateOfBirth: sealed(),
     language: word().notNull(),
     guardian: sealed(),
@@ -88,7 +90,7 @@ export const patients = pgTable(
     erasedAt: at(),
   },
   // Not unique: a parent and a child can share one phone.
-  (t) => [index().on(t.clinicId, t.phoneLookup), index().on(t.clinicId, t.createdAt), oneClinic()],
+  (t) => [index().on(t.clinicId, t.phoneLookup), index().on(t.clinicId, t.whatsappIdLookup), index().on(t.clinicId, t.createdAt), oneClinic()],
 );
 
 export const consents = pgTable(
@@ -122,6 +124,7 @@ export const messages = pgTable(
     direction: word().notNull(),
     author: jsonb().notNull(),
     text: sealed().notNull(),
+    media: word(),
     templateId: word(),
     status: word().notNull(),
     sentAt: at().notNull(),
@@ -291,7 +294,7 @@ export const feedback = pgTable(
 
 export const templates = pgTable(
   'templates',
-  { ...record(), name: word().notNull(), language: word().notNull(), category: word().notNull(), body: text().notNull(), approval: word().notNull(), proposed: jsonb() },
+  { ...record(), name: word().notNull(), language: word().notNull(), category: word().notNull(), body: text().notNull(), approval: word().notNull(), whatsappName: word(), proposed: jsonb() },
   (t) => [index().on(t.clinicId, t.name, t.language), oneClinic()],
 );
 
@@ -427,6 +430,6 @@ type Lookups = { [Name in EntityName]?: { [Field in keyof Entities[Name]]?: { co
 /** Encrypted fields that are searched for. Each has a keyed fingerprint beside it. */
 export const lookups: Lookups = {
   staff: { email: { column: 'emailLookup', of: (value) => value.toLowerCase() } },
-  patients: { phone: { column: 'phoneLookup', of: (value) => value } },
+  patients: { phone: { column: 'phoneLookup', of: (value) => value }, whatsappId: { column: 'whatsappIdLookup', of: (value) => value } },
   messages: { externalId: { column: 'externalIdLookup', of: (value) => value } },
 };

@@ -59,7 +59,9 @@
     "done": "Saved the answer",
     "second_opinion_agrees": "Asked the AI for a second opinion. It found nothing more urgent",
     "second_opinion_alert": "The AI check found something the rules missed and raised an alert",
-    "second_opinion_missing": "The AI check did not answer, so the fixed rules decided alone"
+    "second_opinion_missing": "The AI check did not answer, so the fixed rules decided alone",
+    "not_delivered": "Checked, but could not be delivered. Staff were asked to help",
+    "reminder_by_sms": "WhatsApp could not deliver the reminder, so it went by SMS"
   },
   "scripts": {
     "booking": {
@@ -204,7 +206,18 @@
     "savedPaused": "Saved, but the patient was not messaged, because the agent is off or paused for this patient. Please call them.",
     "save": "Save",
     "older": "Show older",
-    "newest": "Back to the newest"
+    "newest": "Back to the newest",
+    "noPhone": "No phone number yet",
+    "file_audio": "Voice message",
+    "file_image": "Photo",
+    "file_video": "Video",
+    "file_document": "Document",
+    "file_location": "Location",
+    "file_contact": "Contact",
+    "file_other": "Something that is not text",
+    "message_delivered": "Delivered",
+    "message_read": "Read",
+    "message_failed": "Not delivered"
   },
   "status": {
     "new": "New",

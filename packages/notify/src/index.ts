@@ -1,14 +1,13 @@
-/** SMS carries one-time codes, because it proves who holds the phone separately from the chat. */
+/**
+ * SMS carries one-time codes, because it proves who holds the phone separately from the chat. It also carries a visit
+ * reminder when WhatsApp could not deliver one.
+ */
 export interface SmsSender {
   readonly name: string;
   send(message: SmsMessage): Promise<void>;
 }
-export interface SmsMessage {
-  to: string;
-  text: string;
-  /** The changing part of the text. SMS providers in India fill it into a registered template. */
-  code: string;
-}
+/** SMS providers in India only send registered wording, so the changing parts are given separately too. */
+export type SmsMessage = { to: string; text: string } & ({ kind: 'code'; code: string } | { kind: 'reminder'; clinic: string; time: string; phone: string });
 
 export interface EmailSender {
   readonly name: string;
@@ -34,5 +33,11 @@ class Outbox<Message> {
   }
 }
 
-export class MockSmsSender extends Outbox<SmsMessage> implements SmsSender {}
+export class MockSmsSender extends Outbox<SmsMessage> implements SmsSender {
+  /** The last code sent, to one phone or to any. */
+  lastCode(phone?: string): { text: string; code: string } | undefined {
+    const message = this.sent.findLast((item) => item.kind === 'code' && (phone === undefined || item.to === phone));
+    return message?.kind === 'code' ? { text: message.text, code: message.code } : undefined;
+  }
+}
 export class MockEmailSender extends Outbox<EmailMessage> implements EmailSender {}

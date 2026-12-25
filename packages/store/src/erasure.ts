@@ -52,6 +52,7 @@ export async function erasePatient(store: ClinicStore, files: FileStore, patient
   await store.patients.update(patient.id, {
     name: 'Erased patient',
     phone: NO_PHONE,
+    whatsappId: undefined,
     dateOfBirth: undefined,
     guardian: undefined,
     insurer: undefined,

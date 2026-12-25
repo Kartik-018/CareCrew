@@ -91,7 +91,9 @@ async function sendCode(context: ToolContext): Promise<{ codeHash: string; expir
   const [patient, [clinic]] = await Promise.all([store.patients.get(patientId), store.clinics.list({ limit: 1 })]);
   if (!patient || !clinic) throw new Error('This patient does not exist');
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  await services.sms.send({ to: patient.guardian?.phone ?? patient.phone, code, text: `${code} is your ${clinic.name} code. It works for 10 minutes. Do not share it with anyone.` });
+  const to = patient.guardian?.phone ?? patient.phone;
+  if (to === undefined) throw new Error('This patient has not shared a phone number');
+  await services.sms.send({ kind: 'code', to, code, text: `${code} is your ${clinic.name} code. It works for 10 minutes. Do not share it with anyone.` });
   return { codeHash: codeHash(code, context), expiresAt: new Date(services.clock.now().getTime() + CODE_VALID_MS).toISOString() };
 }
 

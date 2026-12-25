@@ -43,7 +43,7 @@ export function PatientPicker() {
         autoComplete="off"
         required
         placeholder={t('findHint')}
-        value={chosen ? `${chosen.name} · ${chosen.phone}` : query}
+        value={chosen ? [chosen.name, chosen.phone].filter(Boolean).join(' · ') : query}
         onChange={(event) => {
           setQuery(chosen ? '' : event.target.value);
           setChosen(undefined);

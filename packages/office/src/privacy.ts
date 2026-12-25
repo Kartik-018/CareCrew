@@ -204,7 +204,7 @@ export class PrivacyDesk extends Desk {
           action: entry.action,
           entity: entry.entity,
           detail: entry.detail,
-          patient: patient && `${maskName(patient.name)} ${maskPhone(patient.phone)}`,
+          patient: patient && `${maskName(patient.name)} ${patient.phone ? maskPhone(patient.phone) : ''}`.trim(),
         };
       }),
     };

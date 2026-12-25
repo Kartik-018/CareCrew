@@ -34,7 +34,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                       <Link href={`/inbox/${item.id}`} className="hover:bg-background flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                         <span className="min-w-0 flex-1 basis-48">
                           <span className="font-medium">{item.patient.name}</span>
-                          <span className="text-muted block truncate text-sm">{item.preview ?? t('staff.hidden')}</span>
+                          <span className="text-muted block truncate text-sm">{item.preview === '' && item.media ? t(`staff.file_${item.media}`) : (item.preview ?? t('staff.hidden'))}</span>
                         </span>
                         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${item.status === 'emergency' ? 'border-emergency text-emergency' : item.status === 'needs_staff' ? 'border-warning' : 'border-border text-muted'}`}>{t(`status.${item.status}`)}</span>
                         <Time at={item.at} />

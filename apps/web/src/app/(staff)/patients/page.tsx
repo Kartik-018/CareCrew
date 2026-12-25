@@ -47,7 +47,7 @@ export default async function PatientsPage({ searchParams }: { searchParams: Pro
                         <span>
                           <span className="font-medium">{patient.name}</span>
                           <span className="text-muted block text-sm">
-                            {patient.phone}
+                            {patient.phone ?? t('staff.noPhone')}
                             {patient.age !== undefined && ` · ${t('patients.age', { age: patient.age })}`}
                           </span>
                         </span>

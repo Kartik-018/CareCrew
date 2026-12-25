@@ -46,11 +46,10 @@ async function readState({ store, clock, demoSms }: Runtime, phone: string): Pro
     clinic.approvals.list({ where: { ...where, status: 'pending' } }),
     clinic.handoffs.list({ where: { ...where, status: 'open' } }),
   ]);
-  const sms = demoSms.sent.findLast((item) => item.to === phone);
   const undelivered = runs.some((run) => run.decision === 'guidance_not_delivered');
   return {
     now,
-    sms: sms && { text: sms.text, code: sms.code },
+    sms: demoSms.lastCode(phone),
     messages: messages.map((message) => ({ id: message.id, mine: message.direction === 'inbound', text: message.text, at: message.sentAt })),
     runs: runs.map(crewStep),
     alerts: alerts.filter((alert) => alert.status !== 'closed').map((alert) => ({ id: alert.id, level: alert.level, delivered: !undelivered })),

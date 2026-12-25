@@ -16,7 +16,9 @@ export type PolicyId =
   | 'guardian_consent'
   | 'outside_reply_window'
   | 'template_not_approved'
-  | 'discount_needs_staff';
+  | 'discount_needs_staff'
+  /** The wording was fine, but the message could not be sent. */
+  | 'not_delivered';
 
 export interface Violation {
   policy: PolicyId;

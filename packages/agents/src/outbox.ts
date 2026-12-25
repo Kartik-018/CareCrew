@@ -1,3 +1,4 @@
+import { ChannelError, deliveryProblem } from '@carecrew/channels';
 import { ageOn, DAY_MS, newId, type AgentId, type EventBus, type Message, type Pending, type TemplateUse } from '@carecrew/core';
 import { checkOutgoing, COURTESY_WORDS, isCourtesy, REPLY_WINDOW_MS, type OutgoingMessage, type PatientContext, type PolicyId, type Verdict } from '@carecrew/safety';
 import { maskText } from '@carecrew/security';
@@ -37,7 +38,10 @@ export interface SendOptions {
   opening?: string;
   /** Holds a private link or money matters, so only an agent on "Full auto" sends it without approval. */
   isPersonal?: boolean;
+  /** Adds WhatsApp's button for sharing a phone number. */
+  asksPhone?: boolean;
 }
+type DeliverOptions = Pick<SendOptions, 'clinical' | 'asksPhone'> & { template?: TemplateUse & { whatsappName?: string }; templateId?: string };
 
 type Draft = Pick<OutgoingMessage, 'text' | 'asksGuardian'> & { source?: OutgoingMessage['source']; purpose?: OutgoingMessage['purpose'] };
 
@@ -97,7 +101,20 @@ export class Outbox {
       await this.update(thread, { status: 'needs_staff' });
     } else if (verdict.decision === 'send') {
       if (setting?.tone !== 'formal') outgoing.text = this.#withOpening(thread, options.opening, outgoing, context);
-      await this.deliver(thread, author, outgoing.text, { template: useTemplate ? options.template : undefined, templateId: template?.id, clinical: options.clinical });
+      const problem = await this.#tryDeliver(thread, author, outgoing.text, {
+        template: useTemplate && options.template ? { ...options.template, whatsappName: template?.whatsappName } : undefined,
+        templateId: template?.id,
+        clinical: options.clinical,
+        asksPhone: options.asksPhone,
+      });
+      if (problem) {
+        const failed: Verdict = { decision: 'block', violations: [{ policy: 'not_delivered', reason: problem }] };
+        if (author.kind === 'agent') {
+          await this.#askStaff(thread, failed);
+          await this.log(thread, { agent: author.agent, trigger: options.trigger ?? 'message', input: options.input ?? '', output: outgoing.text, decision: 'not_delivered', tools: options.tools, violations: failed.violations });
+        }
+        return failed;
+      }
       if (options.asks) await this.update(thread, { pending: options.asks });
     } else if (author.kind === 'agent' && !verdict.violations.some((violation) => NO_CONTACT.includes(violation.policy))) {
       // A blocked reply must never leave the patient waiting in silence.
@@ -117,14 +134,28 @@ export class Outbox {
     return needsPerson && verdict.decision === 'send' ? { ...verdict, decision: 'needs_approval' } : verdict;
   }
 
+  /** Says why a message can never arrive. When trying again later can help, the error goes on to the job queue. */
+  async #tryDeliver(...message: Parameters<Outbox['deliver']>): Promise<string | undefined> {
+    try {
+      await this.deliver(...message);
+      return undefined;
+    } catch (error) {
+      if (!(error instanceof ChannelError) || error.isTemporary) throw error;
+      return deliveryProblem(error.code);
+    }
+  }
+
   /** Puts a message on the channel and saves it. Only the emergency guidance may call this without `send`. */
-  async deliver(thread: Thread, author: Message['author'], text: string, { template, templateId, clinical }: { template?: TemplateUse; templateId?: string; clinical?: boolean } = {}): Promise<void> {
+  async deliver(thread: Thread, author: Message['author'], text: string, { template, templateId, clinical, asksPhone }: DeliverOptions = {}): Promise<void> {
     const { patient, conversation, store } = thread;
+    const to = patient.phone ?? patient.whatsappId;
+    if (to === undefined) throw new ChannelError('This patient has no number', { isTemporary: false });
     const { externalId } = await this.#services.channel.send({
       clinicId: patient.clinicId,
-      to: patient.phone,
+      to,
       text,
       template: template && { ...template, language: patient.language },
+      asksPhone,
     });
     const message = await store.messages.insert({
       ...this.#stamp(thread),

@@ -64,7 +64,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                   visits: doctor.visits.map((visit) => ({
                     id: visit.id,
                     name: visit.patient.name,
-                    phone: visit.patient.phone,
+                    phone: visit.patient.phone ?? t('staff.noPhone'),
                     at: visit.startsAt,
                     time: time.format(new Date(visit.startsAt)),
                     token: visit.token,
@@ -89,7 +89,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                             {entry.offered && <span className="badge border-success">{t('calendar.offered')}</span>}
                           </div>
                           <p className="text-muted text-sm">
-                            {entry.patient.phone} · {entry.doctorName}
+                            {entry.patient.phone ?? t('staff.noPhone')} · {entry.doctorName}
                           </p>
                           <p className="mt-1">
                             <Time at={entry.from} /> – <Time at={entry.until} />

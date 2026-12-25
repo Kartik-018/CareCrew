@@ -176,6 +176,22 @@ export class Outreach {
     await this.#outbox.send(thread, { kind: 'agent', agent: 'pre_visit' }, { text }, { trigger: 'visit_booked', quotes: first && { knowledgeIds: [first.id] } });
   }
 
+  /** Used when WhatsApp could not deliver a visit reminder. Returns false if an SMS could not go out either. */
+  async remindBySms({ clinic, patient, store, conversation }: Thread): Promise<boolean> {
+    const visits = await store.appointments.list({ where: { patientId: patient.id, status: 'booked' }, orderBy: 'startsAt' });
+    const next = visits.find((visit) => visit.startsAt > this.#now().toISOString());
+    if (!next || !patient.phone || patient.optedOutAt) return false;
+    const time = formatTime(next.startsAt, 'en');
+    try {
+      await this.#services.sms.send({ kind: 'reminder', to: patient.phone, clinic: clinic.name, time, phone: clinic.phone, text: `Reminder from ${clinic.name}: your visit is on ${time}. To change it, call ${clinic.phone}.` });
+    } catch (error) {
+      this.#services.onError(error);
+      return false;
+    }
+    await this.#outbox.log({ clinic, patient, store, conversation }, { agent: 'scheduler', trigger: 'delivery', input: '', decision: 'reminder_by_sms' });
+    return true;
+  }
+
   /** Removes old records every night, as the clinic's retention setting says. */
   async scheduleCleanUp(clinicId: string): Promise<void> {
     await this.#queue.add({ clinicId, type: 'clean_up', payload: {}, runAt: istDayAt(this.#now(), 1, CLEAN_UP_HOUR), key: 'clean_up' });
@@ -212,7 +228,8 @@ export class Outreach {
     const doctor = await this.#doctor(store, appointment.doctorId);
     if (!doctor) return;
     const thread = await this.threadFor(job.clinicId, appointment.patientId);
-    await this.#start(thread, 'appointment_reminder', (language) => [doctor.name, formatTime(appointment.startsAt, language), String(appointment.token)]);
+    const verdict = await this.#start(thread, 'appointment_reminder', (language) => [doctor.name, formatTime(appointment.startsAt, language), String(appointment.token)]);
+    if (verdict?.violations.some(({ policy }) => policy === 'not_delivered')) await this.remindBySms(thread);
   }
 
   async #feedbackRequest(job: Job): Promise<void> {

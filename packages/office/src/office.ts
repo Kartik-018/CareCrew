@@ -12,6 +12,9 @@ export interface ThreadMessage {
   agent?: string;
   /** Missing when this person may not read it. */
   text?: string;
+  media?: Message['media'];
+  /** How far a message to the patient has come. */
+  status: Message['status'];
   at: string;
 }
 
@@ -118,7 +121,7 @@ export class Office extends Desk {
       .slice(0, limit);
   }
 
-  async conversations(filter: ConversationFilter = 'all'): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; preview?: string; at: string }[]> {
+  async conversations(filter: ConversationFilter = 'all'): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; preview?: string; media?: Message['media']; at: string }[]> {
     await this.require('patients.view', 'conversations');
     const [conversations, patients] = await Promise.all([
       this.store.conversations.list({ where: filter === 'all' ? {} : { status: filter }, orderBy: 'updatedAt', descending: true }),
@@ -139,6 +142,7 @@ export class Office extends Desk {
         status: conversation.status,
         paused: conversation.agentsPausedAt !== undefined,
         preview: message && this.readable(message),
+        media: message?.media,
         at: message?.sentAt ?? conversation.updatedAt,
       };
     });
@@ -163,6 +167,8 @@ export class Office extends Desk {
         from: message.author.kind,
         agent: message.author.kind === 'agent' ? message.author.agent : undefined,
         text: this.readable(message),
+        media: message.media,
+        status: message.status,
         at: message.sentAt,
       })),
       runs: runs.map(crewStep),

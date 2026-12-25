@@ -1,6 +1,6 @@
-import { Phone } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { ActionButton, TextAction } from '@/components/actions';
+import { CallLink } from '@/components/call-link';
 import { Empty, PageTitle } from '@/components/page-parts';
 import { Time } from '@/components/time';
 import { getOffice } from '@/server/staff';
@@ -29,10 +29,7 @@ export default async function EmergenciesPage() {
               {alert.byAi && <p className="text-muted text-sm">{t('emergencies.byAi')}</p>}
               <blockquote className="my-3 text-lg">{alert.text}</blockquote>
               <div className="mb-4 flex flex-wrap gap-2">
-                <a href={`tel:${alert.patient.phone}`} className="button-primary">
-                  <Phone aria-hidden className="size-4" />
-                  {t('emergencies.call', { phone: alert.patient.phone })}
-                </a>
+                <CallLink phone={alert.patient.phone} className="button-primary" />
                 {alert.status === 'active' ? <ActionButton label={t('emergencies.acknowledge')} run={acknowledgeAction.bind(null, alert.id)} /> : <p className="self-center text-sm">{t('emergencies.acknowledged')}</p>}
               </div>
               <TextAction label={t('emergencies.note')} submit={t('emergencies.close')} primary={false} run={closeEmergencyAction.bind(null, alert.id)} />

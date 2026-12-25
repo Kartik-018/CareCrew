@@ -13,7 +13,7 @@ async function fileFrom(form: FormData): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-export async function findPatients(query: string): Promise<{ id: string; name: string; phone: string }[]> {
+export async function findPatients(query: string): Promise<{ id: string; name: string; phone?: string }[]> {
   const found = await (await getDesk(PatientDesk)).search(query, 8);
   return found.map(({ id, name, phone }) => ({ id, name, phone }));
 }

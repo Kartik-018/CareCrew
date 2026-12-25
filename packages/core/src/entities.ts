@@ -106,10 +106,13 @@ export const doctorSchema = record({
 
 export const patientSchema = record({
   name: z.string().min(1),
-  phone,
+  /** Missing when someone hides their number on WhatsApp and has not shared it yet. */
+  phone: phone.optional(),
+  /** Who this is on WhatsApp, such as "IN.1349120865530274". Reaches people who hide their number. */
+  whatsappId: z.string().min(1).optional(),
   dateOfBirth: day.optional(),
   language,
-  guardian: z.object({ name: z.string().min(1), phone }).optional(),
+  guardian: z.object({ name: z.string().min(1), phone: phone.optional() }).optional(),
   insurer: z.string().optional(),
   /** When the person on this number last proved who they are with an SMS code and date of birth. */
   phoneVerifiedAt: at.optional(),
@@ -118,7 +121,7 @@ export const patientSchema = record({
   hold: z.object({ until: day, reason: z.string().min(1) }).optional(),
   /** Set when everything personal was removed. Only bills and proof of consent stay, without a name. */
   erasedAt: at.optional(),
-});
+}).refine((patient) => patient.phone !== undefined || patient.whatsappId !== undefined, { message: 'A patient needs a phone number', path: ['phone'] });
 
 export const consentSchema = record({
   patientId: id,
@@ -175,13 +178,20 @@ export const conversationSchema = record({
   pending: pendingSchema.optional(),
 });
 
+/** What a patient can send besides text. */
+export const MEDIA_KINDS = ['audio', 'image', 'video', 'document', 'location', 'contact', 'other'] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
 export const messageSchema = record({
   conversationId: id,
   patientId: id,
   direction: z.enum(['inbound', 'outbound']),
   author: z.union([z.object({ kind: z.literal('patient') }), z.object({ kind: z.literal('staff'), staffId: id }), z.object({ kind: z.literal('agent'), agent: agentId })]),
+  /** Empty when a file came without any words. */
   text: z.string(),
+  media: z.enum(MEDIA_KINDS).optional(),
   templateId: id.optional(),
+  /** A message from a patient is "queued" until it has been answered or given to a person. */
   status: z.enum(['received', 'queued', 'sent', 'delivered', 'read', 'failed']),
   sentAt: at,
   /** The channel's own id. Used to ignore repeated deliveries. */
@@ -334,8 +344,10 @@ export const templateSchema = record({
   /** The wording in use. */
   body: z.string().min(1),
   approval: z.enum(['draft', 'pending', 'approved', 'rejected']),
+  /** What this wording is called at WhatsApp, such as "appointment_reminder_v2". */
+  whatsappName: z.string().min(1).optional(),
   /** New wording that WhatsApp has not approved yet. The old wording stays in use until then. */
-  proposed: z.object({ body: z.string().min(1), status: z.enum(['pending', 'rejected']), submittedAt: at }).optional(),
+  proposed: z.object({ body: z.string().min(1), status: z.enum(['pending', 'rejected']), submittedAt: at, whatsappName: z.string().min(1).optional() }).optional(),
 });
 
 export const knowledgeSchema = record({

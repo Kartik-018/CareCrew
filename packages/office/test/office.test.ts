@@ -256,7 +256,7 @@ describe('reports and private links', () => {
     await clinic.patients.update(patient.id, { dateOfBirth: '1990-08-15' });
     await desk(ReportDesk, 'nurse').add(patient.id, 'Lipid profile', sampleReport('Demo'));
     await say(2, 'REPORT');
-    await say(2, services.sms.sent.at(-1)!.code);
+    await say(2, services.sms.lastCode()!.code);
     await say(2, '15-08-1990');
     return { patient, token: tokenIn(office.channel.sent.at(-1)?.text) };
   }

@@ -33,7 +33,7 @@ export interface MonthCosts {
 
 const PAGE = 100;
 const isStopped = ({ decision }: AgentRun) => decision === 'block' || decision === 'needs_approval';
-const isFailed = ({ decision, tools }: AgentRun) => decision.startsWith('failed') || decision.startsWith('second_opinion_missing') || decision === 'guidance_not_delivered' || tools.some((tool) => !tool.ok);
+const isFailed = ({ decision, tools }: AgentRun) => decision.startsWith('failed') || decision.startsWith('second_opinion_missing') || decision.endsWith('not_delivered') || tools.some((tool) => !tool.ok);
 
 /** What the agents did and what went wrong. Names, numbers and links in it were masked when it was saved. */
 export class LogDesk extends Desk {

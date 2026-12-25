@@ -164,3 +164,13 @@ Better Auth keeps passwords and sessions (`packages/auth`). It never decides who
 - **The app refuses to start as a real clinic while the demo clinics are still in its data.** Their staff share a published password, and their planned reminders would go out over the real WhatsApp number. `pnpm demo:remove` takes them out.
 - **A new clinic starts without opening hours and doctors**, so the agents cannot promise a visit before the set-up is done. Emergency help works from the first message. Templates start as drafts until WhatsApp approves them.
 - **Only one program can use the encrypted demo file.** A lock beside it (`store.lock`) stops a command from overwriting what the running app saves. A lock left by a crash ends after 45 seconds.
+
+## 33. WhatsApp: no message is lost, and nobody needs a visible number
+
+- **A message is saved before WhatsApp gets its answer.** A job then watches it. If the work stops halfway, for example in a restart, the message is checked for danger again after two minutes and given to a person. It is not answered a second time, because part of an answer may have gone out.
+- **People can hide their number on WhatsApp.** They then have only a WhatsApp id. CareCrew answers them, asks for the number with WhatsApp's own button, and asks again in an emergency so that staff can call. A number from any other shared contact is ignored, because it can belong to someone else.
+- **If a shared number already belongs to another patient, staff decide.** Joining two records by mistake could show one person's reports to another.
+- **A changed number is never saved automatically**, and the old one is no longer trusted for private reminders. It may soon belong to a stranger.
+- **Agents do not open voice messages and files.** The patient is asked to write, is told to call 112 in an emergency, and the front desk gets a task. The words under a photo are screened like any other message.
+- **A message that did not arrive becomes a front-desk task.** A visit reminder is sent by SMS instead, if SMS is set up. Emergency guidance that did not arrive shows on the alert.
+- **Busy errors are tried again** twice at once, and later by the job queue. Errors that cannot change, such as a blocked number, go to staff at once.

@@ -1,7 +1,8 @@
-import { Phone, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { FeedbackDesk } from '@carecrew/office';
 import { TextAction } from '@/components/actions';
+import { CallLink } from '@/components/call-link';
 import { Allowed, Badge, Empty, PageTitle } from '@/components/page-parts';
 import { Time } from '@/components/time';
 import { resolveFeedback } from '@/server/desk-actions';
@@ -66,10 +67,7 @@ export default async function FeedbackPage() {
                         )}
                         {opinion.state === 'open' && (
                           <>
-                            <a href={`tel:${opinion.patient.phone}`} className="button-quiet my-3">
-                              <Phone aria-hidden className="size-4" />
-                              {t('emergencies.call', { phone: opinion.patient.phone })}
-                            </a>
+                            <CallLink phone={opinion.patient.phone} className="button-quiet my-3" />
                             <TextAction label={t('feedback.note')} submit={t('feedback.resolve')} run={resolveFeedback.bind(null, opinion.id)} />
                           </>
                         )}

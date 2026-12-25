@@ -19,6 +19,16 @@ export const wording = {
     hi: () => 'आपका स्वागत है!',
     hinglish: () => 'Aapka swagat hai!',
   },
+  cannotOpen: {
+    en: () => 'I can only read written messages. Our team has been told that you sent this. Please write what you need here. If this may be an emergency, call 112 now.',
+    hi: () => 'मैं सिर्फ़ लिखे हुए मैसेज पढ़ सकता हूँ। हमारी टीम को बता दिया गया है कि आपने यह भेजा है। आपको क्या चाहिए, कृपया यहाँ लिखें। अगर यह इमरजेंसी हो सकती है, तो अभी 112 पर कॉल करें।',
+    hinglish: () => 'Main sirf likhe hue messages padh sakta hoon. Hamari team ko bata diya hai ki aapne yeh bheja hai. Aapko kya chahiye, please yahan likhein. Agar yeh emergency ho sakti hai, to abhi 112 par call karein.',
+  },
+  askPhone: {
+    en: () => 'WhatsApp does not show us your phone number. Please tap the button to share it, so that the clinic can call you if needed.',
+    hi: () => 'WhatsApp हमें आपका फ़ोन नंबर नहीं दिखाता। कृपया बटन दबाकर उसे शेयर करें, ताकि ज़रूरत होने पर क्लिनिक आपको कॉल कर सके।',
+    hinglish: () => 'WhatsApp humein aapka phone number nahi dikhata. Please button dabakar use share karein, taaki zaroorat hone par clinic aapko call kar sake.',
+  },
   sharedWithDoctor: {
     en: () => "I've shared this with the doctor's team; they will get back to you.",
     hi: () => 'मैंने यह डॉक्टर की टीम को भेज दिया है; वे आपसे संपर्क करेंगे।',

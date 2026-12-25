@@ -64,6 +64,6 @@ export async function openClinic({ llm = new MockLlmProvider() }: { llm?: LlmPro
   };
   const patient = async (phone = PHONE) => (await store.patients.list({ where: { phone } }))[0]!;
   /** The last code sent by SMS. */
-  const code = () => sms.sent.at(-1)?.code ?? '';
+  const code = () => sms.lastCode()?.code ?? '';
   return { store, clock, channel, sms, code, services, pipeline, say, patient, errors, stamp, clinicId: CLINIC, phone: PHONE };
 }

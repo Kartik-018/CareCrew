@@ -50,7 +50,8 @@ export class OfficeProblem extends Error {
 export interface PatientSummary {
   id: string;
   name: string;
-  phone: string;
+  /** Missing until someone who hides their number on WhatsApp shares it. */
+  phone?: string;
 }
 
 export interface DeskOptions {
@@ -135,7 +136,7 @@ export class Desk {
 
   protected summary(patient: Patient): PatientSummary {
     const full = this.allows('patients.view_contact');
-    return { id: patient.id, name: full ? patient.name : maskName(patient.name), phone: full ? patient.phone : maskPhone(patient.phone) };
+    return { id: patient.id, name: full ? patient.name : maskName(patient.name), phone: full ? patient.phone : patient.phone && maskPhone(patient.phone) };
   }
 
   protected readable(message: Message): string | undefined {

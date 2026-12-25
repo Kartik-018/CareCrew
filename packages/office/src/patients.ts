@@ -19,7 +19,7 @@ export interface PatientProfile extends PatientSummary {
   dateOfBirth?: string;
   age?: number;
   language: Patient['language'];
-  guardian?: { name: string; phone: string };
+  guardian?: { name: string; phone?: string };
   insurer?: string;
   optedOut: boolean;
   phoneConfirmed: boolean;
@@ -35,7 +35,7 @@ export interface PatientDetails {
   dateOfBirth?: string;
   language: Patient['language'];
   insurer?: string;
-  guardian?: { name: string; phone: string };
+  guardian?: { name: string; phone?: string };
 }
 
 const MAX_RESULTS = 50;
@@ -48,7 +48,7 @@ export class PatientDesk extends Desk {
     const wanted = query.trim().toLocaleLowerCase();
     const digits = wanted.replace(/\D/g, '');
     const found = [...patients.values()]
-      .filter((patient) => !wanted || patient.name.toLocaleLowerCase().includes(wanted) || (digits.length >= 3 && patient.phone.includes(digits)))
+      .filter((patient) => !wanted || patient.name.toLocaleLowerCase().includes(wanted) || (digits.length >= 3 && patient.phone?.includes(digits)))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, limit);
     await this.audit('view', 'patients', undefined, undefined, wanted ? 'Searched' : 'Opened the list');

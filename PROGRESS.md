@@ -11,7 +11,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Next steps
 
-1. WhatsApp, email and SMS adapters (phase 10).
+1. WhatsApp in the running app (webhook route, template sync), then email and SMS (phase 10).
 2. Deployment files, security headers and `BROWSER_SETUP.md` (phase 11).
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
@@ -97,7 +97,8 @@ Staff screens read and change patient data only through `packages/office`, which
 
 ### Phase 10: real adapters
 - [x] Anthropic provider with fixture tests, and `pnpm check:llm` (not run live yet: no API key)
-- [ ] WhatsApp Cloud channel with fixture tests
+- [x] WhatsApp Cloud channel, webhook reader and delivery tracking, with fixture tests
+- [ ] WhatsApp webhook route, template sync and set-up in the running app
 - [ ] Email and SMS adapters
 - [x] Integrations status screen
 - [ ] Opt-in live checks for each service

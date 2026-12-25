@@ -1,4 +1,5 @@
-import { EventBus, JobQueue, MINUTE_MS, newId, type Conversation, type Handoff, type Message } from '@carecrew/core';
+import { deliveryProblem } from '@carecrew/channels';
+import { EventBus, JobQueue, MINUTE_MS, newId, type Conversation, type Handoff, type Job, type MediaKind, type Message, type Patient } from '@carecrew/core';
 import { emergencyReply, screenMessage, triageMessage, type Triage, type Verdict } from '@carecrew/safety';
 import { ageOn } from '@carecrew/core';
 import { ConflictError } from '@carecrew/store';
@@ -15,13 +16,28 @@ import { ToolRunner } from './tools';
 import { understand, type Intent, type Understanding } from './understand';
 import { detectLanguage, wording } from './wording';
 
+/** Who wrote. WhatsApp always gives at least one of the two, because people can hide their number. */
+export interface Sender {
+  phone?: string;
+  whatsappId?: string;
+}
 export interface IncomingMessage {
   clinicId: string;
-  from: string;
+  from: string | Sender;
+  /** Empty when a file came without any words. */
   text: string;
+  media?: MediaKind;
   /** The channel's id for this message, so a repeated delivery is ignored. */
   externalId: string;
   profileName?: string;
+  /** When it was written, if it arrived late. */
+  sentAt?: string;
+}
+export interface Delivery {
+  externalId: string;
+  status: 'sent' | 'delivered' | 'read' | 'failed';
+  /** WhatsApp's number for what went wrong. */
+  code?: number;
 }
 
 /** An agent can pass a request on once, such as from the consent step to booking. */
@@ -29,6 +45,12 @@ const MAX_AGENTS_PER_MESSAGE = 2;
 /** Earlier messages the AI sees, so it can understand one that only makes sense together with the last. */
 const EARLIER_MESSAGES = 3;
 const EARLIER_MS = 30 * MINUTE_MS;
+/** After this, the work on a message must have stopped halfway, for example because the server restarted. */
+const UNFINISHED_AFTER_MS = 2 * MINUTE_MS;
+/** Someone who sends five photos in a row gets one answer. */
+const SAME_ANSWER_MS = 10 * MINUTE_MS;
+const PROGRESS: Readonly<Record<Message['status'], number>> = { received: 0, queued: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
+const FILE_NAMES: Readonly<Record<MediaKind, string>> = { audio: 'a voice message', image: 'a photo', video: 'a video', document: 'a document', location: 'a location', contact: 'a contact', other: 'something' };
 const URGENCY = { none: 0, gentle: 1, emergency: 2 } as const;
 /** Replies to these are friendly already. */
 const FRIENDLY_REPLIES: readonly (Intent | undefined)[] = ['greeting', 'thanks', 'yes', 'no'];
@@ -52,23 +74,81 @@ export class Pipeline {
   constructor(services: Services) {
     this.#services = services;
     this.events = new EventBus<PipelineEvents>(services.onError);
-    this.queue = new JobQueue(services.store.jobs, services.clock, Outreach.handlers(() => this.outreach), (job) => void this.events.emit('deadJob', job));
+    const handlers = { ...Outreach.handlers(() => this.outreach), unfinished_message: (job: Job) => this.#finishLate(job) };
+    this.queue = new JobQueue(services.store.jobs, services.clock, handlers, (job) => void this.events.emit('deadJob', job));
     this.#outbox = new Outbox(services, this.events);
     this.outreach = new Outreach(services, this.#outbox, this.queue);
   }
 
   async receive(incoming: IncomingMessage): Promise<void> {
-    const thread = await this.#openThread(incoming);
-    const message = await this.#saveIncoming(thread, incoming);
-    if (!message) return;
+    await (await this.accept(incoming))?.();
+  }
 
+  /**
+   * Saves a message and returns the rest of the work. A saved message is never lost: if the work stops halfway, it is
+   * checked for danger again and a person gets it. Returns nothing for a message that is already here.
+   */
+  async accept(incoming: IncomingMessage): Promise<(() => Promise<void>) | undefined> {
+    const { clinicId, externalId } = incoming;
+    const { phone, whatsappId } = senderOf(incoming.from);
+    // Two first messages can arrive together, and must not make two patients.
+    const sender = this.#services.cipher.fingerprint(phone ?? whatsappId ?? '', `sender:${clinicId}`);
+    const { thread, message } = await this.#services.store.exclusive(`sender:${sender}`, async () => {
+      const thread = await this.#openThread(incoming);
+      return { thread, message: await this.#saveIncoming(thread, incoming) };
+    });
+    const saved = message ?? (await thread.store.messages.list({ where: { externalId }, limit: 1 }))[0];
+    if (saved?.status !== 'queued') return undefined;
+    await this.queue.add({ clinicId, type: 'unfinished_message', payload: { messageId: saved.id }, runAt: new Date(this.#services.clock.now().getTime() + UNFINISHED_AFTER_MS), key: `message:${saved.id}` });
+    return message && (() => this.#process(thread, message));
+  }
+
+  async #process(thread: Thread, message: Message): Promise<void> {
+    const isFirst = thread.conversation.status === 'new';
+    await this.#services.store.exclusive(`message:${message.id}`, async () => {
+      await this.#handle(thread, message);
+      await this.#settle(message);
+    });
+    if (thread.patient.phone === undefined && (isFirst || thread.conversation.status === 'emergency')) {
+      await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text: wording.askPhone[thread.patient.language]() }, { asksPhone: true });
+    }
+  }
+
+  async #settle(message: Message): Promise<void> {
+    await this.#services.store.forClinic(message.clinicId).messages.update(message.id, { status: 'received', updatedAt: this.#now() });
+    await this.queue.cancel(message.clinicId, `message:${message.id}`);
+  }
+
+  /** Part of an answer may have gone out already, so the message is not answered again. A person takes over. */
+  async #finishLate({ clinicId, payload }: Job): Promise<void> {
+    const store = this.#services.store.forClinic(clinicId);
+    const id = String(payload['messageId']);
+    await this.#services.store.exclusive(`message:${id}`, async () => {
+      const message = await store.messages.get(id);
+      if (message?.status !== 'queued') return;
+      const thread = await this.#threadById(clinicId, message.conversationId);
+      const where = { messageId: id };
+      const [[alert], [task]] = await Promise.all([store.emergencyAlerts.list({ where, limit: 1 }), store.handoffs.list({ where, limit: 1 })]);
+      const screen = screenMessage(message.text);
+      if (screen.level !== 'none' && !alert) await this.#raiseAlert(thread, message, screen.level, screen.categories, 'rules');
+      if (screen.level !== 'emergency' && alert?.level !== 'emergency' && !task) {
+        const triage = triageMessage(message.text, await this.#knownNames(thread));
+        if (triage.route === 'clinical') await this.#handOff(thread, message, 'clinical', triage, false);
+        else await this.#askFrontDesk(thread, 'CareCrew was interrupted while it worked on this message. Please check whether it was answered', id);
+      }
+      await this.#settle(message);
+    });
+  }
+
+  async #handle(thread: Thread, message: Message): Promise<void> {
+    const { text } = message;
     // Safety always runs first, on the raw text, for every patient in every state.
-    const screen = screenMessage(incoming.text);
+    const screen = screenMessage(text);
     if (screen.level !== 'none') {
       await this.#raiseAlert(thread, message, screen.level, screen.categories, 'rules');
       if (screen.level === 'emergency') return;
     } else {
-      await this.#outbox.log(thread, { agent: 'safety', trigger: 'message', input: incoming.text, decision: 'clear' });
+      await this.#outbox.log(thread, { agent: 'safety', trigger: 'message', input: text, decision: 'clear' });
     }
 
     // The second opinion raises its own alert, so an emergency never waits for an earlier message to be answered.
@@ -81,7 +161,8 @@ export class Pipeline {
       // Time has passed, so staff may have taken over or another message may have been an emergency.
       thread.conversation = (await thread.store.conversations.get(thread.conversation.id)) ?? thread.conversation;
       thread.patient = (await thread.store.patients.get(thread.patient.id)) ?? thread.patient;
-      await this.#answer(thread, message, reading);
+      if (message.media) await this.#answerFile(thread, message, message.media);
+      else await this.#answer(thread, message, reading);
     });
   }
 
@@ -102,6 +183,69 @@ export class Pipeline {
     await this.#outbox.log(thread, { ...run, decision: raised ? 'second_opinion_alert' : 'second_opinion_agrees' });
     if (raised) await this.#raiseAlert(thread, message, raised, reading.dangers.length > 0 ? reading.dangers : ['other_urgent'], 'ai');
     return reading;
+  }
+
+  /** Nobody has checked what is in a file, so the patient is asked to write and a person is told. */
+  async #answerFile(thread: Thread, message: Message, media: MediaKind): Promise<void> {
+    const { store, patient, conversation } = thread;
+    const reply = wording.cannotOpen[patient.language]();
+    const [last] = await store.messages.list({ where: { conversationId: conversation.id, direction: 'outbound' }, orderBy: 'sentAt', descending: true, limit: 1 });
+    const isAnswered = last?.text === reply && this.#services.clock.now().getTime() - Date.parse(last.sentAt) < SAME_ANSWER_MS;
+    const triage = triageMessage(message.text, await this.#knownNames(thread));
+    if (message.text && triage.route === 'clinical') await this.#handOff(thread, message, 'clinical', triage, false);
+    else if (!isAnswered) await this.#askFrontDesk(thread, `The patient sent ${FILE_NAMES[media]}, which CareCrew cannot open. Please call them if they do not write`, message.id);
+    if (!isAnswered && !conversation.agentsPausedAt && !patient.optedOutAt) await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text: reply }, { input: message.text });
+  }
+
+  /** Follows a message on its way to the patient. Returns false if it is not one of ours. */
+  async delivery(clinicId: string, { externalId, status, code }: Delivery): Promise<boolean> {
+    const store = this.#services.store.forClinic(clinicId);
+    const [message] = await store.messages.list({ where: { externalId }, limit: 1 });
+    if (message?.direction !== 'outbound') return false;
+    // The updates can arrive in any order, and more than once.
+    if (PROGRESS[status] <= PROGRESS[message.status]) return true;
+    await store.messages.update(message.id, { status, updatedAt: this.#now() });
+    if (status !== 'failed') return true;
+    const thread = await this.#threadById(clinicId, message.conversationId);
+    if (message.author.kind === 'agent' && message.author.agent === 'safety') {
+      await this.#outbox.log(thread, { agent: 'safety', trigger: 'delivery', input: '', output: message.text, decision: 'guidance_not_delivered' });
+      return true;
+    }
+    const template = message.templateId === undefined ? undefined : await store.templates.get(message.templateId);
+    if (template?.name === 'appointment_reminder' && (await this.outreach.remindBySms(thread))) return true;
+    await this.#askFrontDesk(thread, deliveryProblem(code), message.id);
+    return true;
+  }
+
+  /** The patient pressed WhatsApp's button to share their own number. */
+  async phoneShared(clinicId: string, whatsappId: string, phone: string): Promise<void> {
+    const store = this.#services.store.forClinic(clinicId);
+    const [patient] = await store.patients.list({ where: { whatsappId }, limit: 1 });
+    if (!patient || patient.phone !== undefined) return;
+    const [other] = await store.patients.list({ where: { phone }, limit: 1 });
+    await store.patients.update(patient.id, { phone, updatedAt: this.#now() });
+    const thread = await this.outreach.threadFor(clinicId, patient.id);
+    await this.#outbox.update(thread, { lastInboundAt: this.#now() });
+    if (other) await this.#askFrontDesk(thread, 'Another patient already has the number this person shared. Please check whether they are the same person');
+    await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text: wording.thanks[patient.language]() });
+  }
+
+  /** WhatsApp says that someone moved to another number. Staff check it, because the old one may soon belong to a stranger. */
+  async numberChanged(clinicId: string, before: Sender, whatsappId: string | undefined): Promise<void> {
+    const patient = await this.#findPatient(clinicId, before);
+    if (!patient) return;
+    const store = this.#services.store.forClinic(clinicId);
+    const isNews = whatsappId === undefined || patient.whatsappId !== whatsappId;
+    await store.patients.update(patient.id, { whatsappId: whatsappId ?? patient.whatsappId, phoneVerifiedAt: undefined, updatedAt: this.#now() });
+    if (!isNews || patient.phone === undefined) return;
+    await this.#askFrontDesk(await this.outreach.threadFor(clinicId, patient.id), 'This patient has moved to another WhatsApp number. Please ask for the new number and correct it here');
+  }
+
+  async #findPatient(clinicId: string, { phone, whatsappId }: Sender): Promise<Patient | undefined> {
+    const { patients } = this.#services.store.forClinic(clinicId);
+    const [byPhone] = phone === undefined ? [] : await patients.list({ where: { phone }, limit: 1 });
+    const [byId] = byPhone || whatsappId === undefined ? [] : await patients.list({ where: { whatsappId }, limit: 1 });
+    return byPhone ?? byId;
   }
 
   /** Answers a message that is not an emergency, or passes it to a person. */
@@ -182,14 +326,20 @@ export class Pipeline {
     const store = this.#services.store.forClinic(clinicId);
     const [clinic] = await store.clinics.list({ limit: 1 });
     if (!clinic) throw new Error('This clinic is not set up');
-    let [patient] = await store.patients.list({ where: { phone: from }, limit: 1 });
+    const { phone, whatsappId } = senderOf(from);
+    let patient = await this.#findPatient(clinicId, { phone, whatsappId });
     if (!patient) {
       const spoken = detectLanguage(text, 'en');
-      patient = await store.patients.insert({ ...this.#stamp(clinicId), name: profileName?.trim() || 'New patient', phone: from, language: spoken });
+      patient = await store.patients.insert({ ...this.#stamp(clinicId), name: profileName?.trim() || 'New patient', phone, whatsappId, language: spoken });
       await store.consents.insert({ ...this.#stamp(clinicId), patientId: patient.id, purpose: 'care', granted: true, channel: 'whatsapp', text: clinic.consentTexts.care[spoken], recordedAt: this.#now() });
     }
     const language = detectLanguage(text, patient.language);
-    if (language !== patient.language) patient = await store.patients.update(patient.id, { language, updatedAt: this.#now() });
+    // Someone can hide or show their number later, so both ways to find them are kept.
+    const isNewId = whatsappId !== undefined && whatsappId !== patient.whatsappId;
+    const isNewPhone = phone !== undefined && patient.phone === undefined;
+    if (language !== patient.language || isNewId || isNewPhone) {
+      patient = await store.patients.update(patient.id, { language, whatsappId: whatsappId ?? patient.whatsappId, phone: patient.phone ?? phone, updatedAt: this.#now() });
+    }
     const [existing] = await store.conversations.list({ where: { patientId: patient.id }, limit: 1 });
     const conversation = existing ?? (await store.conversations.insert({ ...this.#stamp(clinicId), patientId: patient.id, status: 'new' }));
     return { clinic, store, patient, conversation };
@@ -203,6 +353,9 @@ export class Pipeline {
 
   async #saveIncoming(thread: Thread, incoming: IncomingMessage): Promise<Message | undefined> {
     const now = this.#now();
+    // WhatsApp gives whole seconds, so its time is used only when a message was held up on the way.
+    const isLate = incoming.sentAt !== undefined && Date.parse(now) - Date.parse(incoming.sentAt) > MINUTE_MS;
+    const sentAt = isLate && incoming.sentAt !== undefined ? incoming.sentAt : now;
     try {
       const message = await thread.store.messages.insert({
         ...this.#stamp(incoming.clinicId),
@@ -211,11 +364,12 @@ export class Pipeline {
         direction: 'inbound',
         author: { kind: 'patient' },
         text: incoming.text,
-        status: 'received',
-        sentAt: now,
+        media: incoming.media,
+        status: 'queued',
+        sentAt,
         externalId: incoming.externalId,
       });
-      await this.#outbox.update(thread, { lastInboundAt: now });
+      if (sentAt > (thread.conversation.lastInboundAt ?? '')) await this.#outbox.update(thread, { lastInboundAt: sentAt });
       await this.events.emit('message', message);
       return message;
     } catch (error) {
@@ -257,7 +411,7 @@ export class Pipeline {
   async #requestGuardian(thread: Thread, message: Message): Promise<void> {
     const { patient, conversation, clinic } = thread;
     const alreadyAsked = conversation.pending?.kind === 'guardian_code' && conversation.pending.expiresAt > this.#now();
-    if (patient.guardian?.phone !== patient.phone || alreadyAsked) return this.#askFrontDesk(thread, 'A parent or guardian must agree before we can reply. Please call them', message.id);
+    if (!patient.guardian?.phone || patient.guardian.phone !== patient.phone || alreadyAsked) return this.#askFrontDesk(thread, 'A parent or guardian must agree before we can reply. Please call them', message.id);
     const tools = this.#tools('pre_visit', thread);
     await this.#apply(thread, message, 'pre_visit', await askGuardian({ tools, language: patient.language, clinic }), tools);
   }
@@ -314,7 +468,7 @@ export class Pipeline {
   }
 
   /** Gives staff a task with a reason, without repeating what the patient wrote. */
-  async #askFrontDesk(thread: Thread, reason: string, messageId: string): Promise<void> {
+  async #askFrontDesk(thread: Thread, reason: string, messageId?: string): Promise<void> {
     const handoff = await thread.store.handoffs.insert({
       ...this.#stamp(thread.patient.clinicId),
       conversationId: thread.conversation.id,
@@ -326,7 +480,7 @@ export class Pipeline {
       unexplainedWords: [],
       status: 'open',
     });
-    await this.#outbox.update(thread, { status: 'needs_staff' });
+    if (thread.conversation.status !== 'emergency') await this.#outbox.update(thread, { status: 'needs_staff' });
     await this.events.emit('handoff', handoff);
   }
 
@@ -420,3 +574,5 @@ export class Pipeline {
     return answer && answer.kind !== 'rating' && answer.kind !== 'comment' ? `[${answer.kind}]` : message.text;
   }
 }
+
+const senderOf = (from: string | Sender): Sender => (typeof from === 'string' ? { phone: from } : from);
