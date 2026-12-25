@@ -4,7 +4,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** phase 4: intent and entity parser, tool runner, orchestrator, first agents.
+- **Working on:** phase 4: message pipeline, tool runner, Front-desk and Scheduler agents, scenario tests 1, 3, 4, 6, 8.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
@@ -47,7 +47,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ### Phase 4: first agents
 - [ ] Orchestrator and tool runner
-- [ ] Intent and entity parser
+- [x] Intent and entity parser, slot finder
 - [ ] Safety, Front-desk, Scheduler and Supervisor agents
 - [ ] Mock AI provider
 - [ ] Scenario tests 1, 3, 4, 6, 8
