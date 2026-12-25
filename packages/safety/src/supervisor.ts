@@ -109,7 +109,7 @@ const frequency = c(
   'दिन में',
   'खाने के|से बाद|पहले',
 );
-const discount = c('discount*|waive*|waiver|concession|refund*|chhoot|chhut|maaf|free|छूट|माफ|मुफ्त', '% off');
+const discount = c('discount*|waive*|waiver|concession|refund*|chhoot|chhut|free|छूट|मुफ्त', 'percent off', 'maaf kar', 'माफ कर');
 const secureLink = /https?:\/\//i;
 
 function removeVerbatim(text: string, verbatim: readonly string[]): string {

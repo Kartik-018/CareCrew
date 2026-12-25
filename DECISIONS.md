@@ -34,3 +34,9 @@ Tests with fresh wording showed that keyword rules miss some emergencies (number
 
 ## 11. AI text is limited to approved words
 Lists of forbidden words cannot catch every way of giving medical advice. AI-written text is therefore checked against approved wording and clinic records, and one unknown word or number blocks it. The fixed template is sent instead, so the patient still gets an answer.
+
+## 12. A blocked reply always reaches staff
+If the Supervisor blocks an agent's message, the pipeline creates a front-desk item with the reason. The only exceptions are patients who must not be contacted: opted out, no consent, or a minor without guardian consent.
+
+## 13. Care consent on first contact
+When a patient writes first, a care consent record is created with the clinic's consent text, so the clinic can answer. Marketing always needs a separate yes. A withdrawal wins over a yes recorded at the same moment. A lawyer should confirm this approach before real patients use it.

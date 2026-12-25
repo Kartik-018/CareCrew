@@ -93,7 +93,7 @@ const noResponse = c('not responding|respond', `respond|response|jawab ${NOT}`, 
 const strokePhrases = c('stroke|paralysis|paralysed|paralyzed|paralytic|lakwa|lakva|laqwa|slurr*|droop*|ladkhad*|larkhad*', 'लड़खड़ा*', 'लकवा|पैरालिसिस|स्ट्रोक');
 const sudden = c('sudden*|achanak|ekdum|अचानक');
 const lossOfFunction = c(
-  'weak*|numb*|kamzor*|kamjor*',
+  'weak*|numb|numbness|kamzor*|kamjor*',
   'cant|cannot speak|talk|see|move|walk',
   `bol|hil|dikh|chal ${NOT}`,
   'sunn pad*|ho',
@@ -104,7 +104,7 @@ const lossOfFunction = c(
   'काम नहीं',
 );
 const limb = c('haath|hath|pair|paer|arm|arms|leg|legs|hand|hands|हाथ|पैर');
-const numb = c('numb*', 'sunn pad*|ho', 'सुन्न');
+const numb = c('numb|numbness', 'sunn pad*|ho', 'सुन्न');
 const oneSide = c('one|left|right|ek side|taraf', 'half body', 'aadha|aadhi|adha sharir|badan|shareer', 'एक तरफ|साइड', 'आधा शरीर');
 const face = c('face|mouth|muh|munh|mooh|chehra|मुंह|मुह|चेहरा');
 const crooked = c('tedha|tedhi|teda|tera|crooked|latak*|टेढ़*|लटक*');

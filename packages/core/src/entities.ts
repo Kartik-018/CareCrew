@@ -108,6 +108,17 @@ export const conversationSchema = record({
   agentsPausedAt: at.optional(),
   lastInboundAt: at.optional(),
   identityVerifiedUntil: at.optional(),
+  /** A question an agent has asked and is waiting for. */
+  pending: z
+    .object({
+      kind: z.literal('slot_choice'),
+      doctorId: id,
+      slots: z.array(at).min(1),
+      /** Set when the new time replaces an existing appointment. */
+      replacesAppointmentId: id.optional(),
+      expiresAt: at,
+    })
+    .optional(),
 });
 
 export const messageSchema = record({
@@ -157,12 +168,15 @@ export const approvalSchema = record({
   note: z.string().optional(),
 });
 
-/** A message that a person must answer. Clinical items are visible to doctors and nurses only. */
+/** Something a person must deal with. Clinical items are visible to doctors and nurses only. */
 export const handoffSchema = record({
   conversationId: id,
   patientId: id,
-  messageId: id,
+  /** Missing when an agent could not send something of its own, such as a reminder. */
+  messageId: id.optional(),
   queue: z.enum(['clinical', 'front_desk']),
+  /** Why an agent's reply was held back. */
+  blockedReason: z.string().optional(),
   topics: z.array(z.string()),
   unexplainedWords: z.array(z.string()),
   status: z.enum(['open', 'answered', 'closed']),
@@ -310,6 +324,10 @@ export type Conversation = Entities['conversations'];
 export type Message = Entities['messages'];
 export type Appointment = Entities['appointments'];
 export type Job = Entities['jobs'];
+export type Approval = Entities['approvals'];
+export type Handoff = Entities['handoffs'];
+export type EmergencyAlert = Entities['emergencyAlerts'];
+export type Language = Patient['language'];
 
 export function newId(): string {
   return crypto.randomUUID();

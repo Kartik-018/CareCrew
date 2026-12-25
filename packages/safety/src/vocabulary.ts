@@ -29,7 +29,7 @@ export const medicineWord = c(
 
 export const symptom = c(
   'pain*|ache*|headache*|migraine*|fever*|cough*|cold|flu|vomit*|nausea|diarrhea|diarrhoea|rash*|itch*|swell*|swollen|dizz*|giddiness|weakness|fatigue|tired',
-  'infection*|allergy|allergic|burning|acidity|constipation|bleed*|discharge|wound|lump|cramp*|numb*|symptom*|sore|pimple*|acne|hairfall|sneez*|insomnia',
+  'infection*|allergy|allergic|burning|acidity|constipation|bleed*|discharge|wound|lump|cramp*|numb|numbness|symptom*|sore|pimple*|acne|hairfall|sneez*|insomnia',
   'loose motion|motions',
   'dard|darad|bukhar|bukhaar|khansi|khaansi|jukam|zukaam|zukam|ulti|ultiya*|dast|khujli|khujali|sujan|soojan|kamzori|kamjori|chakkar|jalan|kabz|gaanth|gath|thakan|daane|chot|ghav',
   'neend nahi|nhi',

@@ -6,6 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
   "dependencies": {
+    "@carecrew/channels": "workspace:*",
     "@carecrew/config": "workspace:*",
     "@carecrew/core": "workspace:*",
     "@carecrew/safety": "workspace:*",

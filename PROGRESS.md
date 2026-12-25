@@ -4,17 +4,17 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** phase 4: message pipeline, tool runner, Front-desk and Scheduler agents, scenario tests 1, 3, 4, 6, 8.
+- **Working on:** synthetic demo data, then the web app shell and simulator (phases 1 and 5).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. `packages/core`: clock, India-time helpers, event bus, job queue, domain types.
-2. `packages/safety`: write the detector and policy tests first, then the code.
-3. `packages/security` and `packages/store`: encryption, masking, access rules, in-memory and JSON stores.
-4. `apps/web` shell with the design system, fonts and English/Hindi.
+1. Seed script: two synthetic clinics with doctors, about 40 patients, templates and staff.
+2. `apps/web`: design system, fonts, light and dark themes, English and Hindi, layout shell.
+3. Simulator screen on top of `Pipeline`, with the demo scripts and guided demo.
+4. Mock AI provider (`packages/llm`), then phase 6 agents.
 
 ## Checklist
 
@@ -42,15 +42,15 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [x] Clinical-question detector and triage
 - [x] Emergency replies, including Tele-MANAS
 - [x] Supervisor policies
-- [ ] Pipeline uses `triageMessage` for every message (decision 10)
+- [x] Pipeline uses `triageMessage` for every message (decision 10)
 - [ ] AI second opinion that can only raise an alert (decision 10)
 
 ### Phase 4: first agents
-- [ ] Orchestrator and tool runner
+- [x] Message pipeline and tool runner
 - [x] Intent and entity parser, slot finder
-- [ ] Safety, Front-desk, Scheduler and Supervisor agents
+- [x] Safety, Front-desk, Scheduler and Supervisor agents
 - [ ] Mock AI provider
-- [ ] Scenario tests 1, 3, 4, 6, 8
+- [x] Scenario tests 1 (without the follow-up part), 3, 4, 6, 8
 
 ### Phase 5: demo screens
 - [ ] Simulator with scripts and guided demo
@@ -59,7 +59,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [ ] Approval inbox
 - [ ] Clinical inbox
 - [ ] Command centre
-- [ ] Scenario test 2
+- [x] Scenario test 2 (done with phase 4)
 
 ### Phase 6: visits and reports
 - [ ] Pre-visit, Reports and Follow-up agents and screens
