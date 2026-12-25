@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/noto-sans-devanagari';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f7f5f0;
+  --surface: #ffffff;
+  --text: #16211f;
+  --muted: #5a6b67;
+  --primary: #0e5a5f;
+  --on-primary: #ffffff;
+  --accent: #c49a6c;
+  --success: #4f7f65;
+  --warning: #b7791f;
+  --emergency: #b42318;
+  --on-emergency: #ffffff;
+  --border: #e4e1d9;
+  --bubble: #dcefe6;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0c1618;
+  --surface: #13211f;
+  --text: #eaf1ef;
+  --muted: #9db0ab;
+  --primary: #2e8a8f;
+  --on-primary: #04100f;
+  --accent: #d6b088;
+  --success: #6fa285;
+  --warning: #d69e2e;
+  --emergency: #e5484d;
+  --on-emergency: #160405;
+  --border: #22322f;
+  --bubble: #17443f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-emergency: var(--emergency);
+  --color-on-emergency: var(--on-emergency);
+  --color-border: var(--border);
+  --color-bubble: var(--bubble);
+  --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', 'Noto Sans Devanagari Variable', Georgia, serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-text font-sans antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-serif;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility button {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@layer components {
+  .button-primary {
+    @apply button bg-primary text-on-primary hover:opacity-90;
+  }
+  .button-quiet {
+    @apply button border-border bg-surface text-text hover:bg-background border;
+  }
+  .card {
+    @apply border-border bg-surface rounded-2xl border p-4 sm:p-5;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.arrive {
+  animation: arrive 0.25s ease-out;
+}

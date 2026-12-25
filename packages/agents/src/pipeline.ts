@@ -91,6 +91,8 @@ export class Pipeline {
     if (screen.level !== 'none') {
       await this.#raiseAlert(thread, message, screen.level, screen.categories);
       if (screen.level === 'emergency') return;
+    } else {
+      await this.#log(thread, { agent: 'safety', trigger: 'message', input: incoming.text, decision: 'clear' });
     }
 
     const known = await this.#knownNames(thread);

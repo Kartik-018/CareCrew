@@ -1,0 +1,94 @@
+{
+  "shell": {
+    "skip": "Skip to content",
+    "theme": "Change light or dark theme",
+    "language": "हिन्दी",
+    "demo": "Demo data. No real messages are sent."
+  },
+  "simulator": {
+    "title": "Simulator",
+    "intro": "Write as a patient and watch the crew handle it.",
+    "guided": "Start guided demo",
+    "stopGuided": "Stop demo",
+    "scripts": "Try a situation",
+    "phone": "Patient's phone",
+    "placeholder": "Type a message as the patient",
+    "send": "Send",
+    "empty": "Send a message or pick a situation to begin.",
+    "crew": "What the crew did",
+    "crewEmpty": "Each step appears here with the reason.",
+    "time": "Clinic time",
+    "skipHour": "Skip 1 hour",
+    "skipMorning": "Skip to tomorrow 9 am",
+    "newPatient": "New patient",
+    "waiting": "Waiting for staff",
+    "approve": "Approve and send",
+    "approval": "Needs approval",
+    "clinical": "For the doctor's team",
+    "frontDesk": "For the front desk",
+    "emergency": "Emergency: a patient may need urgent help",
+    "emergencyDetail": "Guidance was sent at once. The other agents are paused until staff take over.",
+    "guidanceFailed": "The guidance could not be delivered. Call the patient now.",
+    "gentle": "Please check: the patient mentioned a past serious event",
+    "failed": "That did not work. Please try again."
+  },
+  "agents": {
+    "safety": "Safety",
+    "front_desk": "Front desk",
+    "scheduler": "Scheduler",
+    "pre_visit": "Pre-visit",
+    "reports": "Reports",
+    "follow_up": "Follow-up",
+    "billing": "Billing",
+    "feedback": "Feedback",
+    "supervisor": "Supervisor",
+    "staff_assistant": "Staff assistant"
+  },
+  "decisions": {
+    "clear": "Read the message first. No emergency found",
+    "send": "Checked by the Supervisor and sent",
+    "needs_approval": "Held for staff approval",
+    "block": "Stopped by the Supervisor and passed to staff",
+    "to_clinical": "Passed to the doctor's team. No advice was given",
+    "to_front_desk": "Passed to the front desk",
+    "emergency": "Sent emergency guidance and alerted staff",
+    "gentle": "Told staff quietly",
+    "opted_out": "Stopped all messages to this patient",
+    "guidance_not_delivered": "Guidance could not be delivered",
+    "failed": "Could not finish, so staff were asked to help"
+  },
+  "scripts": {
+    "booking": {
+      "title": "Book in Hinglish",
+      "caption": "The patient asks in Hinglish. The Scheduler finds real open times, books one and sends a reminder later."
+    },
+    "clinical": {
+      "title": "Medical question",
+      "caption": "CareCrew never gives medical advice. The question goes to the doctor's team, and the patient is told so."
+    },
+    "emergency": {
+      "title": "Chest pain",
+      "caption": "Safety reads every message first. The patient gets emergency guidance at once, and staff are alerted."
+    },
+    "selfHarm": {
+      "title": "Self-harm",
+      "caption": "The patient gets 112 and the Tele-MANAS helpline straight away, and staff are alerted."
+    },
+    "discount": {
+      "title": "Discount request",
+      "caption": "A discount is a decision for people, so the reply waits for staff approval."
+    },
+    "stop": {
+      "title": "Patient says STOP",
+      "caption": "All messages stop at once, including reminders that were already planned."
+    }
+  },
+  "actions": {
+    "findSlots": "Found open times with the doctor",
+    "bookAppointment": "Booked the visit and planned reminders",
+    "nextAppointment": "Looked up the patient's next visit",
+    "cancelAppointment": "Cancelled the visit and its reminders",
+    "lookupClinic": "Checked the clinic records",
+    "appointment_reminder": "Sent the planned reminder"
+  }
+}

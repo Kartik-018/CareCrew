@@ -4,17 +4,16 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** synthetic demo data, then the web app shell and simulator (phases 1 and 5).
+- **Working on:** phase 5 staff screens: patient inbox, clinical inbox, approval inbox, emergency panel, command centre.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Seed script: two synthetic clinics with doctors, about 40 patients, templates and staff.
-2. `apps/web`: design system, fonts, light and dark themes, English and Hindi, layout shell.
-3. Simulator screen on top of `Pipeline`, with the demo scripts and guided demo.
-4. Mock AI provider (`packages/llm`), then phase 6 agents.
+1. App navigation and a demo role switch, then the staff screens listed above. Use `can` and `canSeePatient` from `packages/security` on the server for each one.
+2. Write the audit log on every read and change of patient data.
+3. Mock AI provider (`packages/llm`), then the phase 6 agents.
 
 ## Checklist
 
@@ -24,12 +23,12 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [x] Monorepo, pinned toolchain, lint and type check
 - [x] CI workflow
 - [x] Environment validation and brand config
-- [ ] Design system, layout shell, fonts, light and dark themes
-- [ ] English and Hindi UI
+- [x] Design system, fonts, light and dark themes, basic header (navigation comes with the other screens)
+- [x] English and Hindi UI, with a test that both have the same lines
 - [x] Encrypted JSON store for demo mode (and in-memory store, same test suite)
 - [x] Access control and masking
 - [ ] Audit log written by every read, change and export of patient data
-- [ ] Synthetic demo data
+- [x] Synthetic demo data
 
 ### Phase 2: core
 - [x] Domain types and zod schemas
@@ -53,7 +52,8 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - [x] Scenario tests 1 (without the follow-up part), 3, 4, 6, 8
 
 ### Phase 5: demo screens
-- [ ] Simulator with scripts and guided demo
+- [x] Simulator with 6 scripts and guided demo
+- [ ] Remaining scripts: no-show and waitlist, reports, payment, feedback, minor (each needs its agent first)
 - [ ] Patient inbox
 - [ ] Emergency panel
 - [ ] Approval inbox
@@ -100,6 +100,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Known issues and open questions
 
+- **There is no sign-in yet (phase 9). Run the app on your own computer only, and do not deploy it.**
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
 - Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
 - Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
@@ -112,9 +113,13 @@ Run `corepack enable` once, then:
 | Command | What it does |
 | --- | --- |
 | `pnpm install` | Install dependencies |
+| `pnpm run setup` | Create `.env` with fresh secrets |
+| `pnpm dev` | Run the app at http://localhost:3000 |
 | `pnpm typecheck` | Type check every package |
 | `pnpm lint` | Lint |
 | `pnpm test` | Unit tests |
-| `pnpm build` | Production build (no buildable app yet) |
+| `pnpm build` | Production build |
+
+To reset the demo, stop the app and delete `data/store.enc`.
 
 Do not run `pnpm setup` or `pnpm doctor` without `run`: those are pnpm's own commands. See decision 8.
