@@ -27,6 +27,10 @@ const request = c(
   'stop|unsubscribe|confirm*',
   'doctor|dr|specialist|dermatologist|physiotherapy|physiotherapist|dentist|gynaecologist|gynecologist|paediatrician|pediatrician|cardiologist|orthopaedic|ent|physician|dental',
   'skin|eye|heart|child|kidney|bone doctor|specialist|clinic|checkup',
+  'bachchon|bachcho|bachche|bacchon ke|ka doctor',
+  'dil|haddi|aankh|daant ke|ka doctor',
+  'बच्चों|बच्चे|दिल|हड्डी|आंख|दांत|त्वचा|स्किन के|का|की डॉक्टर',
+  'स्किन|हार्ट|जनरल डॉक्टर',
   'milna|milne|dikhana|dikhane|kitne|kitna|kitni|kab|kahan|kaun',
   'अपॉइंटमेंट|बुक|कैंसिल|फीस|रेट|कीमत|पता|समय|रिपोर्ट|भुगतान|बीमा|खुला|बंद|डॉक्टर|कब|कितने|कितनी|कहां|मिलना|दिखाना',
 );

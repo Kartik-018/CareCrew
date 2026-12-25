@@ -132,6 +132,8 @@ export const messageSchema = record({
   sentAt: at,
   /** The channel's own id. Used to ignore repeated deliveries. */
   externalId: z.string().optional(),
+  /** A medical question or answer. Hidden from staff who may not see clinical information. */
+  clinical: z.boolean().optional(),
 });
 
 export const appointmentSchema = record({
@@ -327,8 +329,22 @@ export type Job = Entities['jobs'];
 export type Approval = Entities['approvals'];
 export type Handoff = Entities['handoffs'];
 export type EmergencyAlert = Entities['emergencyAlerts'];
+export type AgentRun = Entities['agentRuns'];
+export type Staff = Entities['staff'];
 export type Language = Patient['language'];
 
+let lastTime = 0;
+let sequence = 0;
+
+/**
+ * A UUID (version 7) that sorts in the order it was created, even within one millisecond.
+ * Stores use the id to order records that have the same time, so a reply never shows above its question.
+ */
 export function newId(): string {
-  return crypto.randomUUID();
+  const now = Date.now();
+  if (now > lastTime) [lastTime, sequence] = [now, 0];
+  else if (++sequence > 0xfff) [lastTime, sequence] = [lastTime + 1, 0];
+  const time = lastTime.toString(16).padStart(12, '0');
+  const random = crypto.randomUUID();
+  return `${time.slice(0, 8)}-${time.slice(8)}-7${sequence.toString(16).padStart(3, '0')}-${random.slice(19)}`;
 }

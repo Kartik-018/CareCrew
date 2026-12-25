@@ -34,6 +34,14 @@ describe.each([fromIst(2026, 12, 25, 15), fromIst(2026, 12, 27, 11), fromIst(202
     expect(alerts).toMatchObject([{ status: 'closed', level: 'emergency' }]);
   });
 
+  it('shows every conversation in the order it happened, with bookings that worked', async () => {
+    const messages = await clinic.messages.list({ orderBy: 'sentAt' });
+    const byConversation = Map.groupBy(messages, (message) => message.conversationId);
+    for (const thread of byConversation.values()) expect(thread[0]?.direction).toBe('inbound');
+    const booked = (await clinic.agentRuns.list()).filter((run) => run.tools.some((tool) => tool.name === 'bookAppointment' && tool.ok));
+    expect(booked).toHaveLength(3);
+  });
+
   it('has a staff account for every role and does nothing the second time', async () => {
     expect(new Set((await clinic.staff.list()).map((person) => person.role)).size).toBe(6);
     expect(await seedDemo(store, fixedClock(now))).toBe(false);

@@ -40,3 +40,9 @@ If the Supervisor blocks an agent's message, the pipeline creates a front-desk i
 
 ## 13. Care consent on first contact
 When a patient writes first, a care consent record is created with the clinic's consent text, so the clinic can answer. Marketing always needs a separate yes. A withdrawal wins over a yes recorded at the same moment. A lawyer should confirm this approach before real patients use it.
+
+## 14. Who sees medical questions
+Doctors see their own patients. A question from a patient who has no doctor yet is shown to every doctor and nurse, because otherwise nobody would answer it. Reception and billing see that a medical message exists, but not its text. An open emergency is shown in full to every role, because whoever sees it first must be able to call the patient.
+
+## 15. The next open times instead of a dead end
+If a doctor has no time when the patient asked, the Scheduler offers the next open times within a week. This also keeps the demo working on Sundays and holidays.

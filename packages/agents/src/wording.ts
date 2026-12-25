@@ -39,6 +39,11 @@ export const wording = {
     hi: (doctor) => `${doctor} के पास उस समय जगह नहीं है। कृपया कोई और दिन बताएँ।`,
     hinglish: (doctor) => `${doctor} ke paas us time slot nahi hai. Please koi aur din batayein.`,
   },
+  nextSlots: {
+    en: (doctor, slots) => `${doctor} has no open time then. The next open times are:\n${slots}\nReply with the number you prefer.`,
+    hi: (doctor, slots) => `${doctor} के पास उस समय जगह नहीं है। अगले खाली समय ये हैं:\n${slots}\nअपनी पसंद का नंबर भेजें।`,
+    hinglish: (doctor, slots) => `${doctor} ke paas us time slot nahi hai. Agle khaali timings yeh hain:\n${slots}\nApni pasand ka number reply karein.`,
+  },
   askSpeciality: {
     en: (list) => `Which doctor would you like to see? We have: ${list}.`,
     hi: (list) => `आप किस डॉक्टर से मिलना चाहते हैं? हमारे यहाँ हैं: ${list}।`,

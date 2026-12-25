@@ -163,6 +163,30 @@ importers:
         specifier: workspace:*
         version: link:../store
 
+  packages/office:
+    dependencies:
+      '@carecrew/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@carecrew/channels':
+        specifier: workspace:*
+        version: link:../channels
+      '@carecrew/core':
+        specifier: workspace:*
+        version: link:../core
+      '@carecrew/demo':
+        specifier: workspace:*
+        version: link:../demo
+      '@carecrew/safety':
+        specifier: workspace:*
+        version: link:../safety
+      '@carecrew/security':
+        specifier: workspace:*
+        version: link:../security
+      '@carecrew/store':
+        specifier: workspace:*
+        version: link:../store
+
   packages/safety:
     dependencies:
       '@carecrew/config':

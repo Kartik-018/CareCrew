@@ -23,6 +23,21 @@ describe('scenario 1: booking in Hinglish', () => {
     expect(reminders.map((message) => message.text)).toEqual([expect.stringContaining('Reminder')]);
   });
 
+  it('books in Hindi without needing staff', async () => {
+    const { say, store } = await openClinic();
+    await store.doctors.update('d2', { speciality: 'Paediatrics' });
+    expect((await say('मुझे बच्चों के डॉक्टर से मिलना है'))[0]).toMatch(/Kulkarni[\s\S]*1\. /);
+    expect((await say('2'))[0]).toContain('पक्का');
+    expect(await store.handoffs.list()).toEqual([]);
+  });
+
+  it('offers the next open day when the doctor is away on the day asked for', async () => {
+    const { say, store } = await openClinic();
+    await store.doctors.update('d1', { leaveDays: ['2026-12-26', '2026-12-27'] });
+    expect((await say('Kal shaam skin doctor ka appointment chahiye'))[0]).toMatch(/slot nahi hai[\s\S]*1\. Mon, 28 Dec/);
+    expect((await say('1'))[0]).toContain('Mon, 28 Dec');
+  });
+
   it('sends both reminders when the visit is further away', async () => {
     const { say, pipeline, clock, channel } = await openClinic();
     await say('monday evening dermatologist appointment');

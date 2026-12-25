@@ -119,9 +119,9 @@ export class Pipeline {
   }
 
   /** Sends a reply typed by staff, exactly as written. */
-  async sendStaffReply(clinicId: string, conversationId: string, staffId: string, text: string): Promise<Verdict> {
+  async sendStaffReply(clinicId: string, conversationId: string, staffId: string, text: string, clinical = false): Promise<Verdict> {
     const thread = await this.#threadById(clinicId, conversationId);
-    return this.#checkAndSend(thread, { kind: 'staff', staffId }, { text, source: 'staff', purpose: 'care', format: 'free_form' });
+    return this.#checkAndSend(thread, { kind: 'staff', staffId }, { text, source: 'staff', purpose: 'care', format: 'free_form' }, { trigger: 'staff', input: '', clinical });
   }
 
   /** Sends a draft from the approval inbox. The other rules, such as opt-out, are checked again now. */
@@ -223,6 +223,7 @@ export class Pipeline {
   async #raiseAlert(thread: Thread, message: Message, level: 'emergency' | 'gentle', categories: ReturnType<typeof screenMessage>['categories']): Promise<void> {
     const { store, patient, clinic } = thread;
     let reply: string | undefined;
+    await store.messages.update(message.id, { clinical: true });
     if (level === 'emergency') {
       // The guidance goes out before anything else is saved. If sending fails, staff are still alerted.
       reply = emergencyReply({ categories, language: patient.language, clinicNumbers: clinic.emergencyNumbers });
@@ -247,6 +248,7 @@ export class Pipeline {
   }
 
   async #handOff(thread: Thread, message: Message, queue: Handoff['queue'], triage: ReturnType<typeof triageMessage>, acknowledge: boolean): Promise<void> {
+    if (queue === 'clinical') await thread.store.messages.update(message.id, { clinical: true });
     const handoff = await thread.store.handoffs.insert({
       ...this.#stamp(thread.patient.clinicId),
       conversationId: thread.conversation.id,
@@ -338,7 +340,7 @@ export class Pipeline {
     thread: Thread,
     author: Message['author'],
     outgoing: OutgoingMessage,
-    run: { trigger: string; input: string; tools?: ToolRunner['calls']; draftOnly?: boolean; templateName?: string } = { trigger: 'message', input: '' },
+    run: { trigger: string; input: string; tools?: ToolRunner['calls']; draftOnly?: boolean; templateName?: string; clinical?: boolean } = { trigger: 'message', input: '' },
   ): Promise<Verdict> {
     const { store, patient, conversation } = thread;
     const now = this.#clock.now();
@@ -376,7 +378,11 @@ export class Pipeline {
       });
       await this.#updateConversation(thread, { status: 'needs_staff' });
     } else if (verdict.decision === 'send') {
-      await this.#deliver(thread, author, outgoing.text, outgoing.format === 'whatsapp_template' ? run.templateName : undefined, template?.id);
+      await this.#deliver(thread, author, outgoing.text, {
+        templateName: outgoing.format === 'whatsapp_template' ? run.templateName : undefined,
+        templateId: template?.id,
+        clinical: run.clinical,
+      });
     } else if (author.kind === 'agent' && !verdict.violations.some((violation) => NO_CONTACT.includes(violation.policy))) {
       // A blocked reply must never leave the patient waiting in silence.
       const handoff = await store.handoffs.insert({
@@ -398,7 +404,12 @@ export class Pipeline {
     return needsPerson && verdict.decision === 'send' ? { ...verdict, decision: 'needs_approval' } : verdict;
   }
 
-  async #deliver(thread: Thread, author: Message['author'], text: string, templateName?: string, templateId?: string): Promise<void> {
+  async #deliver(
+    thread: Thread,
+    author: Message['author'],
+    text: string,
+    { templateName, templateId, clinical }: { templateName?: string; templateId?: string; clinical?: boolean } = {},
+  ): Promise<void> {
     const { patient, conversation, store } = thread;
     const { externalId } = await this.#channel.send({ clinicId: patient.clinicId, to: patient.phone, text, templateName });
     const message = await store.messages.insert({
@@ -409,6 +420,7 @@ export class Pipeline {
       author,
       text,
       templateId,
+      clinical: clinical === true ? true : undefined,
       status: 'sent',
       sentAt: this.#now(),
       externalId,

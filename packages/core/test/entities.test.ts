@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { agentSettingSchema, emergencyAlertSchema, entitySchemas, patientSchema } from '../src/index';
+import { agentSettingSchema, emergencyAlertSchema, entitySchemas, newId, patientSchema } from '../src/index';
 
 const base = { id: 'x1', clinicId: 'c1', createdAt: '2026-12-25T12:00:00.000Z', updatedAt: '2026-12-25T12:00:00.000Z' };
+
+it('makes unique ids that sort in the order they were made', () => {
+  const ids = Array.from({ length: 10_000 }, () => newId());
+  expect([...ids].sort()).toEqual(ids);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
 
 describe('records', () => {
   it('always belong to a clinic', () => {

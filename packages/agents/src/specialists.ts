@@ -32,11 +32,16 @@ const CHOICE_VALID_MS = 2 * HOUR_MS;
 async function offerSlots(input: AgentInput, doctor: Doctor, replacesAppointmentId?: string, prefix = ''): Promise<AgentResult> {
   const { understanding, now, tools, language } = input;
   const window = understanding.window ?? { from: now, until: new Date(now.getTime() + SEARCH_DAYS * DAY_MS), exact: false };
-  const slots = await tools.use('findSlots', { doctorId: doctor.id, from: window.from.toISOString(), until: window.until.toISOString(), limit: CHOICES });
+  const search = (from: Date, until: Date) =>
+    tools.use('findSlots', { doctorId: doctor.id, from: from.toISOString(), until: until.toISOString(), limit: CHOICES });
+  let slots = await search(window.from, window.until);
+  const isAsked = slots.length > 0;
+  // Nothing at the time asked for, such as a Sunday: offer the next times instead of a dead end.
+  if (!isAsked) slots = await search(window.from, new Date(window.from.getTime() + SEARCH_DAYS * DAY_MS));
   if (slots.length === 0) return { reply: wording.noSlots[language](doctor.name) };
   const list = slots.map((slot, index) => `${index + 1}. ${formatTime(slot, language)}`).join('\n');
   return {
-    reply: prefix + wording.offerSlots[language](doctor.name, list),
+    reply: prefix + wording[isAsked ? 'offerSlots' : 'nextSlots'][language](doctor.name, list),
     pending: { kind: 'slot_choice', doctorId: doctor.id, slots, replacesAppointmentId, expiresAt: new Date(now.getTime() + CHOICE_VALID_MS).toISOString() },
   };
 }
