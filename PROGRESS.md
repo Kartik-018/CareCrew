@@ -88,8 +88,9 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Scenario test 10, and rules for setup, privacy requests, retention and logs (decisions 26 and 27)
 
 ### Phase 9: database and sign-in
-- [ ] Postgres schema, migrations, seed, row-level security
-- [ ] Same repository suite on all three stores
+- [x] Postgres schema, migrations, row-level security, encrypted columns (decision 30)
+- [ ] Switch the app to Postgres with `.env`, and commands to migrate and seed
+- [x] Same repository suite on all three stores, on PGlite and on a real server in CI
 - [ ] Staff sign-in, roles, password reset
 - [ ] Worker app
 
@@ -119,6 +120,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - **There is no sign-in yet (phase 9). Run the app on your own computer only, and do not deploy it.**
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
 - The Connections screen links to `BROWSER_SETUP.md`, which is written in phase 11. Its headings must be `whatsapp`, `ai`, `database`, `sms`, `email` and `payments`.
+- To run the store tests on a real server, set `TEST_DATABASE_URL` to an empty database made for tests. The Postgres 17 programs in `C:\Program Files\PostgreSQL\17\bin` can start a temporary one on another port.
 - Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
 - Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
 - On Windows, start tests with `pnpm test`. Running `pnpm exec vitest` from a folder opened as `c:\` (lowercase drive letter) loads Vitest twice, and every file fails with "reading 'config'".
@@ -136,6 +138,7 @@ Run `corepack enable` once, then:
 | `pnpm lint` | Lint |
 | `pnpm test` | Unit tests |
 | `pnpm build` | Production build |
+| `pnpm db:generate` | Write the next SQL migration after a change to `packages/store/src/postgres/schema.ts` |
 | `pnpm test:e2e` | Browser tests against the production build (run `pnpm build` first) |
 
 To reset the demo, open Settings, then Data and backup, and choose "Start again". If the app does not start, stop it and delete `data/store.enc`.

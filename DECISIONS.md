@@ -136,3 +136,11 @@ A backup is one encrypted file for one clinic, and only that clinic can open it 
 ## 29. Set-up uses the same forms as Settings
 
 The set-up page is a list of steps that opens the same forms as the Settings, Knowledge, Agents and Privacy pages. Two sets of forms would drift apart, and a clinic can stop halfway and carry on later.
+
+## 30. PostgreSQL: a role that sees one clinic, and a column type that refuses plain text
+
+- **Row-level security uses its own role.** Database owners, and the main users of some hosts, skip these rules. So every clinic query switches to `carecrew_app` first, which owns nothing. The job queue and the list of clinics work across clinics and stay with the owner.
+- **The type `sealed` only accepts encrypted values.** If new code forgets to encrypt a name, saving fails instead of leaking.
+- **WhatsApp message ids are encrypted too**, because they contain the phone number.
+- **There are no foreign keys.** All three stores must behave the same, and erasing or restoring a clinic removes records in any order. The rules in `packages/office` and `packages/agents` keep the links valid.
+- **Migrations run as a separate step** (`pnpm db:migrate`), so two servers never change the tables at the same time. The app does not start on old tables.

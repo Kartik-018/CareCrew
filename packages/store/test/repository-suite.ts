@@ -133,6 +133,33 @@ export function repositorySuite(name: string, open: () => Promise<Store>): void 
       expect((await store.jobs.claim(lock, new Date('2026-12-25T12:10:00.000Z')))?.id).toBe('early');
     });
 
+    it('runs work with the same key one after another', async () => {
+      const steps: string[] = [];
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+      const work = (name: string) => async () => {
+        steps.push(`${name} starts`);
+        await pause();
+        steps.push(`${name} ends`);
+        if (name === 'a') throw new Error('failed');
+        return name;
+      };
+      const results = await Promise.allSettled([store.exclusive('k', work('a')), store.exclusive('k', work('b')), store.exclusive('other', () => Promise.resolve('c'))]);
+      expect(results.map((result) => (result.status === 'fulfilled' ? result.value : 'failed'))).toEqual(['failed', 'b', 'c']);
+      expect(steps).toEqual(['a starts', 'a ends', 'b starts', 'b ends']);
+    });
+
+    it('keeps files apart by clinic', async () => {
+      const content = new Uint8Array(Array.from({ length: 1000 }, (_, index) => index % 256));
+      const key = await store.files.put('c1', content);
+      expect(await store.files.get('c1', key)).toEqual(content);
+      // A store may say that the file is not there, or refuse with an error.
+      expect(await store.files.get('c2', key).catch(() => undefined)).toBeUndefined();
+      await store.files.delete('c2', key).catch(() => undefined);
+      expect(await store.files.get('c1', key)).toEqual(content);
+      await store.files.delete('c1', key);
+      expect(await store.files.get('c1', key)).toBeUndefined();
+    });
+
     it('finds a waiting job by key within one clinic', async () => {
       await store.jobs.insert(job('j1', { key: 'reminder:a1' }));
       expect((await store.jobs.waitingByKey('c1', 'reminder:a1'))?.id).toBe('j1');

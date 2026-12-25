@@ -48,8 +48,6 @@ export class Pipeline {
   readonly outreach: Outreach;
   readonly #services: Services;
   readonly #outbox: Outbox;
-  /** The last message being answered in each conversation, so replies go out in order. */
-  readonly #turns = new Map<string, Promise<void>>();
 
   constructor(services: Services) {
     this.#services = services;
@@ -76,7 +74,8 @@ export class Pipeline {
     // The second opinion raises its own alert, so an emergency never waits for an earlier message to be answered.
     const opinion = this.#secondOpinion(thread, message, screen.level);
     opinion.catch(() => undefined);
-    await this.#inTurn(thread.conversation.id, async () => {
+    // Replies in one conversation go out in order.
+    await this.#services.store.exclusive(`conversation:${thread.conversation.id}`, async () => {
       const reading = await opinion;
       if (reading?.level === 'emergency') return;
       // Time has passed, so staff may have taken over or another message may have been an emergency.
@@ -84,17 +83,6 @@ export class Pipeline {
       thread.patient = (await thread.store.patients.get(thread.patient.id)) ?? thread.patient;
       await this.#answer(thread, message, reading);
     });
-  }
-
-  async #inTurn(conversationId: string, work: () => Promise<void>): Promise<void> {
-    const turn = (this.#turns.get(conversationId) ?? Promise.resolve()).then(work);
-    const settled = turn.catch(() => undefined);
-    this.#turns.set(conversationId, settled);
-    try {
-      await turn;
-    } finally {
-      if (this.#turns.get(conversationId) === settled) this.#turns.delete(conversationId);
-    }
   }
 
   /** Asks the AI to read the message too. It can raise the level the rules found, and never lowers it. */

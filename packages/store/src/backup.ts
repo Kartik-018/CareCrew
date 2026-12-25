@@ -1,13 +1,13 @@
-import { entitySchemas, type Entities, type EntityName, type Patient } from '@carecrew/core';
+import type { Entities, Patient } from '@carecrew/core';
 import type { Cipher } from '@carecrew/security';
 import { erasePatient } from './erasure';
 import { MemoryFileStore } from './files';
 import { InMemoryStore } from './memory';
+import { ENTITY_NAMES } from './records';
 import type { ClinicRecords, FileStore, Store } from './types';
 
 const CONTEXT = 'carecrew:backup';
 const FORMAT = 1;
-const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];
 
 /** Everything one clinic has, including its files. */
 export interface ClinicBackup {

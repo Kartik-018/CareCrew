@@ -40,6 +40,8 @@ export interface Store {
   replaceClinic(clinicId: string, records: ClinicRecords): Promise<void>;
   readonly jobs: JobStore;
   readonly files: FileStore;
+  /** Runs work with the same key one after another, also when several copies of the app share the database. */
+  exclusive<T>(key: string, work: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 

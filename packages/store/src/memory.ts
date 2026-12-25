@@ -1,21 +1,13 @@
 import { entitySchemas, type EntityName, type Job, type JobStore } from '@carecrew/core';
 import { MemoryFileStore } from './files';
+import { byField, ENTITY_NAMES, fieldOf, type AnyRecord } from './records';
+import { Turns } from './turns';
 import { ConflictError, NotFoundError, uniqueKeys, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
-
-const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];
-
-type AnyRecord = { id: string; clinicId: string; createdAt: string; updatedAt: string };
-
-function compare(a: unknown, b: unknown): number {
-  if (a === b) return 0;
-  if (a === undefined) return -1;
-  if (b === undefined) return 1;
-  return (a as string | number) < (b as string | number) ? -1 : 1;
-}
 
 /** Keeps everything in memory. Used in tests, and as the base of the JSON file store. */
 export class InMemoryStore implements Store {
   readonly files: FileStore;
+  readonly #turns = new Turns();
   readonly #tables = new Map<EntityName, Map<string, AnyRecord>>(ENTITY_NAMES.map((name) => [name, new Map<string, AnyRecord>()]));
 
   constructor(files: FileStore = new MemoryFileStore()) {
@@ -36,6 +28,7 @@ export class InMemoryStore implements Store {
       await this.changed();
     },
     update: async (job) => {
+      if (!this.#table('jobs').has(job.id)) return;
       this.#put('jobs', job, false);
       await this.changed();
     },
@@ -43,7 +36,7 @@ export class InMemoryStore implements Store {
       const time = now.toISOString();
       const [due] = this.#jobs()
         .filter((job) => (job.status === 'waiting' ? job.runAt <= time : job.status === 'running' && (job.lockedUntil ?? '') <= time))
-        .sort((a, b) => compare(a.runAt, b.runAt));
+        .sort(byField('runAt', false));
       if (!due) return undefined;
       const claimed: Job = { ...due, status: 'running', lockedUntil: lockedUntil.toISOString() };
       this.#put('jobs', claimed, false);
@@ -57,6 +50,10 @@ export class InMemoryStore implements Store {
     waitingByKey: (clinicId, key) =>
       Promise.resolve(structuredClone(this.#jobs().find((job) => job.clinicId === clinicId && job.status === 'waiting' && job.key === key))),
   };
+
+  exclusive<T>(key: string, work: () => Promise<T>): Promise<T> {
+    return this.#turns.run(key, work);
+  }
 
   close(): Promise<void> {
     return Promise.resolve();
@@ -133,10 +130,9 @@ export class InMemoryStore implements Store {
       get: (id) => Promise.resolve(structuredClone(find(id))),
       list: ({ where = {}, orderBy = 'createdAt', descending = false, limit }: ListOptions<AnyRecord> = {}) => {
         const wanted = Object.entries(where).filter(([, value]) => value !== undefined);
-        const field = (value: AnyRecord, key: string) => (value as unknown as Record<string, unknown>)[key];
         const found = [...table.values()]
-          .filter((value) => value.clinicId === clinicId && wanted.every(([key, expected]) => field(value, key) === expected))
-          .sort((a, b) => (descending ? -1 : 1) * (compare(field(a, orderBy), field(b, orderBy)) || compare(a.id, b.id)));
+          .filter((value) => value.clinicId === clinicId && wanted.every(([key, expected]) => fieldOf(value, key) === expected))
+          .sort(byField(orderBy, descending));
         return Promise.resolve(structuredClone(limit === undefined ? found : found.slice(0, limit)));
       },
       insert: async (value) => {

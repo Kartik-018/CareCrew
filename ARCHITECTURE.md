@@ -94,7 +94,9 @@ sequenceDiagram
 
 - Every record carries a `clinicId`, and repositories are created for one clinic, so an unscoped query is not possible through the interface.
 - One repository test suite runs against the in-memory, JSON and Postgres stores.
-- Sensitive fields are encrypted before they reach any store. Postgres keeps only the columns it needs for filtering in plain form, and adds row-level security by clinic.
+- The JSON store encrypts its whole file. PostgreSQL has a column for each field, and those with names, contact details, message text or anything about health have the type `sealed`, which refuses plain text. A keyed fingerprint beside a phone number, email or WhatsApp message id makes it searchable.
+- PostgreSQL also has row-level security. Clinic data is read and changed as the role `carecrew_app`, which sees one clinic per transaction, so a query that forgets the clinic finds nothing from another one.
+- Work that must not overlap, such as answering one conversation, uses `Store.exclusive`. On PostgreSQL this also holds between the web app and the worker.
 
 ## Configuration switches
 

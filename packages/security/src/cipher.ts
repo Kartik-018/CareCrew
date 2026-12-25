@@ -20,20 +20,29 @@ export class Cipher {
 
   /** `context` says where the value belongs. Decryption fails if the value is moved to another record. */
   encrypt(plain: string, context: string): string {
-    const iv = randomBytes(IV_BYTES);
-    const cipher = createCipheriv('aes-256-gcm', this.#dataKey, iv).setAAD(Buffer.from(context));
-    const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-    return `${VERSION}.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url')}`;
+    return `${VERSION}.${Buffer.from(this.encryptBytes(Buffer.from(plain), context)).toString('base64url')}`;
   }
 
   decrypt(value: string, context: string): string {
     const [version, encoded] = value.split('.');
-    const data = Buffer.from(encoded ?? '', 'base64url');
-    if (version !== VERSION || data.length < IV_BYTES + TAG_BYTES) throw new Error('This is not an encrypted CareCrew value');
+    if (version !== VERSION) throw new Error('This is not an encrypted CareCrew value');
+    return Buffer.from(this.decryptBytes(Buffer.from(encoded ?? '', 'base64url'), context)).toString('utf8');
+  }
+
+  /** The same for files, without the third of extra size that text needs. */
+  encryptBytes(plain: Uint8Array, context: string): Uint8Array {
+    const iv = randomBytes(IV_BYTES);
+    const cipher = createCipheriv('aes-256-gcm', this.#dataKey, iv).setAAD(Buffer.from(context));
+    const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), body]);
+  }
+
+  decryptBytes(data: Uint8Array, context: string): Uint8Array {
+    if (data.length < IV_BYTES + TAG_BYTES) throw new Error('This is not an encrypted CareCrew value');
     const decipher = createDecipheriv('aes-256-gcm', this.#dataKey, data.subarray(0, IV_BYTES), { authTagLength: TAG_BYTES })
       .setAAD(Buffer.from(context))
       .setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-    return Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]).toString('utf8');
+    return Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]);
   }
 
   /** A keyed fingerprint, so an encrypted phone number can be looked up without decrypting every row. */
