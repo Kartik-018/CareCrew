@@ -14,7 +14,8 @@ export default defineConfig({
   // All tests share one clinic and one clock, so they run in order.
   workers: 1,
   timeout: 25_000,
-  reporter: [['list']],
+  // On GitHub, failures also show on the page of the run.
+  reporter: process.env['CI'] ? [['list'], ['github']] : [['list']],
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   webServer: {
     command: `node node_modules/next/dist/bin/next start -H localhost -p ${port}`,

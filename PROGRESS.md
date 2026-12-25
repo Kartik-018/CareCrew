@@ -118,6 +118,7 @@ Staff screens read and change patient data only through `packages/office`, which
 
 ## Known issues and open questions
 
+- The browser tests failed on GitHub for `afe90ba` but pass on this computer, also in order on one server and in UTC. Failures now show on the page of the run, to find out which test it is.
 - **Do not put the app on the internet yet.** Security headers and limits on the public pages come in phase 11.
 - Google sign-in has not been tried with a real Google account, because no keys exist yet.
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
