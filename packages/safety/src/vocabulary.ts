@@ -22,7 +22,7 @@ export function hasMedicineName(tokens: readonly string[]): boolean {
 }
 
 export const medicineWord = c(
-  'medicine*|medication*|tablet*|pill*|capsule*|syrup*|antibiotic*|painkiller*|injection*|steroid*|ointment*|inhaler*|vitamin*|supplement*',
+  'medicine*|medication*|tablet*|pill*|capsule*|syrup*|antibiotic*|painkiller*|injection*|steroid*|ointment*|cream|creams|lotion*|eyedrop*|drops|inhaler*|vitamin*|supplement*',
   'dawa*|dava|dawai*|goli|goliya*|dose|dosage|khurak',
   'दवा*|गोली|गोलियां|गोलियाँ|सिरप|इंजेक्शन|खुराक|एंटीबायोटिक',
 );

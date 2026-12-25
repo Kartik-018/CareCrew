@@ -1,0 +1,119 @@
+import { Pipeline } from '@carecrew/agents';
+import { SimulatedWhatsAppChannel } from '@carecrew/channels';
+import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Clock, type Doctor } from '@carecrew/core';
+import type { ClinicStore, Store } from '@carecrew/store';
+import { demoClinics, demoName, demoPhone, type DemoClinic } from './clinics';
+
+export const DEMO_CLINIC_ID = 'demo-clinic';
+
+/** Past conversations, played through the real pipeline so logs, inboxes and approvals are genuine. */
+const CONVERSATIONS: readonly { patient: number; hoursAgo: number; messages: readonly string[] }[] = [
+  { patient: 0, hoursAgo: 70, messages: ['seene me dard ho raha hai'] },
+  { patient: 1, hoursAgo: 30, messages: ['Kal shaam skin doctor ka appointment chahiye', '1'] },
+  { patient: 2, hoursAgo: 26, messages: ['Hello', 'What is the fee for the dermatologist?'] },
+  { patient: 3, hoursAgo: 20, messages: ['मुझे बच्चों के डॉक्टर से मिलना है', '2'] },
+  { patient: 4, hoursAgo: 9, messages: ['do din se bukhar hai, kya karun'] },
+  { patient: 5, hoursAgo: 7, messages: ['discount milega kya'] },
+  { patient: 6, hoursAgo: 6, messages: ['skin par daane ho gaye hain'] },
+  { patient: 7, hoursAgo: 5, messages: ['clinic ka address bhejo', 'Thank you'] },
+  { patient: 8, hoursAgo: 4, messages: ['kya mujhe discount mil sakta hai'] },
+  { patient: 9, hoursAgo: 3, messages: ['Can someone help me with the wheelchair ramp?'] },
+  { patient: 10, hoursAgo: 2, messages: ['heart doctor ka appointment chahiye', '1'] },
+  { patient: 11, hoursAgo: 1, messages: ['kya main yeh cream laga sakti hoon'] },
+];
+const PATIENTS_PER_CLINIC = [30, 10];
+
+async function setUpClinic(store: ClinicStore, demo: DemoClinic, createdAt: string): Promise<void> {
+  const clinicId = demo.clinic.id;
+  const stamp = { clinicId, createdAt, updatedAt: createdAt };
+  await store.clinics.insert({ ...demo.clinic, ...stamp });
+  for (const doctor of demo.doctors) await store.doctors.insert({ ...doctor, ...stamp });
+  for (const { name, role, doctorId } of demo.staff) {
+    await store.staff.insert({ ...stamp, id: `${clinicId}-${role}`, name, role, doctorId, email: `${role}@${clinicId}.example`, onDuty: role !== 'admin', active: true });
+  }
+  for (const entry of demo.knowledge) await store.knowledge.insert({ ...entry, ...stamp, id: newId() });
+  const reminder = {
+    en: 'Reminder: your appointment with {{1}} is at {{2}}. Token {{3}}.',
+    hi: 'याद दिला दें: {{1}} के साथ आपका अपॉइंटमेंट {{2}} पर है। टोकन {{3}}।',
+    hinglish: 'Reminder: {{1}} ke saath aapka appointment {{2}} par hai. Token {{3}}.',
+  };
+  for (const [language, body] of Object.entries(reminder)) {
+    await store.templates.insert({ ...stamp, id: newId(), name: 'appointment_reminder', language: language as keyof typeof reminder, category: 'utility', body, approval: 'approved' });
+  }
+}
+
+/** Adds past and upcoming visits, reports, dues and follow-ups for patients who have no conversation. */
+async function addHistory(store: ClinicStore, clinicId: string, doctors: readonly Doctor[], from: number, count: number, now: Date): Promise<void> {
+  const stamp = { clinicId, createdAt: now.toISOString(), updatedAt: now.toISOString() };
+  for (let offset = 0; offset < count; offset++) {
+    const index = from + offset;
+    const doctor = doctors[offset % doctors.length];
+    if (!doctor) return;
+    const patientId = newId();
+    const language = (['en', 'hinglish', 'hi'] as const)[offset % 3] ?? 'en';
+    await store.patients.insert({ ...stamp, id: patientId, name: demoName(index), phone: demoPhone(index + 1), language, dateOfBirth: `${1950 + ((offset * 7) % 50)}-0${1 + (offset % 9)}-1${offset % 10}` });
+    await store.consents.insert({ ...stamp, id: newId(), patientId, purpose: 'care', granted: true, channel: 'front_desk', text: 'Agreed at the front desk to care messages.', recordedAt: stamp.createdAt });
+
+    const isPast = offset % 3 !== 0;
+    const start = istDayAt(now, isPast ? -7 + (offset % 6) : offset % 5);
+    const booked = await store.appointments.list({ where: { doctorId: doctor.id, status: 'booked' } });
+    const slots = freeSlots(doctor, booked, start, new Date(start.getTime() + 3 * DAY_MS), isPast ? new Date(start.getTime() - 1) : now).filter((slot) => !isPast || slot.endsAt < now);
+    const slot = slots[(offset * 3) % Math.max(1, slots.length)];
+    if (!slot) continue;
+    const appointmentId = newId();
+    await store.appointments.insert({
+      ...stamp,
+      id: appointmentId,
+      patientId,
+      doctorId: doctor.id,
+      startsAt: slot.startsAt.toISOString(),
+      endsAt: slot.endsAt.toISOString(),
+      token: 1 + (offset % 20),
+      status: isPast ? (offset % 7 === 1 ? 'no_show' : 'completed') : 'booked',
+      visitType: offset % 2 === 0 ? 'new' : 'follow_up',
+    });
+    if (!isPast) continue;
+    if (offset % 4 === 1) await store.reports.insert({ ...stamp, id: newId(), patientId, title: 'Test report', status: offset % 8 === 1 ? 'ready' : 'processing' });
+    if (offset % 5 === 2) await store.invoices.insert({ ...stamp, id: newId(), patientId, description: 'Consultation', amountPaise: doctor.feePaise, status: 'due', dueAt: new Date(now.getTime() - DAY_MS).toISOString(), claimStatus: 'none' });
+    if (offset % 4 === 2) await store.carePlans.insert({ ...stamp, id: newId(), patientId, doctorId: doctor.id, kind: 'follow_up', text: 'Please come for your follow-up visit.', dueAt: istDayAt(now, 2 + (offset % 10), 10).toISOString(), status: 'scheduled' });
+    if (offset % 3 === 1) await store.feedback.insert({ ...stamp, id: newId(), patientId, appointmentId, rating: 3 + (offset % 3) });
+  }
+}
+
+/** Fills an empty store with two invented clinics. Does nothing if any clinic already exists. */
+export async function seedDemo(store: Store, clock: Clock): Promise<boolean> {
+  if ((await store.clinicIds()).length > 0) return false;
+  const now = clock.now();
+  const setUpAt = new Date(now.getTime() - 60 * DAY_MS).toISOString();
+  for (const demo of demoClinics) await setUpClinic(store.forClinic(demo.clinic.id), demo, setUpAt);
+
+  const past = new AdjustableClock({ now: () => new Date(now.getTime() - 4 * DAY_MS) });
+  const failures: unknown[] = [];
+  const pipeline = new Pipeline({ store, clock: past, channel: new SimulatedWhatsAppChannel(), onError: (error) => failures.push(error) });
+  for (const { patient, hoursAgo, messages } of CONVERSATIONS) {
+    await pipeline.queue.fastForward(past, new Date(now.getTime() - hoursAgo * HOUR_MS));
+    for (const [step, text] of messages.entries()) {
+      await pipeline.receive({ clinicId: DEMO_CLINIC_ID, from: demoPhone(patient + 1), text, externalId: `seed.${patient}.${step}`, profileName: demoName(patient) });
+      past.advanceBy(40_000);
+    }
+  }
+  if (failures.length > 0) throw new Error('The demo data could not be created', { cause: failures[0] });
+
+  const clinic = store.forClinic(DEMO_CLINIC_ID);
+  for (const alert of await clinic.emergencyAlerts.list({ where: { status: 'active' } })) {
+    const closedAt = new Date(Date.parse(alert.createdAt) + 15 * 60_000).toISOString();
+    const staffId = `${DEMO_CLINIC_ID}-nurse`;
+    await clinic.emergencyAlerts.update(alert.id, { status: 'closed', acknowledgedBy: staffId, acknowledgedAt: closedAt, closedBy: staffId, closingNote: 'Called the family. They had already reached the hospital.', updatedAt: closedAt });
+    await clinic.conversations.update(alert.conversationId, { status: 'open', agentsPausedAt: undefined, updatedAt: closedAt });
+  }
+
+  let index = CONVERSATIONS.length;
+  for (const [position, demo] of demoClinics.entries()) {
+    const total = PATIENTS_PER_CLINIC[position] ?? 0;
+    const count = position === 0 ? total - CONVERSATIONS.length : total;
+    const scoped = store.forClinic(demo.clinic.id);
+    await addHistory(scoped, demo.clinic.id, await scoped.doctors.list(), index, count, now);
+    index += count;
+  }
+  return true;
+}

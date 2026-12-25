@@ -1,0 +1,41 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { fixedClock, fromIst } from '@carecrew/core';
+import { InMemoryStore, type ClinicStore } from '@carecrew/store';
+import { DEMO_CLINIC_ID, seedDemo } from '../src/index';
+
+// A weekday afternoon, a Sunday and a late night: the demo must look alive whenever it is started.
+describe.each([fromIst(2026, 12, 25, 15), fromIst(2026, 12, 27, 11), fromIst(2027, 1, 1, 23, 50)])('demo data started at %s', (now) => {
+  const store = new InMemoryStore();
+  let clinic: ClinicStore;
+  beforeAll(async () => {
+    expect(await seedDemo(store, fixedClock(now))).toBe(true);
+    clinic = store.forClinic(DEMO_CLINIC_ID);
+  });
+
+  it('has two clinics and 40 patients with numbers that cannot be real', async () => {
+    const ids = await store.clinicIds();
+    expect(ids).toEqual(['demo-clinic', 'demo-lab']);
+    const patients = (await Promise.all(ids.map((id) => store.forClinic(id).patients.list()))).flat();
+    expect(patients).toHaveLength(40);
+    expect(new Set(patients.map((patient) => patient.phone)).size).toBe(40);
+    for (const patient of patients) expect(patient.phone).toMatch(/^\+911\d{9}$/);
+  });
+
+  it('shows work waiting for each kind of staff', async () => {
+    expect((await clinic.approvals.list({ where: { status: 'pending' } })).length).toBeGreaterThanOrEqual(2);
+    expect((await clinic.handoffs.list({ where: { queue: 'clinical', status: 'open' } })).length).toBeGreaterThanOrEqual(3);
+    expect((await clinic.handoffs.list({ where: { queue: 'front_desk', status: 'open' } })).length).toBeGreaterThanOrEqual(1);
+    for (const table of ['reports', 'invoices', 'carePlans', 'feedback'] as const) expect((await clinic[table].list()).length).toBeGreaterThan(0);
+  });
+
+  it('has booked visits and one closed emergency', async () => {
+    expect((await clinic.appointments.list({ where: { status: 'booked' } })).length).toBeGreaterThanOrEqual(5);
+    const alerts = await clinic.emergencyAlerts.list();
+    expect(alerts).toMatchObject([{ status: 'closed', level: 'emergency' }]);
+  });
+
+  it('has a staff account for every role and does nothing the second time', async () => {
+    expect(new Set((await clinic.staff.list()).map((person) => person.role)).size).toBe(6);
+    expect(await seedDemo(store, fixedClock(now))).toBe(false);
+  });
+});
