@@ -28,3 +28,6 @@ pnpm 12 does not start through the Corepack version that ships with Node.js 22.2
 
 ## 9. SMTP for email and MSG91 for SMS
 SMTP works with any email provider, so the clinic is not tied to one. MSG91 is an Indian SMS provider, which suits India's sender and template registration rules.
+
+## 10. Unrecognised messages go to a person
+Tests with fresh wording showed that keyword rules miss some emergencies (numbers in `SAFETY.md`). So the pipeline answers automatically only when it clearly recognises an administrative request. The AI provider may raise an emergency alert that the rules missed, but can never cancel one.
