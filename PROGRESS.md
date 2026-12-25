@@ -32,9 +32,9 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ### Phase 2: core
 - [ ] Domain types and zod schemas
-- [ ] Event bus
+- [x] Event bus
 - [ ] Job queue with retries, scheduling and dead-letter list
-- [ ] Clock with fast-forward
+- [x] Clock with fast-forward
 
 ### Phase 3: safety (tests first)
 - [ ] Red-flag detector in English, Hindi and Hinglish
@@ -100,6 +100,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
 - Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
 - Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
+- On Windows, start tests with `pnpm test`. Running `pnpm exec vitest` from a folder opened as `c:\` (lowercase drive letter) loads Vitest twice, and every file fails with "reading 'config'".
 
 ## Run, test and build
 
