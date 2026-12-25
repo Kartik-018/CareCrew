@@ -4,17 +4,19 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** staff screens for calendar, patients, reports, follow-ups, billing and feedback. Their logic is in `packages/office`, and the form actions are in `apps/web/src/server/desk-actions.ts`.
+- **Working on:** live agent activity on the command centre and the Staff assistant.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Sidebar navigation, then the staff screens listed under "Working on".
+1. Command centre: live agent activity, with each agent's own icon and colour (`AGENTS` in `simulator.tsx`) shared by the timelines.
 2. Staff assistant: morning summary, task list, end-of-day report.
 3. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
-4. Live agent activity on the command centre, together with the agents screen (phase 8).
+4. Agents, knowledge base, templates, privacy centre, logs, settings and onboarding (phase 8).
+
+Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts`.
 
 Staff screens read and change patient data only through `packages/office`, which checks the role and writes the audit log.
 
@@ -70,17 +72,18 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Pre-visit, Reports and Follow-up agents
 - [x] Scenario tests 5, 7, 11
 - [x] Report link and registration form for patients
-- [ ] Staff screens: reports, follow-ups
+- [x] Staff screens: reports, follow-ups
 
 ### Phase 7: billing and feedback
 - [x] Billing and Feedback agents
 - [x] Scenario test 9
 - [x] Payment link for patients
-- [ ] Staff screens: billing, feedback
+- [x] Staff screens: billing, feedback
 - [ ] Staff assistant
 
 ### Phase 8: remaining screens
-- [ ] Patients, calendar, agents, knowledge base, templates
+- [x] Patients, calendar
+- [ ] Agents, knowledge base, templates
 - [ ] Privacy centre, logs, settings, onboarding
 - [ ] Scenario test 10
 

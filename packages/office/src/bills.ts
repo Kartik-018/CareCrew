@@ -13,6 +13,12 @@ export interface BillCard {
   remindersSent: number;
 }
 
+export interface PriceRow {
+  id: string;
+  title: string;
+  pricePaise: number;
+}
+
 /** Dues, payments and insurance claims. */
 export class BillDesk extends Desk {
   async list(): Promise<BillCard[]> {
@@ -25,6 +31,23 @@ export class BillDesk extends Desk {
         ? [{ id: bill.id, patient: this.summary(patient), description: bill.description, amountPaise: bill.amountPaise, status: bill.status, claimStatus: bill.claimStatus, dueAt: bill.dueAt, remindersSent: bill.remindersSent ?? 0 }]
         : [];
     });
+  }
+
+  /** Fees and package prices, the same ones the Billing agent quotes. */
+  async prices(): Promise<PriceRow[]> {
+    await this.require('billing.manage', 'knowledge');
+    const [entries, doctors] = await Promise.all([this.store.knowledge.list({ orderBy: 'title' }), this.store.doctors.list({ orderBy: 'name' })]);
+    return [
+      ...doctors.filter((doctor) => doctor.active).map((doctor) => ({ id: doctor.id, title: `${doctor.name}, ${doctor.speciality}`, pricePaise: doctor.feePaise })),
+      ...entries.flatMap(({ id, title, pricePaise }) => (pricePaise === undefined ? [] : [{ id, title, pricePaise }])),
+    ];
+  }
+
+  /** How many discount requests are waiting for a manager. */
+  async discountsWaiting(): Promise<number> {
+    await this.require('billing.manage', 'approvals');
+    const pending = await this.store.approvals.list({ where: { status: 'pending' } });
+    return pending.filter((approval) => approval.violations.some((violation) => violation.policy === 'discount_needs_staff')).length;
   }
 
   /** Adds a bill. The Billing agent reminds the patient the day after it is due. */

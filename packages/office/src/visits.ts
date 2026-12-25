@@ -92,12 +92,14 @@ export class VisitDesk extends Desk {
     return this.pipeline.outreach.visitMoved(before, after);
   }
 
-  async cancel(visitId: string): Promise<void> {
+  /** Cancels a visit. The Scheduler agent tells the patient, unless the time has already passed. */
+  async cancel(visitId: string): Promise<{ told?: Verdict; wasPast: boolean }> {
     await this.require('appointments.manage', 'appointments', visitId);
     const visit = await this.#booked(visitId);
     await this.store.appointments.update(visitId, { status: 'cancelled', updatedAt: this.now() });
-    await this.pipeline.outreach.visitCancelled(visit);
     await this.audit('update', 'appointments', visitId, visit.patientId, 'Cancelled');
+    if (visit.startsAt <= this.now()) return { wasPast: true };
+    return { told: await this.pipeline.outreach.visitCancelled(visit), wasPast: false };
   }
 
   /** Marks a visit as done. The Feedback agent asks how it went a few hours later. */

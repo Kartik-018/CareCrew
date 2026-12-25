@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-const port = 3199;
+// Another port lets two test files run at the same time, each with its own server and data.
+const port = Number(process.env['E2E_PORT'] ?? 3199);
 
 /** Runs against the production build (`pnpm build` first) with its own temporary data. */
 export default defineConfig({
@@ -14,12 +15,13 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   webServer: {
-    command: `node node_modules/next/dist/bin/next start -p ${port}`,
+    command: `node node_modules/next/dist/bin/next start -H localhost -p ${port}`,
     cwd: join(import.meta.dirname, 'apps/web'),
     url: `http://localhost:${port}/home`,
     timeout: 30_000,
     env: {
       DATA_DIR: mkdtempSync(join(tmpdir(), 'carecrew-e2e-')),
+      APP_URL: `http://localhost:${port}`,
       DEMO_MODE: 'true',
       STORE_PROVIDER: 'json',
       CHANNEL_PROVIDER: 'simulated',

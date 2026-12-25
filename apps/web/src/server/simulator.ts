@@ -108,7 +108,7 @@ export async function clinicEvent(phone: string, event: StaffEvent): Promise<Sim
     const booked = await clinic.appointments.list({ where: { doctorId: doctor.id, status: 'booked' } });
     const slot = freeSlots(doctor, booked, new Date(clock.now().getTime() + HOUR_MS), new Date(waiting.until), clock.now())[0];
     if (!slot) throw new Error('No time is free');
-    await pipeline.outreach.visitCancelled({ ...record(), patientId: 'another-patient', doctorId: doctor.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString(), token: 1, status: 'cancelled', visitType: 'new' });
+    await pipeline.outreach.timeFreed({ clinicId: DEMO_CLINIC_ID, doctorId: doctor.id, startsAt: slot.startsAt.toISOString() });
     await pipeline.queue.runDue();
   } else {
     const [visit] = await clinic.appointments.list({ where: { patientId: patient.id, status: 'booked' }, orderBy: 'startsAt', limit: 1 });

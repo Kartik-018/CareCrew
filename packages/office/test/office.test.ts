@@ -189,6 +189,20 @@ describe('visits', () => {
     await expect(visits.book(patient!.id, 'demo-dr-rao', free)).rejects.toThrow(/taken/);
   });
 
+  it('tells the patient when staff cancel a visit, but not about one whose time has passed', async () => {
+    const { desk, clinic, channel, clock } = office;
+    const visits = desk(VisitDesk, 'receptionist');
+    const [first, second] = await clinic.appointments.list({ where: { status: 'booked', doctorId: 'demo-dr-rao' }, orderBy: 'startsAt' });
+    const { phone } = (await clinic.patients.get(first!.patientId))!;
+    expect(await visits.cancel(first!.id)).toMatchObject({ told: { decision: 'send' }, wasPast: false });
+    expect(channel.sent.at(-1)).toMatchObject({ to: phone, template: { name: 'visit_cancelled' } });
+    expect((await clinic.jobs.list({ where: { status: 'waiting', type: 'appointment_reminder' } })).some((job) => job.payload['appointmentId'] === first!.id)).toBe(false);
+    clock.advanceTo(new Date(second!.endsAt));
+    const sent = channel.sent.length;
+    expect(await visits.cancel(second!.id)).toEqual({ wasPast: true });
+    expect(channel.sent).toHaveLength(sent);
+  });
+
   it('does not let staff finish a visit before it starts, or a doctor finish another doctor\'s visit', async () => {
     const { desk, clinic, clock } = office;
     const [visit] = await clinic.appointments.list({ where: { status: 'booked', doctorId: 'demo-dr-rao' }, orderBy: 'startsAt' });
@@ -284,6 +298,14 @@ describe('registration form', () => {
 });
 
 describe('bills, care plans and feedback', () => {
+  it('shows billing staff prices and dues, but not who needs a follow-up', async () => {
+    const { desk } = office;
+    const bills = desk(BillDesk, 'billing');
+    expect((await bills.prices()).length).toBeGreaterThan(3);
+    expect(await bills.discountsWaiting()).toBe(2);
+    await expect(desk(CareDesk, 'billing').list()).rejects.toThrow(AccessDenied);
+  });
+
   it('takes a payment once, thanks the patient and stops the reminders', async () => {
     const { desk, clinic, links, say, channel, clock, pipeline } = office;
     const [patient] = await clinic.patients.list({ where: { phone: demoPhone(2) } });

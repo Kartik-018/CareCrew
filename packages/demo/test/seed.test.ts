@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { fixedClock, fromIst } from '@carecrew/core';
+import { fixedClock, fromIst, istDateKey } from '@carecrew/core';
 import { Cipher } from '@carecrew/security';
 import { InMemoryStore, type ClinicStore } from '@carecrew/store';
 import { DEMO_CLINIC_ID, seedDemo } from '../src/index';
@@ -34,6 +34,19 @@ describe.each([fromIst(2026, 12, 25, 15), fromIst(2026, 12, 27, 11), fromIst(202
     expect((await clinic.appointments.list({ where: { status: 'booked' } })).length).toBeGreaterThanOrEqual(5);
     const alerts = await clinic.emergencyAlerts.list();
     expect(alerts).toMatchObject([{ status: 'closed', level: 'emergency' }]);
+  });
+
+  it('has a normal day on the calendar, with no doctor in two places at once', async () => {
+    const visits = (await clinic.appointments.list({ orderBy: 'startsAt' })).filter((visit) => visit.status !== 'cancelled');
+    const today = visits.filter((visit) => istDateKey(new Date(visit.startsAt)) === istDateKey(now));
+    if (new Date(now).getUTCDay() !== 0) expect(today.length).toBeGreaterThanOrEqual(8);
+    for (const list of Map.groupBy(visits, (visit) => visit.doctorId).values()) {
+      for (const [index, visit] of list.entries()) expect(index === 0 || list[index - 1]!.endsAt <= visit.startsAt).toBe(true);
+      const tokens = Map.groupBy(list, (visit) => istDateKey(new Date(visit.startsAt)));
+      for (const day of tokens.values()) expect(new Set(day.map((visit) => visit.token)).size).toBe(day.length);
+    }
+    // At most one for each of the 4 doctors, and the 3 that patients booked in the sample chats.
+    expect(today.filter((visit) => visit.endsAt < now.toISOString() && visit.status === 'booked').length).toBeLessThanOrEqual(7);
   });
 
   it('shows every conversation in the order it happened, with bookings that worked', async () => {

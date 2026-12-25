@@ -124,6 +124,11 @@ export const wording = {
     hi: (doctor, time, token) => `${doctor} के साथ आपका अपॉइंटमेंट अब ${time} पर है। टोकन ${token}। दूसरे समय के लिए RESCHEDULE लिखें।`,
     hinglish: (doctor, time, token) => `${doctor} ke saath aapka appointment ab ${time} par hai. Token ${token}. Doosre time ke liye RESCHEDULE reply karein.`,
   },
+  visitCancelled: {
+    en: (doctor, time) => `We are sorry. Your appointment with ${doctor} on ${time} is cancelled by the clinic. Reply BOOK to choose another time.`,
+    hi: (doctor, time) => `हमें खेद है। ${doctor} के साथ ${time} का आपका अपॉइंटमेंट क्लिनिक ने रद्द कर दिया है। दूसरा समय चुनने के लिए BOOK लिखें।`,
+    hinglish: (doctor, time) => `Sorry, ${doctor} ke saath ${time} ka aapka appointment clinic ne cancel kar diya hai. Doosra time choose karne ke liye BOOK reply karein.`,
+  },
   registration: {
     en: (url) => `Before your visit, please fill in this short form: ${url}`,
     hi: (url) => `विज़िट से पहले कृपया यह छोटा फ़ॉर्म भरें: ${url}`,
@@ -283,6 +288,7 @@ export const wording = {
 export const TEMPLATES = {
   appointment_reminder: { wording: 'reminder', values: 3 },
   visit_moved: { wording: 'visitMoved', values: 3 },
+  visit_cancelled: { wording: 'visitCancelled', values: 2 },
   missed_visit: { wording: 'missedVisit', values: 1 },
   slot_opened: { wording: 'slotOpened', values: 2 },
   report_ready: { wording: 'reportReady', values: 1 },

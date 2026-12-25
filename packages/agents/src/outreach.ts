@@ -96,9 +96,18 @@ export class Outreach {
     return doctor && this.#start(thread, 'scheduler', 'visit_moved', [doctor.name, formatTime(after.startsAt, thread.patient.language), String(after.token)]);
   }
 
-  async visitCancelled(appointment: Appointment): Promise<void> {
+  /** Staff cancelled a visit. The patient is told, so nobody travels for nothing, and the time goes to the waitlist. */
+  async visitCancelled(appointment: Appointment): Promise<Verdict | undefined> {
     await cancelReminders(this.#queue, appointment);
-    await announceFreeSlot(this.#queue, appointment, this.#now());
+    await this.timeFreed(appointment);
+    const thread = await this.threadFor(appointment.clinicId, appointment.patientId);
+    const doctor = await this.#doctor(thread.store, appointment.doctorId);
+    return doctor && this.#start(thread, 'scheduler', 'visit_cancelled', [doctor.name, formatTime(appointment.startsAt, thread.patient.language)]);
+  }
+
+  /** Offers a time that has become free to the waitlist. */
+  async timeFreed(slot: Pick<Appointment, 'clinicId' | 'doctorId' | 'startsAt'>): Promise<void> {
+    await announceFreeSlot(this.#queue, slot, this.#now());
   }
 
   nextToken(store: ClinicStore, doctorId: string, start: Date): Promise<number> {

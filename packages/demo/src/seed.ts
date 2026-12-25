@@ -1,6 +1,6 @@
 import { Pipeline, templateBody, TEMPLATES, type Outreach, type Services, type TemplateName } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
-import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Doctor } from '@carecrew/core';
+import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Appointment, type Doctor } from '@carecrew/core';
 import { MockSmsSender } from '@carecrew/notify';
 import type { ClinicStore } from '@carecrew/store';
 import { demoClinics, demoName, demoPhone, type DemoClinic } from './clinics';
@@ -24,6 +24,7 @@ const CONVERSATIONS: readonly { patient: number; hoursAgo: number; messages: rea
   { patient: 11, hoursAgo: 1, messages: ['kya main yeh cream laga sakti hoon'] },
 ];
 const PATIENTS_PER_CLINIC = [30, 10];
+const VISITS_TODAY = 4;
 
 async function setUpClinic(store: ClinicStore, demo: DemoClinic, createdAt: string): Promise<void> {
   const clinicId = demo.clinic.id;
@@ -51,8 +52,46 @@ interface Setup {
   outreach: Outreach;
 }
 
+/** Every visit of a doctor, counted as taking up its time even if it is already over. */
+async function occupied(store: ClinicStore, doctorId: string): Promise<Appointment[]> {
+  return (await store.appointments.list({ where: { doctorId } })).map((visit) => ({ ...visit, status: 'booked' }));
+}
+
+/**
+ * A normal working day: a few visits for each doctor, spread over their hours.
+ * Visits that have passed are finished, except the latest one, which staff still need to mark.
+ */
+async function fillToday({ store, clinicId, doctors, now, outreach }: Setup, patientIds: readonly string[]): Promise<void> {
+  const today = istDayAt(now, 0);
+  let next = 0;
+  for (const doctor of doctors) {
+    const slots = freeSlots(doctor, await occupied(store, doctor.id), today, istDayAt(now, 1), new Date(today.getTime() - 1));
+    const chosen = Array.from({ length: Math.min(VISITS_TODAY, slots.length) }, (_, index) => slots[Math.floor(((index + 0.5) * slots.length) / VISITS_TODAY)]);
+    const past = chosen.filter((slot) => slot && slot.endsAt < now).length;
+    for (const [index, slot] of chosen.entries()) {
+      const patientId = patientIds[next++ % patientIds.length];
+      if (!slot || !patientId) continue;
+      await store.appointments.insert({
+        id: newId(),
+        clinicId,
+        createdAt: today.toISOString(),
+        updatedAt: now.toISOString(),
+        patientId,
+        doctorId: doctor.id,
+        startsAt: slot.startsAt.toISOString(),
+        endsAt: slot.endsAt.toISOString(),
+        token: await outreach.nextToken(store, doctor.id, slot.startsAt),
+        status: index < past - 1 ? 'completed' : 'booked',
+        visitType: 'follow_up',
+      });
+    }
+  }
+}
+
 /** Adds past and upcoming visits, reports, dues and follow-ups for patients who have no conversation. */
-async function addHistory({ store, clinicId, clinicName, doctors, now, files, outreach }: Setup, from: number, count: number): Promise<void> {
+async function addHistory(setup: Setup, from: number, count: number): Promise<void> {
+  const { store, clinicId, clinicName, doctors, now, files, outreach } = setup;
+  const seenBefore: string[] = [];
   const stamp = { clinicId, createdAt: now.toISOString(), updatedAt: now.toISOString() };
   for (let offset = 0; offset < count; offset++) {
     const index = from + offset;
@@ -65,8 +104,7 @@ async function addHistory({ store, clinicId, clinicName, doctors, now, files, ou
 
     const isPast = offset % 3 !== 0;
     const start = istDayAt(now, isPast ? -7 + (offset % 6) : offset % 5);
-    const booked = await store.appointments.list({ where: { doctorId: doctor.id, status: 'booked' } });
-    const slots = freeSlots(doctor, booked, start, new Date(start.getTime() + 3 * DAY_MS), isPast ? new Date(start.getTime() - 1) : now).filter((slot) => !isPast || slot.endsAt < now);
+    const slots = freeSlots(doctor, await occupied(store, doctor.id), start, new Date(start.getTime() + 3 * DAY_MS), isPast ? new Date(start.getTime() - 1) : now).filter((slot) => !isPast || slot.endsAt < now);
     const slot = slots[(offset * 3) % Math.max(1, slots.length)];
     if (!slot) continue;
     const appointmentId = newId();
@@ -77,11 +115,12 @@ async function addHistory({ store, clinicId, clinicName, doctors, now, files, ou
       doctorId: doctor.id,
       startsAt: slot.startsAt.toISOString(),
       endsAt: slot.endsAt.toISOString(),
-      token: 1 + (offset % 20),
+      token: await outreach.nextToken(store, doctor.id, slot.startsAt),
       status: isPast ? (offset % 7 === 1 ? 'no_show' : 'completed') : 'booked',
       visitType: offset % 2 === 0 ? 'new' : 'follow_up',
     });
     if (!isPast) continue;
+    seenBefore.push(patientId);
     if (offset % 4 === 1) {
       const isReady = offset % 8 === 1;
       const fileKey = isReady ? await files.put(clinicId, sampleReport(clinicName)) : undefined;
@@ -111,6 +150,7 @@ async function addHistory({ store, clinicId, clinicName, doctors, now, files, ou
       });
     }
   }
+  await fillToday(setup, seenBefore);
 }
 
 /** Fills an empty store with two invented clinics. Does nothing if any clinic already exists. */

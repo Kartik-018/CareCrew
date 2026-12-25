@@ -42,6 +42,9 @@ const AGENTS: Readonly<Record<string, { icon: LucideIcon; color: string }>> = {
 const EMPTY: SimulatorState = { now: '', messages: [], runs: [], alerts: [], waiting: [] };
 const STEP_PAUSE_MS = 1_600;
 const SCENE_PAUSE_MS = 4_500;
+const REFRESH_MS = 4_000;
+/** This tab remembers its patient, so a presenter can open the staff screens and come back to the same chat. */
+const PHONE_KEY = 'carecrew-simulator-phone';
 const newPhone = () => `+9110009${String(Math.floor(Math.random() * 100_000)).padStart(5, '0')}`;
 
 /** Waits, or stops early when the demo is cancelled. */
@@ -64,21 +67,26 @@ export function Simulator() {
   const [scene, setScene] = useState<ScriptName>();
   const [playing, setPlaying] = useState(false);
   const demo = useRef<AbortController>(undefined);
+  /** Counts actions, so a slow refresh can never replace a newer result. */
+  const actions = useRef(0);
   const chatEnd = useRef<HTMLDivElement>(null);
 
   const start = async () => {
     const next = newPhone();
+    actions.current++;
     setPhone(next);
+    sessionStorage.setItem(PHONE_KEY, next);
     setState(await loadSimulator(next));
     return next;
   };
 
   useEffect(() => {
     let isCurrent = true;
-    const first = newPhone();
+    const first = sessionStorage.getItem(PHONE_KEY) ?? newPhone();
     loadSimulator(first).then(
       (loaded) => {
         if (!isCurrent) return;
+        sessionStorage.setItem(PHONE_KEY, first);
         setPhone(first);
         setState(loaded);
       },
@@ -90,11 +98,26 @@ export function Simulator() {
     };
   }, []);
 
+  // Shows what staff do in another window, such as a doctor's answer.
+  useEffect(() => {
+    if (!phone || busy || playing) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const before = actions.current;
+      loadSimulator(phone).then(
+        (loaded) => before === actions.current && setState(loaded),
+        () => undefined,
+      );
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [phone, busy, playing]);
+
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: 'nearest' });
   }, [state.messages.length]);
 
   const act = async (work: () => Promise<SimulatorState>) => {
+    actions.current++;
     setBusy(true);
     setError(false);
     try {

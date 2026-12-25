@@ -3,10 +3,10 @@
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { ROLES } from '@carecrew/core';
-import type { Office } from '@carecrew/office';
+import { OfficeProblem, type Office, type Problem } from '@carecrew/office';
 import { getOffice, ROLE_COOKIE } from './staff';
 
-export type ActionResult = { ok: true } | { ok: false; reason?: string };
+export type ActionResult = { ok: true } | { ok: false; reason?: string; problem?: Problem };
 
 /** Runs one change. The Office checks the role again here, so a hidden button is never the only protection. */
 async function change(work: (office: Office) => Promise<{ decision: string; violations: { reason: string }[] } | void>): Promise<ActionResult> {
@@ -14,8 +14,8 @@ async function change(work: (office: Office) => Promise<{ decision: string; viol
     const verdict = await work(await getOffice());
     if (verdict && verdict.decision !== 'send') return { ok: false, reason: verdict.violations.map((violation) => violation.reason).join('. ') };
     return { ok: true };
-  } catch {
-    return { ok: false };
+  } catch (error) {
+    return { ok: false, problem: error instanceof OfficeProblem ? error.problem : undefined };
   } finally {
     revalidatePath('/', 'layout');
   }

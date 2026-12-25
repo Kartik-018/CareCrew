@@ -21,7 +21,7 @@ export function Header() {
       <a href="#content" className="button-primary sr-only focus:not-sr-only focus:absolute focus:m-2 focus:inline-flex">
         {t('skip')}
       </a>
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-6">
         <span className="font-serif text-xl font-semibold">{brand.logoText}</span>
         <p className="text-muted order-last w-full text-xs sm:order-none sm:w-auto sm:flex-1">{t('demo')}</p>
         <div className="ml-auto flex gap-2">

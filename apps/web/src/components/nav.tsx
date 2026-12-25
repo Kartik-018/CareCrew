@@ -1,21 +1,40 @@
 'use client';
 
-import { ClipboardCheck, House, MessageCircle, Siren, Smartphone, Stethoscope } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, FileText, HeartPulse, House, IndianRupee, MessageCircle, Siren, Smartphone, Star, Stethoscope, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useTransition } from 'react';
+import { useEffect, useRef, useTransition } from 'react';
 import type { Role } from '@carecrew/core';
 import { chooseDemoRole } from '@/server/staff-actions';
 
-const ICONS = { home: House, inbox: MessageCircle, clinical: Stethoscope, approvals: ClipboardCheck, emergencies: Siren, simulator: Smartphone };
-export type NavItem = keyof typeof ICONS;
+const ICONS = {
+  home: House,
+  inbox: MessageCircle,
+  clinical: Stethoscope,
+  approvals: ClipboardCheck,
+  emergencies: Siren,
+  calendar: CalendarDays,
+  patients: Users,
+  reports: FileText,
+  care: HeartPulse,
+  bills: IndianRupee,
+  feedback: Star,
+  simulator: Smartphone,
+};
+export interface NavLink {
+  name: keyof typeof ICONS;
+  count?: number;
+  startsGroup?: boolean;
+}
 const REFRESH_MS = 10_000;
 
-export function Nav({ items, role, roles }: { items: { name: NavItem; count?: number }[]; role: Role; roles: readonly Role[] }) {
+/** A sidebar on large screens, and a bar that scrolls sideways on phones. */
+export function Nav({ items, role, roles, isBelowBanner }: { items: NavLink[]; role: Role; roles: readonly Role[]; isBelowBanner: boolean }) {
   const t = useTranslations();
   const path = usePathname();
   const router = useRouter();
+  const list = useRef<HTMLUListElement>(null);
   const [isPending, startTransition] = useTransition();
 
   // Staff must see a new emergency without reloading the page.
@@ -24,35 +43,45 @@ export function Nav({ items, role, roles }: { items: { name: NavItem; count?: nu
     return () => clearInterval(timer);
   }, [router]);
 
+  // On a phone, the current page can be outside the visible part of the bar.
+  useEffect(() => {
+    list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [path]);
+
   return (
-    <nav aria-label={t('nav.label')} className="border-border bg-surface border-b">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 px-2 sm:px-4">
-        <ul className="flex min-w-0 basis-full overflow-x-auto sm:flex-1 sm:basis-0">
-          {items.map(({ name, count }) => {
-            const Icon = ICONS[name];
-            const isCurrent = path.startsWith(`/${name}`);
-            return (
-              <li key={name}>
-                <Link href={`/${name}`} aria-current={isCurrent ? 'page' : undefined} className={`flex min-h-12 items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap ${isCurrent ? 'border-primary font-semibold' : 'text-muted hover:text-text border-transparent'}`}>
-                  <Icon aria-hidden className="size-4" />
-                  {t(`nav.${name}`)}
-                  {count !== undefined && count > 0 && <span className={`rounded-full px-2 text-xs font-semibold ${name === 'emergencies' ? 'bg-emergency text-on-emergency' : 'bg-primary text-on-primary'}`}>{count}</span>}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <label className="text-muted flex min-h-12 w-full items-center justify-between gap-2 px-2 text-sm sm:w-auto">
-          {t('nav.viewAs')}
-          <select className="border-border bg-surface text-text min-h-11 rounded-xl border px-2" value={role} disabled={isPending} onChange={(event) => startTransition(() => chooseDemoRole(event.target.value))}>
-            {roles.map((item) => (
-              <option key={item} value={item}>
-                {t(`roles.${item}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+    <nav
+      aria-label={t('nav.label')}
+      className={`border-border bg-surface flex flex-wrap items-center border-b px-2 lg:sticky lg:w-60 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:items-stretch lg:self-start lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 ${isBelowBanner ? 'lg:top-12 lg:h-[calc(100dvh-3rem)]' : 'lg:top-0 lg:h-dvh'}`}
+    >
+      <ul ref={list} className="flex min-w-0 basis-full overflow-x-auto sm:flex-1 sm:basis-0 lg:flex-none lg:flex-col lg:gap-0.5">
+        {items.map(({ name, count, startsGroup }) => {
+          const Icon = ICONS[name];
+          const isCurrent = path === `/${name}` || path.startsWith(`/${name}/`);
+          return (
+            <li key={name} className={startsGroup ? 'lg:border-border lg:mt-3 lg:border-t lg:pt-3' : undefined}>
+              <Link
+                href={`/${name}`}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={`flex min-h-12 items-center gap-2.5 border-b-2 px-3 text-sm whitespace-nowrap lg:min-h-11 lg:rounded-xl lg:border-b-0 ${isCurrent ? 'border-primary lg:bg-background font-semibold' : 'text-muted hover:text-text border-transparent'}`}
+              >
+                <Icon aria-hidden className={`size-4 shrink-0 ${isCurrent ? 'text-primary' : ''}`} />
+                {t(`nav.${name}`)}
+                {count !== undefined && count > 0 && <span className={`rounded-full px-2 text-xs font-semibold lg:ml-auto ${name === 'emergencies' ? 'bg-emergency text-on-emergency' : 'bg-primary text-on-primary'}`}>{count}</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <label className="text-muted lg:border-border flex min-h-12 w-full items-center justify-between gap-2 px-2 text-sm sm:w-auto lg:mt-auto lg:block lg:border-t lg:pt-3">
+        {t('nav.viewAs')}
+        <select className="border-border bg-surface text-text min-h-11 rounded-xl border px-2 lg:mt-1 lg:block lg:w-full" value={role} disabled={isPending} onChange={(event) => startTransition(() => chooseDemoRole(event.target.value))}>
+          {roles.map((item) => (
+            <option key={item} value={item}>
+              {t(`roles.${item}`)}
+            </option>
+          ))}
+        </select>
+      </label>
     </nav>
   );
 }

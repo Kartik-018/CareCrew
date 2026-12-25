@@ -25,7 +25,8 @@ export interface NewCarePlan {
 /** Follow-ups, vaccinations and care reminders. Only a doctor can write them, and agents repeat them word for word. */
 export class CareDesk extends Desk {
   async list(): Promise<CareCard[]> {
-    await this.require('patients.view', 'carePlans');
+    // Billing staff see patients but not who needs a follow-up or a vaccination.
+    await this.require('appointments.view', 'carePlans');
     const [plans, patients, doctors] = await Promise.all([this.store.carePlans.list({ orderBy: 'dueAt' }), this.visiblePatients(), this.store.doctors.list()]);
     await this.audit('view', 'carePlans');
     return plans.flatMap((plan) => {
@@ -58,7 +59,7 @@ export class CareDesk extends Desk {
   }
 
   async stop(planId: string): Promise<void> {
-    await this.require('patients.view', 'carePlans', planId);
+    await this.require('appointments.view', 'carePlans', planId);
     const plan = await this.store.carePlans.get(planId);
     if (!plan) throw new OfficeProblem('not_yours');
     await this.openPatient(plan.patientId);
