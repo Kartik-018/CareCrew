@@ -60,9 +60,9 @@ export const wording = {
     hinglish: () => 'Sorry, woh time abhi book ho gaya. Agle timings yeh hain.',
   },
   reminder: {
-    en: (doctor, time, token) => `Reminder: your appointment with ${doctor} is at ${time}. Token ${token}.`,
-    hi: (doctor, time, token) => `याद दिला दें: ${doctor} के साथ आपका अपॉइंटमेंट ${time} पर है। टोकन ${token}।`,
-    hinglish: (doctor, time, token) => `Reminder: ${doctor} ke saath aapka appointment ${time} par hai. Token ${token}.`,
+    en: (doctor, time, token) => `Reminder: your appointment with ${doctor} is at ${time}. Token ${token}. See you then.`,
+    hi: (doctor, time, token) => `याद दिला दें: ${doctor} के साथ आपका अपॉइंटमेंट ${time} पर है। आपका टोकन नंबर ${token} है।`,
+    hinglish: (doctor, time, token) => `Reminder: ${doctor} ke saath aapka appointment ${time} par hai. Aapka token number ${token} hai.`,
   },
   cancelled: {
     en: (doctor, time) => `Your appointment with ${doctor} at ${time} is cancelled.`,
@@ -105,9 +105,9 @@ export const wording = {
     hinglish: (doctor) => `Aap ${doctor} ki waitlist mein hain. Time khaali hone par hum aapko yahin batayenge.`,
   },
   slotOpened: {
-    en: (doctor, time) => `A time has opened with ${doctor}: ${time}. Reply YES to book it. We will hold it for 30 minutes.`,
-    hi: (doctor, time) => `${doctor} के साथ एक समय खाली हुआ है: ${time}। बुक करने के लिए YES लिखें। हम इसे 30 मिनट तक रखेंगे।`,
-    hinglish: (doctor, time) => `${doctor} ke saath ek time khaali hua hai: ${time}. Book karne ke liye YES reply karein. Hum ise 30 minute tak hold karenge.`,
+    en: (doctor, time) => `A time has opened with ${doctor} at ${time}. Reply YES to book it. We will hold it for 30 minutes.`,
+    hi: (doctor, time) => `नमस्ते! ${doctor} के साथ एक समय खाली हुआ है: ${time}। बुक करने के लिए YES लिखें। हम इसे 30 मिनट तक रखेंगे।`,
+    hinglish: (doctor, time) => `Namaste! ${doctor} ke saath ek time khaali hua hai: ${time}. Book karne ke liye YES reply karein. Hum ise 30 minute tak hold karenge.`,
   },
   offerDeclined: {
     en: () => 'No problem. Write to us any time you want to book.',
@@ -117,12 +117,12 @@ export const wording = {
   missedVisit: {
     en: (doctor) => `We missed you at your visit with ${doctor}. Reply BOOK to choose another time.`,
     hi: (doctor) => `आप ${doctor} के साथ अपनी विज़िट पर नहीं आ सके। दूसरा समय चुनने के लिए BOOK लिखें।`,
-    hinglish: (doctor) => `${doctor} ke saath aapki visit miss ho gayi. Doosra time choose karne ke liye BOOK reply karein.`,
+    hinglish: (doctor) => `Namaste! ${doctor} ke saath aapki visit miss ho gayi. Doosra time choose karne ke liye BOOK reply karein.`,
   },
   visitMoved: {
     en: (doctor, time, token) => `Your appointment with ${doctor} has moved to ${time}. Token ${token}. Reply RESCHEDULE for a different time.`,
-    hi: (doctor, time, token) => `${doctor} के साथ आपका अपॉइंटमेंट अब ${time} पर है। टोकन ${token}। दूसरे समय के लिए RESCHEDULE लिखें।`,
-    hinglish: (doctor, time, token) => `${doctor} ke saath aapka appointment ab ${time} par hai. Token ${token}. Doosre time ke liye RESCHEDULE reply karein.`,
+    hi: (doctor, time, token) => `नमस्ते! ${doctor} के साथ आपका अपॉइंटमेंट अब ${time} पर है। टोकन ${token}। दूसरे समय के लिए RESCHEDULE लिखें।`,
+    hinglish: (doctor, time, token) => `Namaste! ${doctor} ke saath aapka appointment ab ${time} par hai. Token ${token}. Doosre time ke liye RESCHEDULE reply karein.`,
   },
   visitCancelled: {
     en: (doctor, time) => `We are sorry. Your appointment with ${doctor} on ${time} is cancelled by the clinic. Reply BOOK to choose another time.`,
@@ -156,8 +156,8 @@ export const wording = {
   },
   reportReady: {
     en: (clinic) => `Your report from ${clinic} is ready. Reply REPORT to get it safely.`,
-    hi: (clinic) => `${clinic} से आपकी रिपोर्ट तैयार है। सुरक्षित तरीके से पाने के लिए REPORT लिखें।`,
-    hinglish: (clinic) => `${clinic} se aapki report ready hai. Safely paane ke liye REPORT reply karein.`,
+    hi: (clinic) => `नमस्ते! ${clinic} से आपकी रिपोर्ट तैयार है। सुरक्षित तरीके से पाने के लिए REPORT लिखें।`,
+    hinglish: (clinic) => `Namaste! ${clinic} se aapki report ready hai. Safely paane ke liye REPORT reply karein.`,
   },
   reportProcessing: {
     en: () => 'Your report is not ready yet. We will message you here when it is.',
@@ -191,18 +191,18 @@ export const wording = {
   },
   followUpDue: {
     en: (doctor, date) => `Your next visit with ${doctor} is due around ${date}. Reply BOOK to choose a time.`,
-    hi: (doctor, date) => `${doctor} के साथ आपकी अगली विज़िट ${date} के आसपास है। समय चुनने के लिए BOOK लिखें।`,
-    hinglish: (doctor, date) => `${doctor} ke saath aapki agli visit ${date} ke aaspaas hai. Time choose karne ke liye BOOK reply karein.`,
+    hi: (doctor, date) => `नमस्ते! ${doctor} के साथ आपकी अगली विज़िट ${date} के आसपास है। समय चुनने के लिए BOOK लिखें।`,
+    hinglish: (doctor, date) => `Namaste! ${doctor} ke saath aapki agli visit ${date} ke aaspaas hai. Time choose karne ke liye BOOK reply karein.`,
   },
   careReminder: {
-    en: (doctor, text) => `Reminder from ${doctor}: ${text}`,
-    hi: (doctor, text) => `${doctor} की ओर से रिमाइंडर: ${text}`,
-    hinglish: (doctor, text) => `${doctor} ki taraf se reminder: ${text}`,
+    en: (doctor, text) => `Reminder from ${doctor} for you: ${text} Reply STOP to end all messages.`,
+    hi: (doctor, text) => `नमस्ते! ${doctor} की ओर से रिमाइंडर: ${text} सभी मैसेज बंद करने के लिए STOP लिखें।`,
+    hinglish: (doctor, text) => `Namaste! ${doctor} ki taraf se reminder: ${text} Sabhi messages band karne ke liye STOP reply karein.`,
   },
   careNotice: {
-    en: (doctor) => `${doctor} has left a reminder for you. Reply REMINDER to read it.`,
-    hi: (doctor) => `${doctor} ने आपके लिए एक रिमाइंडर छोड़ा है। पढ़ने के लिए REMINDER लिखें।`,
-    hinglish: (doctor) => `${doctor} ne aapke liye ek reminder chhoda hai. Padhne ke liye REMINDER reply karein.`,
+    en: (doctor) => `Hello! ${doctor} has left a reminder for you. Reply REMINDER to read it.`,
+    hi: (doctor) => `नमस्ते! ${doctor} ने आपके लिए एक रिमाइंडर छोड़ा है। पढ़ने के लिए REMINDER लिखें।`,
+    hinglish: (doctor) => `Namaste! ${doctor} ne aapke liye ek reminder chhoda hai. Padhne ke liye REMINDER reply karein.`,
   },
   dues: {
     en: (amount, url) => `You have ${amount} to pay. You can pay here: ${url}`,
@@ -215,9 +215,9 @@ export const wording = {
     hinglish: () => 'Abhi aapka koi payment baaki nahi hai.',
   },
   paymentDue: {
-    en: (clinic, amount, url) => `A gentle reminder from ${clinic}: ${amount} is still to be paid. You can pay here: ${url}`,
-    hi: (clinic, amount, url) => `${clinic} की ओर से याद दिला दें: ${amount} का भुगतान बाकी है। यहाँ भुगतान कर सकते हैं: ${url}`,
-    hinglish: (clinic, amount, url) => `${clinic} ki taraf se reminder: ${amount} ka payment baaki hai. Yahan pay kar sakte hain: ${url}`,
+    en: (clinic, amount, url) => `A gentle reminder from ${clinic}: a payment of ${amount} is still due. You can pay here: ${url} If you have already paid, no action is needed.`,
+    hi: (clinic, amount, url) => `नमस्ते! ${clinic} की ओर से याद दिला दें: ${amount} का भुगतान बाकी है। यहाँ भुगतान कर सकते हैं: ${url} अगर भुगतान हो चुका है, तो कुछ करने की ज़रूरत नहीं है।`,
+    hinglish: (clinic, amount, url) => `Namaste! ${clinic} ki taraf se reminder: ${amount} ka payment baaki hai. Yahan pay kar sakte hain: ${url} Agar payment ho chuka hai to kuch karne ki zaroorat nahi hai.`,
   },
   paymentReceived: {
     en: (amount) => `We have received your payment of ${amount}. Thank you.`,
@@ -241,8 +241,8 @@ export const wording = {
   },
   feedbackRequest: {
     en: (doctor) => `How was your visit with ${doctor}? Reply with a number from 1 (poor) to 5 (very good).`,
-    hi: (doctor) => `${doctor} के साथ आपकी विज़िट कैसी रही? 1 (खराब) से 5 (बहुत अच्छी) तक एक नंबर भेजें।`,
-    hinglish: (doctor) => `${doctor} ke saath aapki visit kaisi rahi? 1 (kharab) se 5 (bahut achhi) tak ek number reply karein.`,
+    hi: (doctor) => `नमस्ते! ${doctor} के साथ आपकी विज़िट कैसी रही? 1 (खराब) से 5 (बहुत अच्छी) तक एक नंबर भेजें।`,
+    hinglish: (doctor) => `Namaste! ${doctor} ke saath aapki visit kaisi rahi? 1 (kharab) se 5 (bahut achhi) tak ek number reply karein.`,
   },
   feedbackGood: {
     en: () => 'Thank you! We are glad your visit went well.',

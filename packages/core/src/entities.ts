@@ -17,6 +17,8 @@ export const AGENT_IDS = [
   'staff_assistant',
 ] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
+/** No setting can switch these off or limit them. */
+export const ALWAYS_ON: readonly AgentId[] = ['safety', 'supervisor'];
 
 const id = z.string().min(1);
 /** UTC in ISO format, so text order is also time order. */
@@ -58,7 +60,11 @@ export const agentSettingSchema = record({
   enabled: z.boolean(),
   autonomy: z.enum(['draft_only', 'auto_safe', 'full_auto']),
   tone: z.enum(['warm', 'formal']),
-}).refine((setting) => setting.enabled || !['safety', 'supervisor'].includes(setting.agent), {
+  /** When it answers patients, in India time. Without hours it answers all day. */
+  hours: timeRange.optional(),
+  /** Languages it answers in. Without a list it uses all of them. */
+  languages: z.array(language).min(1).optional(),
+}).refine((setting) => !ALWAYS_ON.includes(setting.agent) || (setting.enabled && !setting.hours && !setting.languages), {
   message: 'The Safety and Supervisor agents are always on',
   path: ['enabled'],
 });
@@ -307,8 +313,11 @@ export const templateSchema = record({
   name: z.string().regex(/^[a-z0-9_]+$/),
   language,
   category: z.enum(['utility', 'marketing']),
+  /** The wording in use. */
   body: z.string().min(1),
   approval: z.enum(['draft', 'pending', 'approved', 'rejected']),
+  /** New wording that WhatsApp has not approved yet. The old wording stays in use until then. */
+  proposed: z.object({ body: z.string().min(1), status: z.enum(['pending', 'rejected']), submittedAt: at }).optional(),
 });
 
 export const knowledgeSchema = record({

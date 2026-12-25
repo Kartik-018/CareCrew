@@ -12,7 +12,7 @@ export const billing: Specialist = {
     if (understanding.intent === 'discount') return { reply: wording.discountDraft[language]() };
     if (understanding.intent === 'claim') {
       const status = await tools.use('claimStatus', {});
-      return status && { reply: wording[`claim_${status}`][language]() };
+      return status && { reply: wording[`claim_${status}`][language](), isPersonal: true };
     }
     const dues = await tools.use('listDues', {});
     if (dues.length === 0) return { reply: wording.noDues[language]() };
@@ -22,6 +22,6 @@ export const billing: Specialist = {
       const { url } = await tools.use('createPaymentLink', { invoiceId: due.invoiceId });
       lines.push(wording.dues[language](formatRupees(due.amountPaise), url));
     }
-    return { reply: lines.join('\n') };
+    return { reply: lines.join('\n'), isPersonal: true };
   },
 };

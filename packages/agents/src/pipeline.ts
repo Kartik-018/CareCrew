@@ -7,6 +7,7 @@ import { Outbox } from './outbox';
 import { Outreach } from './outreach';
 import { readMessage, type Reading } from './reading';
 import type { PipelineEvents, Services, Thread } from './services';
+import { mayAnswer } from './settings';
 import { agentFor, ownerOf, type AgentResult, type Specialist } from './specialists';
 import { askGuardian } from './specialists/pre-visit';
 import { CLINICAL_COMMENT } from './specialists/feedback';
@@ -373,7 +374,7 @@ export class Pipeline {
       const specialist = this.#choose(thread, understanding, current);
       if (!specialist) return step > 0;
       const [setting] = await thread.store.agentSettings.list({ where: { agent: specialist.id }, limit: 1 });
-      if (setting?.enabled === false) return step > 0;
+      if (!mayAnswer(setting, thread.patient.language, this.#services.clock.now())) return step > 0;
       const tools = this.#tools(specialist.id, thread);
       let result: AgentResult | undefined;
       try {
@@ -413,7 +414,7 @@ export class Pipeline {
       const text = wording.sharedWithStaff[thread.patient.language]();
       await this.#outbox.send(thread, { kind: 'agent', agent }, { text }, { input });
     } else if (result.reply !== undefined) {
-      await this.#outbox.send(thread, { kind: 'agent', agent }, { text: result.reply, asksGuardian: result.asksGuardian }, { input, tools: tools.calls, quotes: result.quotes, opening });
+      await this.#outbox.send(thread, { kind: 'agent', agent }, { text: result.reply, asksGuardian: result.asksGuardian }, { input, tools: tools.calls, quotes: result.quotes, isPersonal: result.isPersonal, opening });
     } else {
       await this.#outbox.log(thread, { agent, trigger: 'message', input, decision: 'done', tools: tools.calls });
     }

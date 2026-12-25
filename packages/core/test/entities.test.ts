@@ -22,7 +22,9 @@ describe('records', () => {
     const setting = { ...base, agent, enabled: false, autonomy: 'auto_safe', tone: 'warm' };
     expect(agentSettingSchema.safeParse(setting).success).toBe(false);
     expect(agentSettingSchema.safeParse({ ...setting, enabled: true }).success).toBe(true);
-    expect(agentSettingSchema.safeParse({ ...setting, agent: 'billing' }).success).toBe(true);
+    expect(agentSettingSchema.safeParse({ ...setting, enabled: true, hours: { start: '09:00', end: '18:00' } }).success).toBe(false);
+    expect(agentSettingSchema.safeParse({ ...setting, enabled: true, languages: ['en'] }).success).toBe(false);
+    expect(agentSettingSchema.safeParse({ ...setting, agent: 'billing', hours: { start: '09:00', end: '18:00' }, languages: ['en'] }).success).toBe(true);
   });
 
   it('cannot close an emergency without a name and a note', () => {

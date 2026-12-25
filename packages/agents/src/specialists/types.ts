@@ -26,6 +26,8 @@ export interface AgentResult {
   status?: Conversation['status'];
   quotes?: SendOptions['quotes'];
   asksGuardian?: boolean;
+  /** Holds a private link or money matters, so only an agent on "Full auto" sends it without approval. */
+  isPersonal?: boolean;
   /** A person must take over. The text is shown to the front desk as the reason. */
   needsStaff?: string;
   /** Another agent continues with this request after the reply. */

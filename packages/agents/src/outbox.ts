@@ -35,6 +35,8 @@ export interface SendOptions {
   asks?: Pending;
   /** A friendly line written by the AI. It is left out unless every check passes, and the fixed text never changes. */
   opening?: string;
+  /** Holds a private link or money matters, so only an agent on "Full auto" sends it without approval. */
+  isPersonal?: boolean;
 }
 
 type Draft = Pick<OutgoingMessage, 'text' | 'asksGuardian'> & { source?: OutgoingMessage['source']; purpose?: OutgoingMessage['purpose'] };
@@ -76,7 +78,8 @@ export class Outbox {
       published: [thread.clinic.consentTexts.guardian[patient.language], ...entries.map((entry) => entry?.body ?? '')],
     };
     const verdict = checkOutgoing(outgoing, context);
-    const needsPerson = verdict.decision === 'needs_approval' || (verdict.decision === 'send' && setting?.autonomy === 'draft_only');
+    const isHeld = setting?.autonomy === 'draft_only' || (setting?.autonomy === 'auto_safe' && options.isPersonal === true);
+    const needsPerson = verdict.decision === 'needs_approval' || (verdict.decision === 'send' && isHeld);
     if (needsPerson && author.kind === 'agent') {
       await store.approvals.insert({
         ...this.#stamp(thread),
@@ -85,7 +88,7 @@ export class Outbox {
         agent: author.agent,
         draft: outgoing.text,
         purpose: outgoing.purpose,
-        reason: verdict.violations[0]?.reason ?? 'This agent is set to draft only',
+        reason: verdict.violations[0]?.reason ?? (setting?.autonomy === 'draft_only' ? 'This agent is set to draft only' : 'This agent asks before it sends private links or payment details'),
         violations: verdict.violations,
         template: options.template,
         asks: options.asks,

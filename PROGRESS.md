@@ -80,6 +80,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Staff assistant: morning summary, task list and end-of-day numbers on the command centre
 
 ### Phase 8: remaining screens
+- [x] Agent hours, languages, tone and autonomy change what agents do, and templates follow WhatsApp's rules (decisions 24 and 25)
 - [x] Patients, calendar
 - [ ] Agents, knowledge base, templates
 - [ ] Privacy centre, logs, settings, onboarding

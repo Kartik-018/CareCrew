@@ -220,10 +220,10 @@ describe('follow-ups and care reminders', () => {
     expect(channel.sent.at(-1)?.text).not.toMatch(/Metformin/);
     await say('REMINDER');
     await say(code());
-    expect((await say('15/08/1990'))[0]).toBe('Reminder from Dr. Anika Rao: Take Metformin 500 mg after dinner.');
+    expect((await say('15/08/1990'))[0]).toContain('Reminder from Dr. Anika Rao for you: Take Metformin 500 mg after dinner.');
     // The phone is confirmed now, so tomorrow's reminder carries the text.
     await pipeline.queue.fastForward(clock, fromIst(2026, 12, 27, 9, 5));
-    expect(channel.sent.at(-1)?.text).toBe('Reminder from Dr. Anika Rao: Take Metformin 500 mg after dinner.');
+    expect(channel.sent.at(-1)?.text).toContain('Reminder from Dr. Anika Rao for you: Take Metformin 500 mg after dinner.');
   });
 
   it('announces a follow-up two days early, unless the visit is already booked', async () => {

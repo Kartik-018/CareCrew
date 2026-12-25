@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromIst } from '@carecrew/core';
 import { checkOutgoing } from '@carecrew/safety';
-import { detectLanguage, formatRupees, formatTime, templateBody, TEMPLATES, templateText, wording, type TemplateName } from '../src/index';
+import { detectLanguage, formatRupees, formatTime, templateBody, templateProblem, TEMPLATES, templateText, wording, type TemplateName } from '../src/index';
 
 const now = fromIst(2026, 12, 25, 18);
 const unverified = { now, lastInboundAt: now, optedOut: false, careConsent: true, marketingConsent: false, isMinor: false, guardianConsent: false, identityVerified: false };
@@ -24,8 +24,28 @@ describe.each(['en', 'hi', 'hinglish'] as const)('fixed wording in %s', (languag
     const values = Array.from({ length: TEMPLATES[name].values }, (_, index) => `value${index}`);
     const body = templateBody(name, language);
     expect(values.reduce((text, value, index) => text.replaceAll(`{{${index + 1}}}`, value), body)).toBe(templateText(name, language, values));
-    // WhatsApp refuses a template that starts or ends with a value, or has a line break inside one.
-    expect(body).not.toMatch(/\n/);
+    expect(templateProblem(name, body)).toBeUndefined();
+  });
+});
+
+describe('new wording for a template', () => {
+  it.each([
+    ['Reminder: {{1}} at {{2}}.', 'values'],
+    ['Reminder: {{1}} at {{2}}, token {{3}} or {{3}} is yours.', 'values'],
+    ['Reminder: {{1}} at {{2}}, token {{4}} is yours.', 'values'],
+    ['{{1}} expects you at {{2}}, token {{3}} is yours.', 'values'],
+    ['Your visit with {{1}} is at {{2}}. Token {{3}}', 'values'],
+    ['Your visit with {{1}} {{2}} has token {{3}} today.', 'values'],
+    ['Reminder: {{1}} at {{2}}, token {{3}} is yours. Take a paracetamol first.', 'content'],
+    ['Reminder: {{1}} at {{2}}, token {{3}} gets a discount today.', 'content'],
+    [`Reminder: {{1}} at {{2}}, token {{3}} is yours. ${'Please come. '.repeat(100)}`, 'length'],
+    ['Hello! Please see {{1}} at {{2}}. Token {{3}} is yours.', undefined],
+  ])('%s', (body, problem) => {
+    expect(templateProblem('appointment_reminder', body)).toBe(problem);
+  });
+
+  it('cannot hint at a result', () => {
+    expect(templateProblem('report_ready', 'Good news from {{1}}: your report is here.')).toBe('content');
   });
 });
 

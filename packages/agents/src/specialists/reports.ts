@@ -4,7 +4,7 @@ import type { AgentInput, AgentResult, Specialist } from './types';
 
 async function share({ tools, language }: AgentInput, reportId: string): Promise<AgentResult> {
   const { url } = await tools.use('shareReportLink', { reportId });
-  return { reply: wording.reportLink[language](url), status: 'open' };
+  return { reply: wording.reportLink[language](url), status: 'open', isPersonal: true };
 }
 
 /** Delivers reports after an identity check. It never says anything about what is in them. */

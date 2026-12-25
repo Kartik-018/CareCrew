@@ -91,3 +91,19 @@ If the AI is slow (8 seconds, tried twice), refuses or fails, the rules decide a
 This model keeps requests for 30 days. A clinic with a zero data retention agreement must use `claude-opus-5-5`. If the model declines a message, the API asks another Claude model in the same call.
 
 The second opinion also runs for patients who have opted out and for children whose guardian has not agreed yet, because an emergency matters more than the wait. The clinic's lawyer should confirm this before real use.
+
+## 24. What agent settings do
+
+If an agent is off, outside its working hours, or the patient writes in a language it does not use, a person gets the message. Nothing is left unanswered. Planned messages, such as reminders, still go out outside working hours, because a late reminder is no use. If the patient's language is off, they use the agent's first language.
+
+| Autonomy | What goes out without approval |
+| --- | --- |
+| Draft only | Nothing |
+| Auto-send safe messages | Everything except private links, bills and claim status |
+| Full auto | Everything the Supervisor allows. Discounts always need approval |
+
+Safety and Supervisor have no settings at all, and the record format rejects any limit on them.
+
+## 25. New template wording waits for approval
+
+An edited template keeps its old wording in use until WhatsApp approves the new one, so reminders never stop. New wording is checked first: each value must appear once, never at the start, at the end or next to another value (WhatsApp rejects those), and the Supervisor must accept the words.
