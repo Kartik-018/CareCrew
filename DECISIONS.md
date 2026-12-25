@@ -68,3 +68,7 @@ If a parent writes for the first time and books for a child, their record become
 ## 20. A review request is part of the reply to a good rating
 
 It goes only to a patient who has just answered the feedback question with 4 or 5, inside the chat they wrote in, and never mentions health. It is treated as care communication, not marketing.
+
+## 21. A screen that refreshes itself is one view in the audit log
+
+Open screens reload every 10 seconds. Recording each reload would bury the real entries, so the same person seeing the same thing again within 10 minutes counts as one view. Badges and task counts are plain numbers and are not recorded. Changes, messages, refused attempts and opened files are always recorded.

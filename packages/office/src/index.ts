@@ -1,3 +1,4 @@
+export * from './assistant';
 export * from './bills';
 export * from './care';
 export { OfficeProblem, type DeskOptions, type PatientSummary, type Problem } from './desk';

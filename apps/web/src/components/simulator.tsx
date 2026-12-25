@@ -1,43 +1,12 @@
 'use client';
 
-import {
-  Bell,
-  CalendarDays,
-  ClipboardList,
-  Clock,
-  CreditCard,
-  FileText,
-  HeartPulse,
-  Headset,
-  type LucideIcon,
-  MessageCircle,
-  Play,
-  Send,
-  ShieldCheck,
-  Siren,
-  Sparkles,
-  Square,
-  Star,
-  UserPlus,
-} from 'lucide-react';
+import { Bell, Clock, MessageCircle, Play, Send, Siren, Square, UserPlus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { approveDraft, clinicEvent, loadSimulator, sendAsPatient, skipTime, type SimulatorState } from '@/server/simulator';
+import { CrewSteps } from './crew-steps';
 import { LinkedText } from './linked-text';
 import { SCRIPT_NAMES, SCRIPTS, type ScriptName, type Step } from './simulator-scripts';
-
-const AGENTS: Readonly<Record<string, { icon: LucideIcon; color: string }>> = {
-  safety: { icon: Siren, color: '#0e7490' },
-  front_desk: { icon: Headset, color: '#0e5a5f' },
-  scheduler: { icon: CalendarDays, color: '#3f6212' },
-  pre_visit: { icon: ClipboardList, color: '#7c5e10' },
-  reports: { icon: FileText, color: '#1d4ed8' },
-  follow_up: { icon: HeartPulse, color: '#6d28d9' },
-  billing: { icon: CreditCard, color: '#92400e' },
-  feedback: { icon: Star, color: '#9d174d' },
-  supervisor: { icon: ShieldCheck, color: '#334155' },
-  staff_assistant: { icon: Sparkles, color: '#475569' },
-};
 
 const EMPTY: SimulatorState = { now: '', messages: [], runs: [], alerts: [], waiting: [] };
 const STEP_PAUSE_MS = 1_600;
@@ -333,38 +302,9 @@ export function Simulator() {
             {state.runs.length === 0 ? (
               <p className="text-muted mt-2 text-sm">{t('simulator.crewEmpty')}</p>
             ) : (
-              <ol className="mt-4 space-y-4">
-                {state.runs.toReversed().map((run) => {
-                  const { icon: Icon, color } = AGENTS[run.agent] ?? { icon: Sparkles, color: '#475569' };
-                  const decision = `decisions.${run.decision}` as Parameters<typeof t>[0];
-                  return (
-                    <li key={run.id} className="arrive flex gap-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-white" style={{ backgroundColor: color }}>
-                        <Icon aria-hidden className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {t(`agents.${run.agent}` as Parameters<typeof t>[0])} <span className="text-muted ml-1 text-xs font-normal">{time(run.at)}</span>
-                        </p>
-                        {run.actions.map((action) => {
-                          const label = `actions.${action}` as Parameters<typeof t>[0];
-                          return (
-                            <p key={action} className="text-sm">
-                              {t.has(label) ? t(label) : action}
-                            </p>
-                          );
-                        })}
-                        <p className={run.actions.length > 0 ? 'text-muted text-sm' : 'text-sm'}>{t.has(decision) ? t(decision) : run.decision}</p>
-                        {run.reasons.map((reason) => (
-                          <p key={reason} className="text-muted text-sm">
-                            {reason}
-                          </p>
-                        ))}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              <div className="mt-4">
+                <CrewSteps steps={state.runs.toReversed().map((run) => ({ ...run, time: time(run.at) }))} />
+              </div>
             )}
           </section>
         </div>

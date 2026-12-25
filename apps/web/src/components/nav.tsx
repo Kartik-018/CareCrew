@@ -72,7 +72,7 @@ export function Nav({ items, role, roles, isBelowBanner }: { items: NavLink[]; r
           );
         })}
       </ul>
-      <label className="text-muted lg:border-border flex min-h-12 w-full items-center justify-between gap-2 px-2 text-sm sm:w-auto lg:mt-auto lg:block lg:border-t lg:pt-3">
+      <label className="text-muted lg:border-border flex min-h-12 w-full items-center justify-between gap-2 px-2 text-sm sm:w-auto lg:order-first lg:mb-3 lg:block lg:border-b lg:pb-4">
         {t('nav.viewAs')}
         <select className="border-border bg-surface text-text min-h-11 rounded-xl border px-2 lg:mt-1 lg:block lg:w-full" value={role} disabled={isPending} onChange={(event) => startTransition(() => chooseDemoRole(event.target.value))}>
           {roles.map((item) => (

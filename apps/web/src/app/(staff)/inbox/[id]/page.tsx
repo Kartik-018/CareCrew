@@ -1,15 +1,17 @@
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { ActionButton, TextAction } from '@/components/actions';
+import { CrewSteps } from '@/components/crew-steps';
 import { Allowed } from '@/components/page-parts';
-import { Time } from '@/components/time';
+import { formatter, Time } from '@/components/time';
 import { getOffice } from '@/server/staff';
 import { pauseAction, replyAction } from '@/server/staff-actions';
 
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, t] = await Promise.all([params, getTranslations()]);
+  const [{ id }, t, locale] = await Promise.all([params, getTranslations(), getLocale()]);
+  const time = formatter(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return (
     <Allowed permission="patients.view">
       {async () => {
@@ -51,18 +53,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
               </div>
               <section className="card">
                 <h2 className="text-lg font-semibold">{t('staff.steps')}</h2>
-                <ol className="mt-3 space-y-3 text-sm">
-                  {thread.runs.map((run) => {
-                    const decision = `decisions.${run.decision}` as Parameters<typeof t>[0];
-                    return (
-                      <li key={run.id}>
-                        <p className="font-medium">{t(`agents.${run.agent}` as Parameters<typeof t>[0])}</p>
-                        <p>{t.has(decision) ? t(decision) : run.decision}</p>
-                        <Time at={run.at} />
-                      </li>
-                    );
-                  })}
-                </ol>
+                <div className="mt-3">
+                  <CrewSteps steps={thread.runs.toReversed().map((run) => ({ ...run, time: time.format(new Date(run.at)) }))} />
+                </div>
               </section>
             </div>
           </>

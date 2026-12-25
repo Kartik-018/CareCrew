@@ -6,7 +6,7 @@ const LINK = /(https?:\/\/[^\s]+)/;
 export function LinkedText({ text }: { text: string }) {
   return text.split(LINK).map((part, index) =>
     LINK.test(part) ? (
-      <a key={index} href={part} target="_blank" rel="noreferrer" className="text-primary break-all underline">
+      <a key={index} href={part} target="_blank" rel="noreferrer" className="text-link break-all underline">
         {part}
       </a>
     ) : (

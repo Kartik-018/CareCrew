@@ -10,19 +10,15 @@ import { Nav, type NavLink } from './nav';
 export async function StaffFrame({ children }: { children: ReactNode }) {
   const [office, staff, t] = await Promise.all([getOffice(), currentStaff(), getTranslations('emergencies')]);
   const seesPatients = office.allows('patients.view');
-  const seesClinical = office.allows('clinical.view');
-  const decides = office.allows('approvals.decide');
   const seesVisits = office.allows('appointments.view');
-  const [emergencies, clinical, approvals] = await Promise.all([office.emergencies(), seesClinical ? office.clinicalInbox() : [], decides ? office.approvals() : []]);
-  const open = emergencies.filter((alert) => alert.status !== 'closed');
-  const urgent = open.filter((alert) => alert.status === 'active' && alert.level === 'emergency');
+  const { emergencies, urgent, clinical, approvals } = await office.waiting();
 
   const all: (NavLink & { show: boolean })[] = [
     { name: 'home', show: true },
     { name: 'inbox', show: seesPatients },
-    { name: 'clinical', show: seesClinical, count: clinical.length },
-    { name: 'approvals', show: decides, count: approvals.length },
-    { name: 'emergencies', show: true, count: open.length },
+    { name: 'clinical', show: office.allows('clinical.view'), count: clinical },
+    { name: 'approvals', show: office.allows('approvals.decide'), count: approvals },
+    { name: 'emergencies', show: true, count: emergencies },
     { name: 'calendar', show: seesVisits, startsGroup: true },
     { name: 'patients', show: seesPatients },
     { name: 'reports', show: office.allows('reports.view_status') },
@@ -34,18 +30,18 @@ export async function StaffFrame({ children }: { children: ReactNode }) {
   return (
     <>
       <div role="alert" className="sticky top-0 z-10">
-        {urgent.length > 0 && (
+        {urgent > 0 && (
           <Link href="/emergencies" className="bg-emergency text-on-emergency flex min-h-12 items-center justify-center gap-3 px-4 py-2 font-semibold">
             <Siren aria-hidden className="size-5 shrink-0" />
             <span className="flex flex-wrap gap-x-3">
-              {t('banner', { count: urgent.length })}
+              {t('banner', { count: urgent })}
               <span className="underline">{t('see')}</span>
             </span>
           </Link>
         )}
       </div>
       <div className="lg:flex">
-        <Nav items={all.filter((item) => item.show).map(({ name, count, startsGroup }) => ({ name, count, startsGroup }))} role={staff.role} roles={ROLES} isBelowBanner={urgent.length > 0} />
+        <Nav items={all.filter((item) => item.show).map(({ name, count, startsGroup }) => ({ name, count, startsGroup }))} role={staff.role} roles={ROLES} isBelowBanner={urgent > 0} />
         <main id="content" className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-6 sm:px-6">
           {children}
         </main>

@@ -1,0 +1,86 @@
+import { istDayAt, toIst } from '@carecrew/core';
+import type { PatientSummary } from './desk';
+import { Office } from './office';
+
+export type TaskName = 'emergencies' | 'clinical' | 'front_desk' | 'approvals' | 'to_mark' | 'unhappy' | 'not_sent' | 'reports_to_add' | 'overdue_bills';
+
+export interface DayBrief {
+  name: string;
+  part: 'morning' | 'afternoon' | 'evening';
+  /** Work that is waiting for this person, most urgent first. */
+  tasks: { name: TaskName; count: number }[];
+  /** Missing for staff who do not see the calendar. */
+  visits?: { total: number; left: number; newPatients: number; done: number; toMark: number; missed: PatientSummary[]; nextAt?: string };
+  /** Missing for staff who do not see money. */
+  money?: { collectedPaise: number; duePaise: number; dueCount: number };
+}
+
+const NOON = 12;
+const EVENING = 17;
+
+/** The Staff assistant: the morning summary, the task list and the end-of-day report, always up to date. */
+export class StaffAssistant extends Office {
+  async brief(): Promise<DayBrief> {
+    const [person, waiting, visits, tasks, money] = await Promise.all([this.store.staff.get(this.staff.staffId), this.waiting(), this.#visits(), this.#otherTasks(), this.#money()]);
+    const { hour } = toIst(this.clock.now());
+    const all: DayBrief['tasks'] = [
+      { name: 'emergencies', count: waiting.emergencies },
+      { name: 'clinical', count: waiting.clinical },
+      { name: 'front_desk', count: waiting.frontDesk },
+      { name: 'approvals', count: waiting.approvals },
+      { name: 'to_mark', count: this.allows('visits.finish') ? (visits?.toMark ?? 0) : 0 },
+      ...tasks,
+    ];
+    return { name: person?.name ?? '', part: hour < NOON ? 'morning' : hour < EVENING ? 'afternoon' : 'evening', tasks: all.filter((task) => task.count > 0), visits, money };
+  }
+
+  async #visits(): Promise<DayBrief['visits']> {
+    if (!this.allows('appointments.view')) return undefined;
+    const now = this.clock.now();
+    const [from, until] = [istDayAt(now, 0).toISOString(), istDayAt(now, 1).toISOString()];
+    const [all, patients] = await Promise.all([this.store.appointments.list({ orderBy: 'startsAt' }), this.allPatients()]);
+    const today = all.filter((visit) => visit.startsAt >= from && visit.startsAt < until && visit.status !== 'cancelled' && (this.staff.role !== 'doctor' || visit.doctorId === this.staff.doctorId));
+    const ahead = today.filter((visit) => visit.status === 'booked' && visit.startsAt > this.now());
+    const missed = today.filter((visit) => visit.status === 'no_show').flatMap((visit) => patients.get(visit.patientId) ?? []);
+    return {
+      total: today.length,
+      left: ahead.length,
+      newPatients: today.filter((visit) => visit.visitType === 'new').length,
+      done: today.filter((visit) => visit.status === 'completed').length,
+      toMark: today.filter((visit) => visit.status === 'booked' && visit.endsAt <= this.now()).length,
+      missed: missed.map((patient) => this.summary(patient)),
+      nextAt: ahead[0]?.startsAt,
+    };
+  }
+
+  async #otherTasks(): Promise<DayBrief['tasks']> {
+    const count = async (isMine: boolean, work: () => Promise<number>) => (isMine ? work() : 0);
+    const [unhappy, notSent, reports, bills] = await Promise.all([
+      count(this.allows('feedback.view'), async () => (await this.store.feedback.list()).filter((entry) => entry.escalatedAt !== undefined && entry.resolvedAt === undefined).length),
+      count(this.allows('patients.view') && this.allows('appointments.view'), async () => {
+        const [plans, patients] = await Promise.all([this.store.carePlans.list({ where: { status: 'scheduled' } }), this.visiblePatients()]);
+        return plans.filter((plan) => plan.dueAt < this.now() && patients.has(plan.patientId)).length;
+      }),
+      count(this.allows('reports.upload'), async () => {
+        const [waiting, patients] = await Promise.all([this.store.reports.list({ where: { status: 'processing' } }), this.visiblePatients()]);
+        return waiting.filter((report) => patients.has(report.patientId)).length;
+      }),
+      count(this.allows('billing.manage'), async () => (await this.store.invoices.list({ where: { status: 'due' } })).filter((bill) => bill.dueAt < this.now()).length),
+    ]);
+    return [
+      { name: 'unhappy', count: unhappy },
+      { name: 'not_sent', count: notSent },
+      { name: 'reports_to_add', count: reports },
+      { name: 'overdue_bills', count: bills },
+    ];
+  }
+
+  async #money(): Promise<DayBrief['money']> {
+    if (!this.allows('billing.manage') && !this.allows('metrics.view')) return undefined;
+    const today = istDayAt(this.clock.now(), 0).toISOString();
+    const bills = await this.store.invoices.list();
+    const due = bills.filter((bill) => bill.status === 'due');
+    const sum = (list: typeof bills) => list.reduce((total, bill) => total + bill.amountPaise, 0);
+    return { collectedPaise: sum(bills.filter((bill) => bill.status === 'paid' && (bill.paidAt ?? '') >= today)), duePaise: sum(due), dueCount: due.length };
+  }
+}

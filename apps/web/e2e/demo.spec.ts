@@ -1,4 +1,4 @@
-import { expect, openSimulator, test, viewAs, write } from './helpers';
+import { expect, openAs, openSimulator, test, viewAs, write } from './helpers';
 
 test('a nurse answers a medical question that reception cannot read', async ({ page }) => {
   await openSimulator(page);
@@ -47,8 +47,15 @@ test('only a manager can approve a discount', async ({ page }) => {
   await write(page, 'discount milega kya');
   await expect(page.getByText('Needs approval')).toBeVisible();
 
-  await page.goto('/approvals');
+  // The command centre shows the work at once, and each role sees only its own part.
+  await openAs(page, 'Manager', '/home');
+  await expect(page.getByText('Held for staff approval').first()).toBeVisible();
+  await expect(page.getByText('Simulator Patient')).toHaveCount(0);
+  await expect(page.getByText('Median first reply')).toBeVisible();
   await viewAs(page, 'Receptionist');
+  await expect(page.getByRole('link', { name: 'Simulator Patient' }).first()).toBeVisible();
+  await expect(page.getByText('Median first reply')).toHaveCount(0);
+  await page.getByRole('link', { name: /Drafts to approve/ }).click();
   await expect(page.getByText('Only a manager can decide on discounts.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve and send' })).toHaveCount(0);
 

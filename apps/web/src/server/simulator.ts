@@ -2,13 +2,13 @@
 
 import { DAY_MS, freeSlots, HOUR_MS, inDaytime, istDayAt, MINUTE_MS, newId } from '@carecrew/core';
 import { DEMO_CLINIC_ID, sampleReport } from '@carecrew/demo';
-import { VisitDesk } from '@carecrew/office';
+import { crewStep, VisitDesk, type CrewStep } from '@carecrew/office';
 import { getRuntime, type Runtime } from './runtime';
 
 export interface SimulatorState {
   now: string;
   messages: { id: string; mine: boolean; text: string; at: string }[];
-  runs: { id: string; agent: string; decision: string; actions: string[]; reasons: string[]; at: string }[];
+  runs: CrewStep[];
   alerts: { id: string; level: 'emergency' | 'gentle'; delivered: boolean }[];
   /** The latest SMS code, shown on the simulator phone. */
   sms?: { text: string; code: string };
@@ -50,7 +50,7 @@ async function readState({ store, clock, demoSms }: Runtime, phone: string): Pro
     now,
     sms: sms && { text: sms.text, code: sms.code },
     messages: messages.map((message) => ({ id: message.id, mine: message.direction === 'inbound', text: message.text, at: message.sentAt })),
-    runs: runs.map((run) => ({ id: run.id, agent: run.agent, decision: run.decision.split(':')[0] ?? run.decision, actions: run.trigger === 'message' ? run.tools.filter((tool) => tool.ok).map((tool) => tool.name) : [run.trigger], reasons: run.violations.map((violation) => violation.reason), at: run.createdAt })),
+    runs: runs.map(crewStep),
     alerts: alerts.filter((alert) => alert.status !== 'closed').map((alert) => ({ id: alert.id, level: alert.level, delivered: !undelivered })),
     waiting: [
       ...approvals.map((approval) => ({ id: approval.id, kind: 'approval' as const, text: approval.draft })),

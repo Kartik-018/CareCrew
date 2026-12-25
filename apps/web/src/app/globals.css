@@ -19,6 +19,7 @@
   --on-emergency: #ffffff;
   --border: #e4e1d9;
   --bubble: #dcefe6;
+  --link: #0e5a5f;
   color-scheme: light;
 }
 
@@ -36,6 +37,8 @@
   --on-emergency: #160405;
   --border: #22322f;
   --bubble: #17443f;
+  /* Lighter than the primary colour, so small text passes WCAG AA on dark surfaces. */
+  --link: #62b6ba;
   color-scheme: dark;
 }
 
@@ -53,6 +56,7 @@
   --color-on-emergency: var(--on-emergency);
   --color-border: var(--border);
   --color-bubble: var(--bubble);
+  --color-link: var(--link);
   --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
   --font-serif: 'Fraunces Variable', 'Noto Sans Devanagari Variable', Georgia, serif;
 }

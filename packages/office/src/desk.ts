@@ -1,5 +1,5 @@
 import type { Pipeline } from '@carecrew/agents';
-import { newId, type Clock, type ClinicRecordStamp, type Doctor, type Entities, type Message, type Patient } from '@carecrew/core';
+import { MINUTE_MS, newId, type Clock, type ClinicRecordStamp, type Doctor, type Entities, type Message, type Patient } from '@carecrew/core';
 import { AccessDenied, assertCan, can, canSeePatient, maskName, maskPhone, type Permission, type StaffIdentity } from '@carecrew/security';
 import type { ClinicStore, FileStore, Store } from '@carecrew/store';
 
@@ -48,6 +48,10 @@ export interface DeskOptions {
   staff: StaffIdentity;
 }
 
+/** Open screens refresh themselves, so the same person seeing the same thing again counts as one view for a while. */
+const SAME_VIEW_MS = 10 * MINUTE_MS;
+const recentViews = new WeakMap<Store, Map<string, number>>();
+
 /** What every part of the office shares: the signed-in person, role checks, masking and the audit log. */
 export class Desk {
   protected readonly store: ClinicStore;
@@ -55,8 +59,11 @@ export class Desk {
   protected readonly clock: Clock;
   protected readonly pipeline: Pipeline;
   protected readonly staff: StaffIdentity;
+  readonly #views: Map<string, number>;
 
   constructor(options: DeskOptions) {
+    this.#views = recentViews.get(options.store) ?? new Map<string, number>();
+    recentViews.set(options.store, this.#views);
     // The clinic always comes from the signed-in person, never from a request.
     this.store = options.store.forClinic(options.staff.clinicId);
     this.files = options.store.files;
@@ -94,6 +101,12 @@ export class Desk {
 
   protected async audit(action: Entities['auditLog']['action'], entity: string, entityId?: string, patientId?: string, detail?: string): Promise<void> {
     const now = this.now();
+    if (action === 'view') {
+      const key = JSON.stringify([this.staff.clinicId, this.staff.staffId, entity, entityId, detail]);
+      const last = this.#views.get(key);
+      if (last !== undefined && Date.parse(now) - last < SAME_VIEW_MS) return;
+      this.#views.set(key, Date.parse(now));
+    }
     await this.store.auditLog.insert({
       id: newId(),
       clinicId: this.staff.clinicId,

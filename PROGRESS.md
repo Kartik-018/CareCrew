@@ -4,17 +4,15 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** live agent activity on the command centre and the Staff assistant.
+- **Working on:** mock AI provider and the AI second opinion (next steps 1).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Command centre: live agent activity, with each agent's own icon and colour (`AGENTS` in `simulator.tsx`) shared by the timelines.
-2. Staff assistant: morning summary, task list, end-of-day report.
-3. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
-4. Agents, knowledge base, templates, privacy centre, logs, settings and onboarding (phase 8).
+1. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
+2. Agents, knowledge base, templates, privacy centre, logs, settings and onboarding (phase 8).
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts`.
 
@@ -65,7 +63,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Approval inbox
 - [x] Clinical inbox
 - [x] Command centre: what needs staff, and the numbers
-- [ ] Command centre: live agent activity
+- [x] Command centre: live agent activity and every measure in section 2 of the brief
 - [x] Scenario test 2 (done with phase 4)
 
 ### Phase 6: visits and reports
@@ -79,7 +77,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Scenario test 9
 - [x] Payment link for patients
 - [x] Staff screens: billing, feedback
-- [ ] Staff assistant
+- [x] Staff assistant: morning summary, task list and end-of-day numbers on the command centre
 
 ### Phase 8: remaining screens
 - [x] Patients, calendar

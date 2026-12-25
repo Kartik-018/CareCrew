@@ -1,4 +1,4 @@
-import { DAY_MS, type Approval, type Conversation, type EmergencyAlert, type Handoff, type Message, type Patient } from '@carecrew/core';
+import { DAY_MS, type AgentRun, type Approval, type Conversation, type EmergencyAlert, type Handoff, type Message, type Patient } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
 import { AccessDenied, type Permission } from '@carecrew/security';
 import { Desk, OfficeProblem, type PatientSummary } from './desk';
@@ -24,6 +24,39 @@ export interface QueueItem {
   at: string;
 }
 
+/** One thing an agent did, ready to be put into words by a screen. */
+export interface CrewStep {
+  id: string;
+  agent: string;
+  /** The tools that worked, or the event that started a planned message. */
+  actions: string[];
+  decision: string;
+  reasons: string[];
+  at: string;
+}
+
+export function crewStep(run: AgentRun): CrewStep {
+  return {
+    id: run.id,
+    agent: run.agent,
+    actions: run.trigger === 'message' ? run.tools.filter((tool) => tool.ok).map((tool) => tool.name) : [run.trigger],
+    decision: run.decision.split(':')[0] ?? run.decision,
+    reasons: run.violations.map((violation) => violation.reason),
+    at: run.createdAt,
+  };
+}
+
+/** How much is waiting for this person. Only numbers, so looking at them is not a view of patient data. */
+export interface Waiting {
+  /** Open alerts of any kind. */
+  emergencies: number;
+  /** Emergencies that nobody has taken yet. */
+  urgent: number;
+  clinical: number;
+  frontDesk: number;
+  approvals: number;
+}
+
 export interface Metrics {
   /** Seconds. Missing when nobody wrote in the period. */
   medianFirstReply?: number;
@@ -31,8 +64,16 @@ export interface Metrics {
   bookings: number;
   hoursSavedEstimate: number;
   noShowPercent?: number;
-  stoppedBySupervisor: number;
+  waitlistFilled: number;
+  reportsDelivered: number;
+  /** Paid after at least one reminder. */
+  collectedPaise: number;
   duePaise: number;
+  reviewRequests: number;
+  /** Poor ratings that reached the manager instead of a public page. */
+  complaintsCaught: number;
+  emergencies: number;
+  stoppedBySupervisor: number;
 }
 
 const METRIC_DAYS = 7;
@@ -42,6 +83,40 @@ const MINUTES_PER_BOOKING = 4;
 
 /** Everything staff can see and do. Each method checks the role and records who did what. */
 export class Office extends Desk {
+  async waiting(): Promise<Waiting> {
+    const [alerts, clinical, frontDesk, approvals] = await Promise.all([
+      this.store.emergencyAlerts.list(),
+      this.allows('clinical.view') ? this.#openHandoffs('clinical') : [],
+      this.allows('conversations.reply') ? this.#openHandoffs('front_desk') : [],
+      this.allows('approvals.decide') ? this.store.approvals.list({ where: { status: 'pending' } }) : [],
+    ]);
+    return {
+      emergencies: alerts.filter((alert) => alert.status !== 'closed').length,
+      urgent: alerts.filter((alert) => alert.status === 'active' && alert.level === 'emergency').length,
+      clinical: clinical.length,
+      frontDesk: frontDesk.length,
+      approvals: approvals.length,
+    };
+  }
+
+  /** The latest work of the crew. Roles without access to patients see it without names. */
+  async activity(limit = 12): Promise<(CrewStep & { conversationId?: string; patient?: PatientSummary })[]> {
+    const seesPatients = this.allows('patients.view');
+    const [runs, conversations, patients] = await Promise.all([
+      this.store.agentRuns.list({ descending: true, limit: limit * 5 }),
+      seesPatients ? this.store.conversations.list() : [],
+      seesPatients ? this.visiblePatients() : new Map<string, Patient>(),
+    ]);
+    if (seesPatients) await this.audit('view', 'agentRuns');
+    return runs
+      .flatMap((run) => {
+        if (!seesPatients) return [crewStep(run)];
+        const patient = patients.get(conversations.find((conversation) => conversation.id === run.conversationId)?.patientId ?? '');
+        return patient ? [{ ...crewStep(run), conversationId: run.conversationId, patient: this.summary(patient) }] : [];
+      })
+      .slice(0, limit);
+  }
+
   async conversations(filter: ConversationFilter = 'all'): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; preview?: string; at: string }[]> {
     await this.require('patients.view', 'conversations');
     const [conversations, patients] = await Promise.all([
@@ -68,7 +143,7 @@ export class Office extends Desk {
     });
   }
 
-  async thread(conversationId: string): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; canReply: boolean; messages: ThreadMessage[]; runs: { id: string; agent: string; decision: string; at: string }[] }> {
+  async thread(conversationId: string): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; canReply: boolean; messages: ThreadMessage[]; runs: CrewStep[] }> {
     await this.require('patients.view', 'conversations', conversationId);
     const { conversation, patient } = await this.#openConversation(conversationId);
     const [messages, runs] = await Promise.all([
@@ -89,7 +164,7 @@ export class Office extends Desk {
         text: this.readable(message),
         at: message.sentAt,
       })),
-      runs: runs.map((run) => ({ id: run.id, agent: run.agent, decision: run.decision.split(':')[0] ?? run.decision, at: run.createdAt })),
+      runs: runs.map(crewStep),
     };
   }
 
@@ -225,12 +300,18 @@ export class Office extends Desk {
   async metrics(): Promise<Metrics> {
     await this.require('metrics.view', 'metrics');
     const since = new Date(this.clock.now().getTime() - METRIC_DAYS * DAY_MS).toISOString();
-    const [messages, runs, visits, invoices] = await Promise.all([
+    const [messages, runs, visits, invoices, reports, feedback, waitlist, alerts] = await Promise.all([
       this.store.messages.list({ orderBy: 'sentAt' }),
       this.store.agentRuns.list(),
       this.store.appointments.list(),
-      this.store.invoices.list({ where: { status: 'due' } }),
+      this.store.invoices.list(),
+      this.store.reports.list(),
+      this.store.feedback.list(),
+      this.store.waitlist.list({ where: { status: 'booked' } }),
+      this.store.emergencyAlerts.list({ where: { level: 'emergency' } }),
     ]);
+    const isRecent = (at: string | undefined) => at !== undefined && at >= since;
+    const sum = (bills: typeof invoices) => bills.reduce((total, bill) => total + bill.amountPaise, 0);
     const waits: number[] = [];
     const waitingSince = new Map<string, string>();
     for (const message of messages.filter((item) => item.sentAt >= since)) {
@@ -253,8 +334,14 @@ export class Office extends Desk {
       bookings,
       hoursSavedEstimate: Math.round(((automaticReplies * MINUTES_PER_REPLY + bookings * MINUTES_PER_BOOKING) / 60) * 10) / 10,
       noShowPercent: finished.length === 0 ? undefined : Math.round((finished.filter((visit) => visit.status === 'no_show').length / finished.length) * 100),
+      waitlistFilled: waitlist.filter((entry) => isRecent(entry.updatedAt)).length,
+      reportsDelivered: reports.filter((report) => isRecent(report.sharedAt)).length,
+      collectedPaise: sum(invoices.filter((bill) => bill.status === 'paid' && isRecent(bill.paidAt) && (bill.remindersSent ?? 0) > 0)),
+      duePaise: sum(invoices.filter((bill) => bill.status === 'due')),
+      reviewRequests: feedback.filter((entry) => isRecent(entry.reviewRequestedAt)).length,
+      complaintsCaught: feedback.filter((entry) => isRecent(entry.escalatedAt)).length,
+      emergencies: alerts.filter((alert) => isRecent(alert.createdAt)).length,
       stoppedBySupervisor: recent.filter((run) => run.decision === 'block').length,
-      duePaise: invoices.reduce((sum, invoice) => sum + invoice.amountPaise, 0),
     };
   }
 
@@ -274,16 +361,21 @@ export class Office extends Desk {
     return { conversation, patient };
   }
 
-  async #queue(queue: Handoff['queue'], permission: Permission): Promise<QueueItem[]> {
-    await this.require(permission, 'handoffs');
+  async #openHandoffs(queue: Handoff['queue']): Promise<{ handoff: Handoff; patient: Patient }[]> {
     const [handoffs, patients] = await Promise.all([
       this.store.handoffs.list({ where: { queue, status: 'open' } }),
       queue === 'clinical' ? this.#clinicalPatients() : this.visiblePatients(),
     ]);
+    return handoffs.flatMap((handoff) => {
+      const patient = patients.get(handoff.patientId);
+      return patient ? [{ handoff, patient }] : [];
+    });
+  }
+
+  async #queue(queue: Handoff['queue'], permission: Permission): Promise<QueueItem[]> {
+    await this.require(permission, 'handoffs');
     const items = await Promise.all(
-      handoffs.map(async (handoff) => {
-        const patient = patients.get(handoff.patientId);
-        if (!patient) return undefined;
+      (await this.#openHandoffs(queue)).map(async ({ handoff, patient }) => {
         const message = handoff.messageId === undefined ? undefined : await this.store.messages.get(handoff.messageId);
         return {
           id: handoff.id,
@@ -297,7 +389,7 @@ export class Office extends Desk {
       }),
     );
     await this.audit('view', 'handoffs', undefined, undefined, queue);
-    return items.filter((item) => item !== undefined);
+    return items;
   }
 
   async #openClinical(handoffId: string): Promise<Handoff> {

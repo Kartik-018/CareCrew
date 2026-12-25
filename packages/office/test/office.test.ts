@@ -6,7 +6,7 @@ import { DEMO_CLINIC_ID, demoPhone, sampleReport, seedDemo } from '@carecrew/dem
 import { MockSmsSender } from '@carecrew/notify';
 import { AccessDenied, Cipher } from '@carecrew/security';
 import { InMemoryStore } from '@carecrew/store';
-import { BillDesk, CareDesk, FeedbackDesk, Office, PatientDesk, PublicLinks, ReportDesk, VisitDesk, type DeskOptions } from '../src/index';
+import { BillDesk, CareDesk, FeedbackDesk, Office, PatientDesk, PublicLinks, ReportDesk, StaffAssistant, VisitDesk, type DeskOptions } from '../src/index';
 
 async function openOffice() {
   const store = new InMemoryStore();
@@ -90,6 +90,58 @@ describe('scenario 10: who can see what', () => {
     const log = await clinic.auditLog.list();
     expect(log.map((entry) => entry.action)).toEqual(expect.arrayContaining(['view', 'denied']));
     expect(log.some((entry) => entry.entityId === first!.id && entry.patientId === first!.patient.id)).toBe(true);
+  });
+});
+
+describe('the staff assistant and live activity', () => {
+  it('gives each role its own task list and leaves out empty tasks', async () => {
+    const { desk } = office;
+    const names = async (role: Role, doctorId?: string) => (await desk(StaffAssistant, role, doctorId).brief()).tasks.map((task) => task.name);
+    expect(await names('receptionist')).toEqual(expect.arrayContaining(['front_desk', 'approvals', 'to_mark']));
+    expect(await names('receptionist')).not.toContain('clinical');
+    expect(await names('nurse')).toEqual(expect.arrayContaining(['clinical', 'reports_to_add']));
+    expect(await names('manager')).toEqual(['approvals', 'unhappy']);
+    expect(await names('billing')).toEqual(['overdue_bills']);
+    expect(await names('admin')).toEqual([]);
+  });
+
+  it('counts the visits of a doctor and hides names and money from the wrong roles', async () => {
+    const { desk, clinic, clock } = office;
+    const brief = await desk(StaffAssistant, 'doctor', 'demo-dr-iyer').brief();
+    expect(brief).toMatchObject({ part: 'afternoon', money: undefined });
+    const { visits } = brief;
+    expect(visits!.done + visits!.missed.length + visits!.toMark + visits!.left).toBeGreaterThanOrEqual(visits!.total - 1);
+    expect((await desk(StaffAssistant, 'billing').brief()).visits).toBeUndefined();
+    const visit = (await clinic.appointments.list({ where: { status: 'booked' }, orderBy: 'startsAt' }))[0]!;
+    clock.advanceTo(new Date(Math.max(Date.parse(visit.endsAt), clock.now().getTime())));
+    await desk(VisitDesk, 'receptionist').missed(visit.id);
+    const evening = await desk(StaffAssistant, 'manager').brief();
+    expect(evening.visits!.missed[0]?.name).toContain('•');
+    expect(evening.money!.dueCount).toBeGreaterThan(0);
+  });
+
+  it('shows what the crew did, without patients for a manager and only own patients for a doctor', async () => {
+    const { as, clinic, say } = office;
+    await say(5, 'clinic ka address bhejo');
+    const reception = await as('receptionist').activity();
+    expect(reception.length).toBeGreaterThan(3);
+    expect(reception[0]?.patient?.phone).toBe(demoPhone(5));
+    expect(JSON.stringify(await as('manager').activity())).not.toMatch(/\+91|"patient"/);
+    const own = new Set((await clinic.appointments.list({ where: { doctorId: 'demo-dr-rao' } })).map((visit) => visit.patientId));
+    for (const step of await as('doctor', 'demo-dr-rao').activity()) expect(own.has(step.patient!.id)).toBe(true);
+  });
+
+  it('records a screen that refreshes itself as one view, and does not record plain counts', async () => {
+    const { as, clinic, clock } = office;
+    const views = async () => (await clinic.auditLog.list({ where: { action: 'view' } })).length;
+    for (let refresh = 0; refresh < 5; refresh++) await as('receptionist').waiting();
+    expect(await views()).toBe(0);
+    for (let refresh = 0; refresh < 5; refresh++) await as('receptionist').conversations();
+    expect(await views()).toBe(1);
+    await as('nurse').conversations();
+    clock.advanceBy(HOUR_MS);
+    await as('receptionist').conversations();
+    expect(await views()).toBe(3);
   });
 });
 
