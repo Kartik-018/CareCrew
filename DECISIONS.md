@@ -144,3 +144,16 @@ The set-up page is a list of steps that opens the same forms as the Settings, Kn
 - **WhatsApp message ids are encrypted too**, because they contain the phone number.
 - **There are no foreign keys.** All three stores must behave the same, and erasing or restoring a clinic removes records in any order. The rules in `packages/office` and `packages/agents` keep the links valid.
 - **Migrations run as a separate step** (`pnpm db:migrate`), so two servers never change the tables at the same time. The app does not start on old tables.
+
+## 31. Staff sign-in: the clinic's staff list decides
+
+Better Auth keeps passwords and sessions (`packages/auth`). It never decides who may do what: the clinic's staff list is read on every request, so a new role or a blocked person takes effect at once.
+
+- **Only an administrator adds people.** There is no sign-up page. The person gets a link to choose a password, which works once, for 3 days. While no email service is connected, the link is shown to the administrator to hand over.
+- **A changed email address starts afresh.** The old address may have belonged to a stranger, so its password, sessions and links stop working, and the new address gets a link.
+- **Sessions last 12 hours and are not extended**, because clinic desks share computers.
+- **Guessing is limited** to 8 tries for each person and 40 for each network address in 15 minutes. The answers never show whether an address has an account.
+- **Links are stored as fingerprints and passwords as scrypt hashes.** Staff names and email addresses are plain text in the sign-in tables, because Better Auth searches by them. Patient data is never kept there.
+- **Google sign-in is optional** (`GOOGLE_CLIENT_ID`) and works only for people on the staff list.
+- **Better Auth runs without database transactions.** A new session looks up the staff list on a second connection. Waiting for that inside a transaction stopped everything in a test.
+- **In the demo**, one click signs in as any role, all accounts share a published password, and staff emails appear on the Demo inbox page. None of this exists when `DEMO_MODE=false`.

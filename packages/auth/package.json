@@ -1,0 +1,25 @@
+{
+  "name": "@carecrew/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./cookie": "./src/cookie.ts",
+    "./limits": "./src/limits.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@carecrew/config": "workspace:*",
+    "@carecrew/core": "workspace:*",
+    "@carecrew/notify": "workspace:*",
+    "@carecrew/security": "workspace:*",
+    "@carecrew/store": "workspace:*",
+    "better-auth": "^1.7.32"
+  },
+  "devDependencies": {
+    "drizzle-orm": "^0.45.4"
+  }
+}

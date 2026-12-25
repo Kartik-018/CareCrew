@@ -19,7 +19,7 @@ export default defineConfig({
   webServer: {
     command: `node node_modules/next/dist/bin/next start -H localhost -p ${port}`,
     cwd: join(import.meta.dirname, 'apps/web'),
-    url: `http://localhost:${port}/home`,
+    url: `http://localhost:${port}/sign-in`,
     timeout: 30_000,
     env: {
       DATA_DIR: mkdtempSync(join(tmpdir(), 'carecrew-e2e-')),

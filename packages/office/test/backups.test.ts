@@ -23,7 +23,8 @@ describe('backups', () => {
     const before = await office.clinic.patients.list();
     const { fileName, content } = await backups().make();
     expect(fileName).toBe('carecrew-backup-2026-12-25.enc');
-    expect(content).not.toMatch(/Demo|patients/);
+    // Long enough that encrypted text cannot contain it by chance.
+    for (const text of [content, Buffer.from(content.slice(3), 'base64url').toString('latin1')]) expect(text).not.toMatch(/"patients"|clinicId|createdAt/);
 
     await office.desk(SetupDesk, 'manager').saveKnowledge({ kind: 'faq', title: 'Added later', body: 'x' });
     await office.clinic.reports.delete(report!.id);

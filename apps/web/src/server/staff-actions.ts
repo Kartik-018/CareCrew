@@ -1,11 +1,10 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { unstable_rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { ROLES } from '@carecrew/core';
 import { OfficeProblem, type Office, type Problem } from '@carecrew/office';
-import { getOffice, ROLE_COOKIE } from './staff';
+import { getOffice } from './staff';
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; reason?: string; problem?: Problem };
 
@@ -16,16 +15,12 @@ async function change(work: (office: Office) => Promise<{ decision: string; viol
     if (verdict && verdict.decision !== 'send') return { ok: false, reason: verdict.violations.map((violation) => violation.reason).join('. ') };
     return { ok: true };
   } catch (error) {
+    // Going to the sign-in page is not a failure.
+    unstable_rethrow(error);
     return { ok: false, problem: error instanceof OfficeProblem ? error.problem : undefined };
   } finally {
     revalidatePath('/', 'layout');
   }
-}
-
-export async function chooseDemoRole(role: string): Promise<void> {
-  const known = ROLES.find((item) => item === role);
-  if (known) (await cookies()).set(ROLE_COOKIE, known, { sameSite: 'lax', httpOnly: true, path: '/' });
-  revalidatePath('/', 'layout');
 }
 
 export async function replyAction(conversationId: string, text: string): Promise<ActionResult> {

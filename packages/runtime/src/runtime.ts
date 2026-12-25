@@ -1,10 +1,11 @@
 import { Pipeline, type Services } from '@carecrew/agents';
+import { StaffAuth } from '@carecrew/auth';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import type { Env } from '@carecrew/config';
 import { AdjustableClock } from '@carecrew/core';
-import { DEMO_CLINIC_ID, seedDemo } from '@carecrew/demo';
+import { DEMO_CLINIC_ID, DEMO_CLINIC_IDS, DEMO_PASSWORD, seedDemo } from '@carecrew/demo';
 import { AnthropicLlmProvider, MockLlmProvider, type LlmProvider } from '@carecrew/llm';
-import { MockSmsSender } from '@carecrew/notify';
+import { MockEmailSender, MockSmsSender } from '@carecrew/notify';
 import { PublicLinks } from '@carecrew/office';
 import { Cipher } from '@carecrew/security';
 import { copyClinic, InMemoryStore, type Store } from '@carecrew/store';
@@ -19,8 +20,11 @@ export interface Runtime {
   pipeline: Pipeline;
   links: PublicLinks;
   cipher: Cipher;
+  auth: StaffAuth;
   /** Codes sent in demo mode, shown on the simulator phone. */
   demoSms: MockSmsSender;
+  /** Emails to staff in demo mode, shown in the demo inbox. */
+  demoEmail: MockEmailSender;
   /** Which outside services are really connected. The others are played by the demo. */
   connected: Readonly<Record<ServiceName, boolean>>;
   /** Runs the planned work that is due. Does nothing if it is already running. */
@@ -59,18 +63,22 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
   const cipher = new Cipher(env.ENCRYPTION_KEY);
   const store = await openStore(env, cipher, root);
   const clock = new AdjustableClock();
-  const demoSms = new MockSmsSender();
+  const [demoSms, demoEmail] = [new MockSmsSender(), new MockEmailSender()];
   const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, llm: createLlm(env), appUrl: env.APP_URL, onError: logError };
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = env;
+  const auth = new StaffAuth({ store, clock, email: demoEmail, secret: env.AUTH_SECRET, appUrl: env.APP_URL, google: clientId && clientSecret ? { clientId, clientSecret } : undefined, onError: logError });
   if (env.DEMO_MODE) {
     // The web app and the worker can start at the same moment.
     await store.exclusive('demo', async () => {
       if ((await store.clinicIds()).length === 0) await fillWithDemo(services);
+      await auth.setDemoAccounts(DEMO_CLINIC_IDS, DEMO_PASSWORD);
     });
     await resumeClock(store, clock);
   }
   const pipeline = new Pipeline(services);
   const planCleanUp = async () => {
     for (const clinicId of await store.clinicIds()) await pipeline.outreach.scheduleCleanUp(clinicId);
+    await auth.cleanUp();
   };
   await planCleanUp();
 
@@ -90,7 +98,9 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
     pipeline,
     cipher,
     links: new PublicLinks(services, pipeline),
+    auth,
     demoSms,
+    demoEmail,
     connected: { whatsapp: false, ai: services.llm instanceof AnthropicLlmProvider, database: env.STORE_PROVIDER === 'postgres', sms: false, email: false, payments: false },
     runDueJobs: async () => {
       if (!running) await runAlone(() => pipeline.queue.runDue());
@@ -100,6 +110,7 @@ export async function createRuntime(env: Env, root: string = projectRoot()): Pro
       while (running) await running;
       await runAlone(async () => {
         await fillWithDemo(services);
+        await auth.setDemoAccounts(DEMO_CLINIC_IDS, DEMO_PASSWORD);
         clock.reset();
         await planCleanUp();
       });

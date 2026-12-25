@@ -25,6 +25,9 @@ const envSchema = z.object({
   STORE_PROVIDER: z.enum(['json', 'postgres']).default('json'),
   /** Which program runs planned work such as reminders. The worker needs a database that both programs can reach. */
   JOB_RUNNER: z.enum(['web', 'worker']).default('web'),
+  /** Lets staff sign in with Google. Only people the clinic has added can use it. */
+  GOOGLE_CLIENT_ID: optionalText,
+  GOOGLE_CLIENT_SECRET: optionalText,
   LLM_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
   CHANNEL_PROVIDER: z.enum(['simulated', 'whatsapp']).default('simulated'),
   EMAIL_PROVIDER: z.enum(['mock', 'smtp']).default('mock'),
@@ -102,6 +105,9 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     }
   }
 
+  if ((filled['GOOGLE_CLIENT_ID'] === undefined) !== (filled['GOOGLE_CLIENT_SECRET'] === undefined)) {
+    problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be set, or both be blank. See BROWSER_SETUP.md');
+  }
   if (filled['JOB_RUNNER'] === 'worker' && !/^postgres(ql)?:/.test(filled['DATABASE_URL'] ?? '')) {
     problems.push('JOB_RUNNER=worker needs STORE_PROVIDER=postgres and a DATABASE_URL that starts with postgres://');
   }

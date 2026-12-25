@@ -1,24 +1,25 @@
 import 'server-only';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { ROLES, type Role } from '@carecrew/core';
-import { DEMO_CLINIC_ID } from '@carecrew/demo';
+import type { SignedIn } from '@carecrew/auth';
 import { Office, type DeskOptions } from '@carecrew/office';
 import type { StaffIdentity } from '@carecrew/security';
 import { getRuntime } from './runtime';
 
-export const ROLE_COOKIE = 'carecrew-demo-role';
-
-/** Who is using the app. Until sign-in is built, this is a demo account chosen in the header. */
-export const currentStaff = cache(async (): Promise<StaffIdentity> => {
-  const { env, store } = await getRuntime();
-  if (!env.DEMO_MODE) throw new Error('Staff sign-in is not built yet, so only demo mode can be used');
-  const chosen = (await cookies()).get(ROLE_COOKIE)?.value;
-  const role: Role = ROLES.find((item) => item === chosen) ?? 'receptionist';
-  const [person] = await store.forClinic(DEMO_CLINIC_ID).staff.list({ where: { role, active: true }, limit: 1 });
-  if (!person) throw new Error('This demo account does not exist');
-  return { staffId: person.id, clinicId: person.clinicId, role: person.role, doctorId: person.doctorId };
+/** Who is using the app, or nothing if nobody is signed in. Read once per request. */
+export const signedIn = cache(async (): Promise<SignedIn | undefined> => {
+  const { auth } = await getRuntime();
+  // Not from `headers()`: after a change of role, only `cookies()` has the new cookie.
+  return auth.identify(new Headers({ cookie: (await cookies()).toString() }));
 });
+
+/** Every staff page, download and change starts here. Anyone who is not signed in goes to the sign-in page. */
+export async function currentStaff(): Promise<StaffIdentity> {
+  const person = await signedIn();
+  if (!person) redirect('/sign-in');
+  return person.staff;
+}
 
 /** Opens one part of the office as the signed-in person. */
 export async function getDesk<D>(Type: new (options: DeskOptions) => D): Promise<D> {

@@ -2,11 +2,14 @@ import { entitySchemas, type EntityName, type Job, type JobStore } from '@carecr
 import { MemoryFileStore } from './files';
 import { byField, ENTITY_NAMES, fieldOf, type AnyRecord } from './records';
 import { Turns } from './turns';
-import { ConflictError, NotFoundError, uniqueKeys, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
+import { ConflictError, NotFoundError, uniqueKeys, type AccountRows, type AccountStorage, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
+
+export type Snapshot = ClinicRecords & { accounts: AccountRows };
 
 /** Keeps everything in memory. Used in tests, and as the base of the JSON file store. */
 export class InMemoryStore implements Store {
   readonly files: FileStore;
+  readonly accounts: AccountStorage & { kind: 'memory' } = { kind: 'memory', tables: { user: [], session: [], account: [], verification: [] }, save: () => this.changed() };
   readonly #turns = new Turns();
   readonly #tables = new Map<EntityName, Map<string, AnyRecord>>(ENTITY_NAMES.map((name) => [name, new Map<string, AnyRecord>()]));
 
@@ -83,11 +86,12 @@ export class InMemoryStore implements Store {
     return Promise.resolve();
   }
 
-  protected snapshot(): ClinicRecords {
-    return Object.fromEntries(ENTITY_NAMES.map((name) => [name, [...this.#table(name).values()]])) as unknown as ClinicRecords;
+  protected snapshot(): Snapshot {
+    return { ...(Object.fromEntries(ENTITY_NAMES.map((name) => [name, [...this.#table(name).values()]])) as unknown as ClinicRecords), accounts: this.accounts.tables };
   }
 
-  protected restore(snapshot: Partial<ClinicRecords>): void {
+  protected restore(snapshot: Partial<Snapshot>): void {
+    Object.assign(this.accounts.tables, snapshot.accounts);
     for (const name of ENTITY_NAMES) {
       const table = this.#table(name);
       table.clear();

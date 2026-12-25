@@ -1,12 +1,12 @@
 'use client';
 
-import { BookOpen, Bot, CalendarDays, ClipboardCheck, FileText, HeartPulse, House, IndianRupee, LockKeyhole, MessageCircle, MessageSquareText, ScrollText, Settings, Siren, Smartphone, Star, Stethoscope, Users } from 'lucide-react';
+import { BookOpen, Bot, CalendarDays, ClipboardCheck, FileText, HeartPulse, House, IndianRupee, LockKeyhole, LogOut, MessageCircle, MessageSquareText, ScrollText, Settings, Siren, Smartphone, Star, Stethoscope, UserRound, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useTransition } from 'react';
 import type { Role } from '@carecrew/core';
-import { chooseDemoRole } from '@/server/staff-actions';
+import { signOut, switchDemoRole } from '@/server/auth-actions';
 
 const ICONS = {
   home: House,
@@ -36,7 +36,7 @@ export interface NavLink {
 const REFRESH_MS = 10_000;
 
 /** A sidebar on large screens, and a bar that scrolls sideways on phones. */
-export function Nav({ items, role, roles, isBelowBanner }: { items: NavLink[]; role: Role; roles: readonly Role[]; isBelowBanner: boolean }) {
+export function Nav({ items, name, role, demoRoles, isBelowBanner }: { items: NavLink[]; name: string; role: Role; demoRoles: readonly Role[]; isBelowBanner: boolean }) {
   const t = useTranslations();
   const path = usePathname();
   const router = useRouter();
@@ -78,16 +78,34 @@ export function Nav({ items, role, roles, isBelowBanner }: { items: NavLink[]; r
           );
         })}
       </ul>
-      <label className="text-muted lg:border-border flex min-h-12 w-full items-center justify-between gap-2 px-2 text-sm sm:w-auto lg:order-first lg:mb-3 lg:block lg:border-b lg:pb-4">
-        {t('nav.viewAs')}
-        <select className="border-border bg-surface text-text min-h-11 rounded-xl border px-2 lg:mt-1 lg:block lg:w-full" value={role} disabled={isPending} onChange={(event) => startTransition(() => chooseDemoRole(event.target.value))}>
-          {roles.map((item) => (
-            <option key={item} value={item}>
-              {t(`roles.${item}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="lg:border-border flex min-h-12 w-full items-center gap-2 px-2 text-sm sm:w-auto lg:order-first lg:mb-3 lg:flex-wrap lg:gap-y-1 lg:border-b lg:pb-3">
+        {demoRoles.length > 0 ? (
+          <label className="text-muted flex min-w-0 flex-1 items-center gap-2 lg:block lg:basis-full">
+            <span className="hidden sm:inline">{t('nav.viewAs')}</span>
+            <select aria-label={t('nav.viewAs')} className="border-border bg-surface text-text min-h-11 w-full min-w-0 rounded-xl border px-2 sm:w-auto lg:mt-1 lg:w-full" value={role} disabled={isPending} onChange={(event) => startTransition(() => switchDemoRole(event.target.value))}>
+              {demoRoles.map((item) => (
+                <option key={item} value={item}>
+                  {t(`roles.${item}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="min-w-0 flex-1 truncate lg:basis-full">
+            <span className="font-medium">{name}</span> <span className="text-muted lg:block">{t(`roles.${role}`)}</span>
+          </p>
+        )}
+        <Link href="/account" className="text-muted hover:text-text inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl lg:min-h-9 lg:basis-full lg:justify-start lg:px-1">
+          <UserRound aria-hidden className="size-4" />
+          <span className="sr-only lg:not-sr-only">{t('auth.account')}</span>
+        </Link>
+        <form action={signOut} className="lg:basis-full">
+          <button type="submit" className="text-muted hover:text-text inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl lg:min-h-9 lg:px-1">
+            <LogOut aria-hidden className="size-4" />
+            <span className="sr-only lg:not-sr-only">{t('auth.signOut')}</span>
+          </button>
+        </form>
+      </div>
     </nav>
   );
 }

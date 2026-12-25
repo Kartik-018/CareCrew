@@ -4,10 +4,10 @@ import { entitySchemas, type EntityName, type Job, type JobStore } from '@carecr
 import type { Cipher } from '@carecrew/security';
 import { byField, ENTITY_NAMES, fieldOf, type AnyRecord } from '../records';
 import { Turns } from '../turns';
-import { ConflictError, NotFoundError, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from '../types';
+import { ConflictError, NotFoundError, type AccountStorage, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from '../types';
 import { Codec, type Row } from './codec';
 import { connect, isLocal, isUpToDate, migrate, type Connection, type Db, type Tx } from './connect';
-import { appRole, clinics, files, jobs, leases } from './schema';
+import { accountTables, appRole, clinics, files, jobs, leases } from './schema';
 
 export interface PostgresOptions {
   /** A PostgreSQL address, or "pglite:folder" for a database inside this program. */
@@ -36,6 +36,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export class PostgresStore implements Store {
   readonly files: FileStore;
   readonly jobs: JobStore;
+  readonly accounts: AccountStorage;
   readonly #connection: Connection;
   readonly #codecs: ReadonlyMap<EntityName, Codec>;
   readonly #turns = new Turns();
@@ -46,6 +47,7 @@ export class PostgresStore implements Store {
     this.#codecs = new Map(ENTITY_NAMES.map((name) => [name, new Codec(name, cipher)]));
     this.files = this.#fileStore(cipher);
     this.jobs = this.#jobStore();
+    this.accounts = { kind: 'postgres', db: connection.db, tables: accountTables };
   }
 
   static async open({ url, cipher, migrationsFolder, onError }: PostgresOptions): Promise<PostgresStore> {

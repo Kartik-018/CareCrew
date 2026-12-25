@@ -15,14 +15,25 @@ export const test = base.extend<{ noErrors: void }>({
 });
 export { expect };
 
+/** Signs in with one click, as visitors of the demo do. */
+export async function enterAs(page: Page, role: string): Promise<void> {
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: new RegExp(`^${role}`) }).click();
+  await expect(page).toHaveURL(/\/home$/);
+}
+
 export async function viewAs(page: Page, role: string): Promise<void> {
   await page.getByLabel('View demo as').selectOption({ label: role });
   await expect(page.getByLabel('View demo as')).toBeEnabled();
 }
 
 export async function openAs(page: Page, role: string, path: string): Promise<void> {
-  await page.goto('/home');
-  await viewAs(page, role);
+  if (await isSignedIn(page)) {
+    await page.goto('/home');
+    await viewAs(page, role);
+  } else {
+    await enterAs(page, role);
+  }
   await page.goto(path);
 }
 
@@ -33,7 +44,10 @@ export async function write(page: Page, text: string): Promise<void> {
   await expect(page.getByRole('log').getByText(text, { exact: true })).toBeVisible();
 }
 
+const isSignedIn = async (page: Page) => (await page.context().cookies()).some(({ name }) => name.includes('session'));
+
 export async function openSimulator(page: Page): Promise<void> {
+  if (!(await isSignedIn(page))) await enterAs(page, 'Receptionist');
   await page.goto('/simulator');
   await expect(page.getByRole('button', { name: 'New patient' })).toBeEnabled();
 }

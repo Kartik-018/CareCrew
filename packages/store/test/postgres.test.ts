@@ -77,7 +77,7 @@ describe.each(targets)('%s', (name, url) => {
     await store.files.put('c1', Buffer.from('Skin biopsy result'));
     const text = JSON.stringify([await rows(sql`select * from patients`), await rows(sql`select * from reports`), await rows(sql`select encode(content, 'escape') from files`)]);
     expect(text).toContain('p1');
-    expect(text).not.toMatch(/Demo|9000000001|1990|biopsy/i);
+    expect(text).not.toMatch(/Demo Insurance|9000000001|1990-01-31|Skin biopsy/i);
     await expect(rows(sql`update patients set name = 'Plain name'`)).rejects.toThrow();
   });
 

@@ -4,6 +4,7 @@ import { DAY_MS, freeSlots, HOUR_MS, inDaytime, istDayAt, MINUTE_MS, newId } fro
 import { DEMO_CLINIC_ID, sampleReport } from '@carecrew/demo';
 import { crewStep, VisitDesk, type CrewStep } from '@carecrew/office';
 import { getRuntime, type Runtime } from './runtime';
+import { currentStaff } from './staff';
 
 export interface SimulatorState {
   now: string;
@@ -24,6 +25,7 @@ const PHONE = /^\+9110009\d{5}$/;
 const MAX_TEXT = 1_000;
 
 async function openDemo(phone: string): Promise<Runtime> {
+  await currentStaff();
   const runtime = await getRuntime();
   if (!runtime.env.DEMO_MODE) throw new Error('The simulator works only in demo mode');
   if (!PHONE.test(phone)) throw new Error('Unknown simulator phone');

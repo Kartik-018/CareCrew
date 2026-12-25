@@ -10,7 +10,7 @@ This document describes the target design. `PROGRESS.md` says which parts exist 
 flowchart LR
   Patient([Patient on WhatsApp]) <--> Channel[packages/channels]
   Staff([Clinic staff]) <--> Web[apps/web]
-  Web --> Runtime[packages/agents runtime]
+  Web --> Runtime[packages/runtime: agents and planned work]
   Channel --> Runtime
   Worker[apps/worker] --> Runtime
   Runtime --> Safety[packages/safety]
@@ -18,8 +18,9 @@ flowchart LR
   Runtime --> Store[packages/store]
   Runtime --> Notify[packages/notify]
   Store --> Security[packages/security]
-  Web --> Auth[packages/auth]
+  Runtime --> Auth[packages/auth: staff sign-in]
   Auth --> Store
+  Auth --> Notify
 ```
 
 ## Packages
@@ -34,10 +35,10 @@ flowchart LR
 | `packages/channels` | `ChannelAdapter` interface, simulated and WhatsApp Cloud channels | core, config |
 | `packages/notify` | Email and SMS interfaces, mocks and real adapters | core, config |
 | `packages/store` | Repository interfaces; in-memory, encrypted JSON and Postgres stores | core, security, config |
-| `packages/auth` | Staff sign-in, sessions, password reset, role checks | core, security, store, notify, config |
+| `packages/auth` | Staff sign-in, sessions, password links. What a role may do is in `packages/security` | core, security, store, notify, config |
 | `packages/agents` | Orchestrator, agents, tools, job queue, shared memory | every package above except auth |
 | `apps/web` | Next.js screens, route handlers, server actions, simulator | all packages |
-| `packages/runtime` | Builds the running system from `.env`: store, services, pipeline, demo data and the job loop | every package above except auth |
+| `packages/runtime` | Builds the running system from `.env`: store, services, sign-in, pipeline, demo data and the job loop | every package above |
 | `apps/worker` | Runs due jobs apart from the web app, and the database commands | runtime, store, config |
 
 `core`, `safety` and `agents` never import a web framework, so they can be tested without a browser or a server.
@@ -84,6 +85,12 @@ sequenceDiagram
   Sch->>V: draft confirmation
   V->>P: checked confirmation is sent
 ```
+
+## Staff sign-in
+
+1. `apps/web/src/proxy.ts` sends visitors without a cookie to the sign-in page. This is a convenience, not the protection.
+2. Every page, download and change calls `currentStaff` in `apps/web/src/server/staff.ts`. It checks the session and reads the person from the clinic's staff list.
+3. The desks in `packages/office` receive that person, check the role for each action and write the audit log.
 
 ## Jobs and time
 

@@ -228,7 +228,8 @@ export class SetupDesk extends Desk {
     return this.store.staff.list({ orderBy: 'name' });
   }
 
-  async saveStaff(input: StaffInput, id?: string): Promise<void> {
+  /** Returns the person's id. `isFree` says whether nobody else signs in with an address, at any clinic. */
+  async saveStaff(input: StaffInput, id?: string, isFree: (email: string) => Promise<boolean> = () => Promise.resolve(true)): Promise<string> {
     await this.require('staff.manage', 'staff', id);
     const { name, email, role, doctorId, onDuty, active } = input;
     // A doctor's account must point at their calendar, or they would see no patients.
@@ -238,15 +239,18 @@ export class SetupDesk extends Desk {
       const admins = await this.store.staff.list({ where: { role: 'admin', active: true } });
       if (admins.length === 1 && admins[0]?.id === id) throw new OfficeProblem('last_admin');
     }
+    if (!(await isFree(fields.email))) throw new OfficeProblem('email_exists');
+    const stamp = this.stamp();
     try {
-      if (id === undefined) await this.store.staff.insert({ ...this.stamp(), ...fields });
+      if (id === undefined) await this.store.staff.insert({ ...stamp, ...fields });
       else if (await this.store.staff.get(id)) await this.store.staff.update(id, { ...fields, updatedAt: this.now() });
       else throw new OfficeProblem('handled');
     } catch (error) {
       if (error instanceof ConflictError) throw new OfficeProblem('email_exists');
       throw error;
     }
-    await this.audit(id === undefined ? 'create' : 'update', 'staff', id, undefined, `${role}, ${active ? 'active' : 'not active'}`);
+    await this.audit(id === undefined ? 'create' : 'update', 'staff', id ?? stamp.id, undefined, `${role}, ${active ? 'active' : 'not active'}`);
+    return id ?? stamp.id;
   }
 
   /** Which parts of the set-up are filled in. */

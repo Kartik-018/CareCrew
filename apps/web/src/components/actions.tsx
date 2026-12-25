@@ -10,6 +10,7 @@ export interface ActionResult {
   problem?: Problem;
   notSent?: boolean;
   message?: string;
+  link?: string;
 }
 
 export function Outcome({ result }: { result: ActionResult | undefined }) {
@@ -23,9 +24,10 @@ export function Outcome({ result }: { result: ActionResult | undefined }) {
     return result.reason ? t('staff.blocked', { reason: result.reason }) : t('staff.failed');
   };
   return (
-    <p role="status" className={result ? (isClean ? 'text-success mt-2 text-sm' : 'border-warning mt-2 border-l-4 pl-3 text-sm') : ''}>
+    <div role="status" className={result ? (isClean ? 'text-success mt-2 text-sm' : 'border-warning mt-2 border-l-4 pl-3 text-sm') : ''}>
       {text()}
-    </p>
+      {result?.link && <code className="border-border bg-background text-text mt-2 block rounded-xl border p-3 text-xs break-all select-all">{result.link}</code>}
+    </div>
   );
 }
 

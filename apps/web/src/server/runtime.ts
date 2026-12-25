@@ -1,4 +1,5 @@
 import 'server-only';
+import { connection } from 'next/server';
 import { parseEnv } from '@carecrew/config';
 import { createRuntime, startJobs, type Runtime } from '@carecrew/runtime';
 
@@ -13,7 +14,9 @@ async function start(): Promise<Runtime> {
   return runtime;
 }
 
-export function getRuntime(): Promise<Runtime> {
+export async function getRuntime(): Promise<Runtime> {
+  // Waits for a visitor. Next.js also runs pages while it builds them, and that must not open the clinic's data.
+  await connection();
   holder.carecrew ??= start().catch((error: unknown) => {
     holder.carecrew = undefined;
     throw error;

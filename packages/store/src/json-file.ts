@@ -2,10 +2,18 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Cipher } from '@carecrew/security';
 import { DiskFileStore } from './files';
-import { InMemoryStore } from './memory';
-import type { ClinicRecords } from './types';
+import { InMemoryStore, type Snapshot } from './memory';
 
 const CONTEXT = 'carecrew:json-store';
+
+/** Sign-in records hold real dates, which JSON turns into text. Clinic records keep their dates as text. */
+function parse(content: string): Partial<Snapshot> {
+  const snapshot = JSON.parse(content) as Partial<Snapshot>;
+  for (const row of Object.values(snapshot.accounts ?? {}).flat()) {
+    for (const [field, value] of Object.entries(row)) if (field.endsWith('At') && typeof value === 'string') row[field] = new Date(value);
+  }
+  return snapshot;
+}
 
 /** Zero-setup store for demo mode. The whole file is encrypted. Use it from one process only. */
 export class JsonFileStore extends InMemoryStore {
@@ -30,7 +38,7 @@ export class JsonFileStore extends InMemoryStore {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     // A file that cannot be decrypted stops the app. Starting empty would overwrite the clinic's data.
-    if (content !== undefined) store.restore(JSON.parse(cipher.decrypt(content, CONTEXT)) as Partial<ClinicRecords>);
+    if (content !== undefined) store.restore(parse(cipher.decrypt(content, CONTEXT)));
     return store;
   }
 

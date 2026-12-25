@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, customType, doublePrecision, index, integer, jsonb, pgPolicy, pgRole, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, boolean, customType, doublePrecision, index, integer, jsonb, pgPolicy, pgRole, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import type { Entities, EntityName } from '@carecrew/core';
 
 /**
@@ -353,7 +353,47 @@ export const files = pgTable('files', { clinicId: word().notNull(), key: word().
 ]);
 
 /** Who is working on something that must not happen twice at the same time, such as answering one conversation. */
-export const leases = pgTable('leases', { key: word().primaryKey(), holder: word().notNull(), until: at().notNull() });
+export const leases = pgTable('leases', { key: word().primaryKey(), holder: word().notNull(), until: at().notNull() }).enableRLS();
+
+/**
+ * Staff sign-in, with the fields that Better Auth uses. Row-level security without a policy keeps these tables closed
+ * to every role except the owner, because they are read before anyone is signed in.
+ */
+const moment = () => timestamp({ withTimezone: true, precision: 3 });
+const authStamp = () => ({ id: word().primaryKey(), createdAt: moment().notNull().defaultNow(), updatedAt: moment().notNull().defaultNow() });
+
+export const accountTables = {
+  user: pgTable(
+    'auth_users',
+    { ...authStamp(), name: text().notNull(), email: text().notNull(), emailVerified: boolean().notNull().default(false), image: text(), clinicId: word().notNull(), staffId: word().notNull() },
+    (t) => [uniqueIndex('auth_users_email').on(t.email), uniqueIndex('auth_users_staff').on(t.clinicId, t.staffId)],
+  ).enableRLS(),
+  session: pgTable(
+    'auth_sessions',
+    { ...authStamp(), userId: word().notNull(), token: text().notNull(), expiresAt: moment().notNull(), ipAddress: text(), userAgent: text() },
+    (t) => [uniqueIndex('auth_sessions_token').on(t.token), index().on(t.userId), index().on(t.expiresAt)],
+  ).enableRLS(),
+  account: pgTable(
+    'auth_accounts',
+    {
+      ...authStamp(),
+      userId: word().notNull(),
+      accountId: text().notNull(),
+      providerId: text().notNull(),
+      accessToken: text(),
+      refreshToken: text(),
+      idToken: text(),
+      accessTokenExpiresAt: moment(),
+      refreshTokenExpiresAt: moment(),
+      scope: text(),
+      password: text(),
+    },
+    (t) => [index().on(t.userId), uniqueIndex('auth_accounts_provider').on(t.providerId, t.accountId)],
+  ).enableRLS(),
+  verification: pgTable('auth_verifications', { ...authStamp(), identifier: text().notNull(), value: text().notNull(), expiresAt: moment().notNull() }, (t) => [index().on(t.identifier), index().on(t.expiresAt)]).enableRLS(),
+};
+/** Drizzle's tools only find tables that are exported by name. */
+export const { user: authUsers, session: authSessions, account: authAccounts, verification: authVerifications } = accountTables;
 
 export const entityTables = {
   clinics,

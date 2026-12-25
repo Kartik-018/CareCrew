@@ -5,6 +5,7 @@ import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 import { brand } from '@carecrew/config/brand';
 import { Header } from '@/components/header';
+import { getRuntime } from '@/server/runtime';
 import './globals.css';
 
 export const metadata: Metadata = { title: { default: brand.name, template: `%s | ${brand.name}` }, description: brand.tagline };
@@ -16,12 +17,13 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  const [locale, { env }] = await Promise.all([getLocale(), getRuntime()]);
   return (
-    <html lang={await getLocale()} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider>
           <ThemeProvider attribute="class" disableTransitionOnChange>
-            <Header />
+            <Header isDemo={env.DEMO_MODE} />
             {children}
           </ThemeProvider>
         </NextIntlClientProvider>

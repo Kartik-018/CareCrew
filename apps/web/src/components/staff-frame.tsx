@@ -3,12 +3,16 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ROLES } from '@carecrew/core';
-import { currentStaff, getOffice } from '@/server/staff';
+import { getRuntime } from '@/server/runtime';
+import { getOffice, signedIn } from '@/server/staff';
 import { Nav, type NavLink } from './nav';
 
 /** Navigation for this role, with the emergency banner pinned on top of every page until someone acts. */
 export async function StaffFrame({ children }: { children: ReactNode }) {
-  const [office, staff, t] = await Promise.all([getOffice(), currentStaff(), getTranslations('emergencies')]);
+  // Sends anyone who is not signed in to the sign-in page.
+  const office = await getOffice();
+  const [{ env }, person, t] = await Promise.all([getRuntime(), signedIn(), getTranslations('emergencies')]);
+  if (!person) return null;
   const seesPatients = office.allows('patients.view');
   const seesVisits = office.allows('appointments.view');
   const { emergencies, urgent, clinical, approvals } = await office.waiting();
@@ -31,7 +35,7 @@ export async function StaffFrame({ children }: { children: ReactNode }) {
     { name: 'privacy', show: office.allows('privacy.manage') },
     { name: 'logs', show: office.allows('logs.view') },
     { name: 'settings', show: office.allows('clinic.manage') },
-    { name: 'simulator', show: true, startsGroup: true },
+    { name: 'simulator', show: env.DEMO_MODE, startsGroup: true },
   ];
   return (
     <>
@@ -47,7 +51,7 @@ export async function StaffFrame({ children }: { children: ReactNode }) {
         )}
       </div>
       <div className="lg:flex">
-        <Nav items={all.filter((item) => item.show).map(({ name, count, startsGroup }) => ({ name, count, startsGroup }))} role={staff.role} roles={ROLES} isBelowBanner={urgent > 0} />
+        <Nav items={all.filter((item) => item.show).map(({ name, count, startsGroup }) => ({ name, count, startsGroup }))} name={person.name} role={person.staff.role} demoRoles={env.DEMO_MODE ? ROLES : []} isBelowBanner={urgent > 0} />
         <main id="content" className="mx-auto w-full max-w-7xl min-w-0 flex-1 px-4 py-6 sm:px-6">
           {children}
         </main>

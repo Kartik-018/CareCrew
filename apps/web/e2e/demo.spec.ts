@@ -1,4 +1,4 @@
-import { expect, openAs, openSimulator, test, viewAs, write } from './helpers';
+import { enterAs, expect, openAs, openSimulator, test, viewAs, write } from './helpers';
 
 test('a nurse answers a medical question that reception cannot read', async ({ page }) => {
   await openSimulator(page);
@@ -71,7 +71,7 @@ test('only a manager can approve a discount', async ({ page }) => {
 test('every page fits a 360 px phone, in Hindi and the dark theme', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme: 'dark' });
   const page = await context.newPage();
-  await page.goto('/home');
+  await enterAs(page, 'Manager');
   await page.getByRole('button', { name: 'हिन्दी' }).click();
   await expect(page.getByRole('heading', { name: 'कमांड सेंटर' })).toBeVisible();
   for (const path of ['/home', '/inbox', '/clinical', '/approvals', '/emergencies', '/calendar', '/patients', '/reports', '/care', '/bills', '/feedback', '/simulator']) {
@@ -84,7 +84,7 @@ test('every page fits a 360 px phone, in Hindi and the dark theme', async ({ bro
 });
 
 test('a visit is booked in Hinglish and the reminder arrives', async ({ page }) => {
-  await page.goto('/simulator');
+  await openSimulator(page);
   await page.getByRole('button', { name: 'Book in Hinglish' }).click();
   await expect(page.getByRole('log')).toContainText('confirm hai', { timeout: 15_000 });
   await expect(page.getByRole('log')).toContainText('Reminder:', { timeout: 15_000 });

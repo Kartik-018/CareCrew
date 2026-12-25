@@ -3,7 +3,7 @@ import { AccessDenied } from '@carecrew/security';
 import { z } from 'zod';
 import { downloadResponse } from '@/server/file-response';
 import { getRuntime } from '@/server/runtime';
-import { currentStaff } from '@/server/staff';
+import { currentStaff, signedIn } from '@/server/staff';
 
 const MAX_BYTES = 400_000_000;
 
@@ -26,6 +26,7 @@ export async function POST(request: Request): Promise<Response> {
   // Another website must not be able to send a file here with this person's sign-in.
   const origin = request.headers.get('origin');
   if (origin === null || new URL(origin).host !== request.headers.get('host')) return new Response(null, { status: 403 });
+  if (!(await signedIn())) return new Response(null, { status: 401 });
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BYTES) return Response.json({ ok: false, problem: 'invalid' }, { status: 413 });
   try {
     return Response.json({ ok: true, madeAt: await (await openDesk()).restore(await request.text()) });

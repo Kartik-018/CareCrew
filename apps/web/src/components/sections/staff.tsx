@@ -1,9 +1,9 @@
 import { getTranslations } from 'next-intl/server';
 import { ROLES, type Doctor, type Staff } from '@carecrew/core';
 import { SetupDesk } from '@carecrew/office';
-import { ActionForm } from '@/components/actions';
+import { ActionButton, ActionForm } from '@/components/actions';
 import { Badge, Field, Fold, Tick } from '@/components/page-parts';
-import { saveStaff } from '@/server/setup-actions';
+import { inviteStaff, saveStaff } from '@/server/setup-actions';
 import { getDesk } from '@/server/staff';
 
 async function StaffFields({ person, doctors }: { person?: Staff; doctors: readonly Doctor[] }) {
@@ -71,6 +71,12 @@ export async function StaffSection() {
                 <ActionForm submit={t('staff.save')} run={saveStaff.bind(null, person.id)} keep>
                   <StaffFields person={person} doctors={doctors} />
                 </ActionForm>
+                {person.active && (
+                  <div className="border-border mt-5 border-t pt-4">
+                    <p className="text-muted mb-2 text-sm">{t('settings.inviteHint')}</p>
+                    <ActionButton label={t('settings.invite')} run={inviteStaff.bind(null, person.id)} />
+                  </div>
+                )}
               </div>
             </details>
           </li>

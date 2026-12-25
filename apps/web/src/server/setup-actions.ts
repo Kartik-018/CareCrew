@@ -6,7 +6,7 @@ import { AGENT_IDS, ROLES } from '@carecrew/core';
 import { LogDesk, PrivacyDesk, SetupDesk } from '@carecrew/office';
 import { at, explain, phoneNumber, rupees, text, type DeskResult } from './changes';
 import { getRuntime } from './runtime';
-import { getDesk } from './staff';
+import { currentStaff, getDesk } from './staff';
 
 const agentId = z.enum(AGENT_IDS);
 const clock = z.string().regex(/^\d{2}:\d{2}$/);
@@ -108,20 +108,44 @@ export async function saveDoctor(id: string | undefined, form: FormData): Promis
   return { ...result, message: (await getTranslations('settings'))('visitsOnLeave', { count: visitsOnLeave }) };
 }
 
+/** Someone new, or with a new address, gets a link to choose a password. */
 export async function saveStaff(id: string | undefined, form: FormData): Promise<DeskResult> {
-  return at(SetupDesk, (desk) =>
-    desk.saveStaff(
+  const [{ auth }, { clinicId }] = await Promise.all([getRuntime(), currentStaff()]);
+  const email = text(form, 'email');
+  let invitation: DeskResult | undefined;
+  const result = await at(SetupDesk, async (desk) => {
+    const staffId = await desk.saveStaff(
       {
         name: text(form, 'name') ?? '',
-        email: z.email().parse(text(form, 'email')),
+        email: z.email().parse(email),
         role: z.enum(ROLES).parse(form.get('role')),
         doctorId: text(form, 'doctorId'),
         onDuty: isOn(form, 'onDuty'),
         active: isOn(form, 'active'),
       },
       id,
-    ),
-  );
+      (address) => auth.isEmailFree(address, id),
+    );
+    const needsLink = id === undefined ? isOn(form, 'active') : (await auth.staffChanged(clinicId, id)).needsLink;
+    if (needsLink) invitation = await invited(clinicId, staffId, email ?? '');
+  });
+  return result.ok && invitation ? invitation : result;
+}
+
+async function invited(clinicId: string, staffId: string, email: string): Promise<DeskResult> {
+  const [{ auth }, t] = await Promise.all([getRuntime(), getTranslations('settings')]);
+  const { link } = await auth.invite(clinicId, staffId);
+  return { ok: true, message: link ? t('invitedByHand') : t('invited', { email }), link };
+}
+
+/** Sends the link again, for example when it has ended. */
+export async function inviteStaff(staffId: string): Promise<DeskResult> {
+  let invitation: DeskResult | undefined;
+  const result = await at(SetupDesk, async (desk) => {
+    const person = (await desk.staffList()).find((item) => item.id === staffId && item.active);
+    if (person) invitation = await invited(person.clinicId, person.id, person.email);
+  });
+  return result.ok ? (invitation ?? { ok: false, problem: 'handled' }) : result;
 }
 
 export async function resetDemo(): Promise<DeskResult> {

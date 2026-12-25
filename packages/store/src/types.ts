@@ -32,6 +32,17 @@ export interface FileStore {
   delete(clinicId: string, key: string): Promise<void>;
 }
 
+/**
+ * Where staff sign-in keeps passwords and sessions. This is apart from clinic data, because it is read before anyone is
+ * signed in. `packages/auth` is the only code that uses it.
+ */
+export type AccountStorage =
+  | { readonly kind: 'memory'; readonly tables: AccountRows; /** Must be called after every change. */ save(): Promise<void> }
+  | { readonly kind: 'postgres'; readonly db: object; readonly tables: Record<AccountTable, object> };
+export const ACCOUNT_TABLES = ['user', 'session', 'account', 'verification'] as const;
+type AccountTable = (typeof ACCOUNT_TABLES)[number];
+export type AccountRows = Record<AccountTable, Record<string, unknown>[]>;
+
 export interface Store {
   /** The only way to reach clinic data, so a query without a clinic is not possible. */
   forClinic(clinicId: string): ClinicStore;
@@ -40,6 +51,7 @@ export interface Store {
   replaceClinic(clinicId: string, records: ClinicRecords): Promise<void>;
   readonly jobs: JobStore;
   readonly files: FileStore;
+  readonly accounts: AccountStorage;
   /** Runs work with the same key one after another, also when several copies of the app share the database. */
   exclusive<T>(key: string, work: () => Promise<T>): Promise<T>;
   close(): Promise<void>;

@@ -159,6 +159,10 @@ async function addHistory(setup: Setup, from: number, count: number): Promise<vo
   await fillToday(setup, seenBefore);
 }
 
+/** Known to everyone, so it only protects invented data. Shown on the sign-in page in demo mode. */
+export const DEMO_PASSWORD = 'neem-tree-demo';
+export const DEMO_CLINIC_IDS: readonly string[] = demoClinics.map((demo) => demo.clinic.id);
+
 /** Fills an empty store with two invented clinics. Does nothing if any clinic already exists. */
 export async function seedDemo({ store, clock, cipher, appUrl }: Pick<Services, 'store' | 'clock' | 'cipher' | 'appUrl'>): Promise<boolean> {
   if ((await store.clinicIds()).length > 0) return false;

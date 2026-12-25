@@ -60,6 +60,11 @@ describe('parseEnv', () => {
     expect(problemsOf({ ...base, JOB_RUNNER: 'worker' })).toHaveLength(1);
   });
 
+  it('needs both Google values or neither', () => {
+    expect(problemsOf({ ...base, GOOGLE_CLIENT_ID: 'id' })).toHaveLength(1);
+    expect(problemsOf({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' })).toHaveLength(0);
+  });
+
   it('never prints a secret in an error', () => {
     const secret = 'short-secret-value';
     expect(problemsOf({ ...base, AUTH_SECRET: secret, ENCRYPTION_KEY: secret }).join('\n')).not.toContain(secret);

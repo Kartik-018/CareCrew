@@ -1,5 +1,6 @@
 import 'server-only';
 import { revalidatePath } from 'next/cache';
+import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { fromIst } from '@carecrew/core';
 import { OfficeProblem, type DeskOptions, type Problem } from '@carecrew/office';
@@ -14,6 +15,8 @@ export interface DeskResult {
   reason?: string;
   /** Something the person should know, shown instead of "Saved". */
   message?: string;
+  /** An address to hand over, shown under the message. */
+  link?: string;
 }
 
 /** Runs one change and explains only known problems to the person. */
@@ -22,6 +25,8 @@ export async function explain(work: () => Promise<unknown>): Promise<DeskResult>
     await work();
     return { ok: true };
   } catch (error) {
+    // Going to the sign-in page is not a failure.
+    unstable_rethrow(error);
     if (error instanceof z.ZodError) return { ok: false, problem: 'invalid' };
     return { ok: false, problem: error instanceof OfficeProblem ? error.problem : undefined };
   } finally {
