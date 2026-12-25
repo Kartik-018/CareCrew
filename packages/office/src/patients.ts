@@ -1,4 +1,4 @@
-import { ageOn, type Consent, type Patient } from '@carecrew/core';
+import { ageOn, istDateKey, type Consent, type Patient } from '@carecrew/core';
 import { Desk, OfficeProblem, type PatientSummary } from './desk';
 import { checkFile, type StoredFileType } from './reports';
 
@@ -146,7 +146,7 @@ export class PatientDesk extends Desk {
 
   #clean(details: PatientDetails): PatientDetails {
     const { name, phone, dateOfBirth, language, insurer, guardian } = details;
-    if (dateOfBirth !== undefined && dateOfBirth > this.now().slice(0, 10)) throw new OfficeProblem('future_birth_date');
+    if (dateOfBirth !== undefined && dateOfBirth > istDateKey(this.clock.now())) throw new OfficeProblem('future_birth_date');
     return { name: this.textOf(name), phone, dateOfBirth, language, insurer, guardian };
   }
 

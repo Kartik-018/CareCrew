@@ -6,7 +6,6 @@ import {
   istDayAt,
   MINUTE_MS,
   newId,
-  type AgentId,
   type Appointment,
   type CarePlan,
   type Doctor,
@@ -17,14 +16,14 @@ import {
   type Language,
 } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
-import type { ClinicStore } from '@carecrew/store';
+import { cleanUp, type ClinicStore } from '@carecrew/store';
 import { createLink } from './links';
 import type { Outbox, SendOptions } from './outbox';
 import type { Services, Thread } from './services';
 import { languageFor } from './settings';
 import { fillTemplate } from './templates';
 import { announceFreeSlot, cancelReminders, FORM_LINK_MS, nextToken, scheduleReminders } from './tools';
-import { formatDay, formatRupees, formatTime, templateText, wording, type TemplateName } from './wording';
+import { formatDay, formatRupees, formatTime, TEMPLATES, templateText, wording, type TemplateName } from './wording';
 
 const FEEDBACK_AFTER_MS = 3 * HOUR_MS;
 const RATING_VALID_MS = 3 * DAY_MS;
@@ -35,6 +34,7 @@ const FOLLOW_UP_NOTICE_DAYS = 2;
 const PAYMENT_REMINDER_GAP_MS = 7 * DAY_MS;
 const MAX_PAYMENT_REMINDERS = 3;
 const PAYMENT_LINK_MS = 7 * DAY_MS;
+const CLEAN_UP_HOUR = 3;
 
 /** Messages the clinic starts: reminders, notices and offers. Each one still goes through the Supervisor. */
 export class Outreach {
@@ -57,6 +57,7 @@ export class Outreach {
       payment_due: (job) => outreach().#paymentReminder(job),
       waitlist_fill: (job) => outreach().#fillFromWaitlist(job),
       waitlist_expire: (job) => outreach().#expireOffer(job),
+      clean_up: (job) => outreach().#cleanUp(job),
     };
   }
 
@@ -75,7 +76,7 @@ export class Outreach {
     if (report?.status !== 'ready') throw new Error('This report is not ready to send');
     const thread = await this.threadFor(clinicId, report.patientId);
     // The name of the test is left out, because the patient has not confirmed who they are yet.
-    return this.#start(thread, 'reports', 'report_ready', () => [thread.clinic.name]);
+    return this.#start(thread, 'report_ready', () => [thread.clinic.name]);
   }
 
   /** After a completed visit: asks for feedback a few hours later, in the daytime. */
@@ -87,7 +88,7 @@ export class Outreach {
   async visitMissed(appointment: Appointment): Promise<Verdict | undefined> {
     const thread = await this.threadFor(appointment.clinicId, appointment.patientId);
     const doctor = await this.#doctor(thread.store, appointment.doctorId);
-    return doctor && this.#start(thread, 'scheduler', 'missed_visit', () => [doctor.name]);
+    return doctor && this.#start(thread, 'missed_visit', () => [doctor.name]);
   }
 
   /** Staff moved a visit. The patient is told, reminders move too, and the old time is offered to the waitlist. */
@@ -96,7 +97,7 @@ export class Outreach {
     await announceFreeSlot(this.#queue, before, this.#now());
     const thread = await this.threadFor(after.clinicId, after.patientId);
     const doctor = await this.#doctor(thread.store, after.doctorId);
-    return doctor && this.#start(thread, 'scheduler', 'visit_moved', (language) => [doctor.name, formatTime(after.startsAt, language), String(after.token)]);
+    return doctor && this.#start(thread, 'visit_moved', (language) => [doctor.name, formatTime(after.startsAt, language), String(after.token)]);
   }
 
   /** Staff cancelled a visit. The patient is told, so nobody travels for nothing, and the time goes to the waitlist. */
@@ -105,7 +106,7 @@ export class Outreach {
     await this.timeFreed(appointment);
     const thread = await this.threadFor(appointment.clinicId, appointment.patientId);
     const doctor = await this.#doctor(thread.store, appointment.doctorId);
-    return doctor && this.#start(thread, 'scheduler', 'visit_cancelled', (language) => [doctor.name, formatTime(appointment.startsAt, language)]);
+    return doctor && this.#start(thread, 'visit_cancelled', (language) => [doctor.name, formatTime(appointment.startsAt, language)]);
   }
 
   /** Offers a time that has become free to the waitlist. */
@@ -148,7 +149,7 @@ export class Outreach {
     if (invoice?.status !== 'due') throw new Error('There is nothing to pay on this bill');
     const thread = await this.threadFor(clinicId, invoice.patientId);
     const url = await createLink({ ...this.#services, store, clinicId }, { patientId: invoice.patientId, purpose: 'payment', targetId: invoice.id, validMs: PAYMENT_LINK_MS });
-    const verdict = await this.#start(thread, 'billing', 'payment_due', () => [thread.clinic.name, formatRupees(invoice.amountPaise), url], { isPersonal: true });
+    const verdict = await this.#start(thread, 'payment_due', () => [thread.clinic.name, formatRupees(invoice.amountPaise), url], { isPersonal: true });
     if (verdict?.decision === 'send') await store.invoices.update(invoice.id, { remindersSent: (invoice.remindersSent ?? 0) + 1, updatedAt: this.#now().toISOString() });
     return verdict;
   }
@@ -175,6 +176,11 @@ export class Outreach {
     await this.#outbox.send(thread, { kind: 'agent', agent: 'pre_visit' }, { text }, { trigger: 'visit_booked', quotes: first && { knowledgeIds: [first.id] } });
   }
 
+  /** Removes old records every night, as the clinic's retention setting says. */
+  async scheduleCleanUp(clinicId: string): Promise<void> {
+    await this.#queue.add({ clinicId, type: 'clean_up', payload: {}, runAt: istDayAt(this.#now(), 1, CLEAN_UP_HOUR), key: 'clean_up' });
+  }
+
   #now(): Date {
     return this.#services.clock.now();
   }
@@ -187,8 +193,9 @@ export class Outreach {
    * Sends a message the clinic starts, unless the agent is switched off or staff have taken over the chat.
    * Working hours do not hold it back, because a reminder that arrives late is no use.
    */
-  async #start(thread: Thread, agent: AgentId, name: TemplateName, valuesIn: (language: Language) => string[], options: Pick<SendOptions, 'asks' | 'quotes' | 'isPersonal'> = {}): Promise<Verdict | undefined> {
+  async #start(thread: Thread, name: TemplateName, valuesIn: (language: Language) => string[], options: Pick<SendOptions, 'asks' | 'quotes' | 'isPersonal'> = {}): Promise<Verdict | undefined> {
     if (thread.conversation.agentsPausedAt) return undefined;
+    const { agent } = TEMPLATES[name];
     const [setting] = await thread.store.agentSettings.list({ where: { agent }, limit: 1 });
     if (setting?.enabled === false) return undefined;
     const language = languageFor(setting, thread.patient.language);
@@ -205,7 +212,7 @@ export class Outreach {
     const doctor = await this.#doctor(store, appointment.doctorId);
     if (!doctor) return;
     const thread = await this.threadFor(job.clinicId, appointment.patientId);
-    await this.#start(thread, 'scheduler', 'appointment_reminder', (language) => [doctor.name, formatTime(appointment.startsAt, language), String(appointment.token)]);
+    await this.#start(thread, 'appointment_reminder', (language) => [doctor.name, formatTime(appointment.startsAt, language), String(appointment.token)]);
   }
 
   async #feedbackRequest(job: Job): Promise<void> {
@@ -216,7 +223,7 @@ export class Outreach {
     const doctor = await this.#doctor(store, appointment.doctorId);
     if (answered || !doctor) return;
     const thread = await this.threadFor(job.clinicId, appointment.patientId);
-    await this.#start(thread, 'feedback', 'feedback_request', () => [doctor.name], {
+    await this.#start(thread, 'feedback_request', () => [doctor.name], {
       asks: { kind: 'rating', appointmentId: appointment.id, expiresAt: new Date(this.#now().getTime() + RATING_VALID_MS).toISOString() },
     });
   }
@@ -235,7 +242,7 @@ export class Outreach {
         return;
       }
     }
-    const verdict = await this.#start(thread, 'follow_up', ...this.#careMessage(thread, plan, doctor));
+    const verdict = await this.#start(thread, ...this.#careMessage(thread, plan, doctor));
     if (!verdict) {
       // The chat is with staff right now. Try again tomorrow, so the reminder is not lost.
       await this.#queue.add({ clinicId: job.clinicId, type: job.type, payload: job.payload, runAt: new Date(now.getTime() + DAY_MS), key: job.key });
@@ -288,7 +295,7 @@ export class Outreach {
     for (const entry of waiting.filter((item) => item.from <= slot && slot < item.until)) {
       const thread = await this.threadFor(job.clinicId, entry.patientId);
       const expiresAt = new Date(now.getTime() + OFFER_VALID_MS);
-      const verdict = await this.#start(thread, 'scheduler', 'slot_opened', (language) => [doctor.name, formatTime(slot, language)], {
+      const verdict = await this.#start(thread, 'slot_opened', (language) => [doctor.name, formatTime(slot, language)], {
         asks: { kind: 'waitlist_offer', waitlistId: entry.id, doctorId, slot, expiresAt: expiresAt.toISOString() },
       });
       // Someone who cannot be messaged is skipped, so the time still reaches the next person.
@@ -297,6 +304,17 @@ export class Outreach {
       await this.#queue.add({ clinicId: job.clinicId, type: 'waitlist_expire', payload: { waitlistId: entry.id }, runAt: expiresAt, key: `waitlist_expire:${entry.id}` });
       return;
     }
+  }
+
+  async #cleanUp({ clinicId }: Job): Promise<void> {
+    const store = this.#services.store.forClinic(clinicId);
+    const [clinic] = await store.clinics.list({ limit: 1 });
+    if (!clinic) return;
+    const { patients, messages, logs } = await cleanUp(store, this.#services.store.files, clinic, this.#now());
+    const now = this.#now().toISOString();
+    if (patients + messages + logs > 0) await store.auditLog.insert({ id: newId(), clinicId, createdAt: now, updatedAt: now, actor: { kind: 'system' }, action: 'delete', entity: 'patients', detail: `Nightly clean-up: ${patients} patients, ${messages} messages, ${logs} log entries` });
+    // If this night fails after every retry, the next start of the app plans it again.
+    await this.scheduleCleanUp(clinicId);
   }
 
   async #expireOffer(job: Job): Promise<void> {

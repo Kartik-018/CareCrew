@@ -55,7 +55,7 @@ export function RegistrationForm({ token, name, insurers, done, language, consen
       </label>
       <label className="block text-sm font-medium">
         {t('birthDate')}
-        <input type="date" name="birthDate" required value={birthDate} max={new Date().toISOString().slice(0, 10)} min="1900-01-01" onChange={(event) => setBirthDate(event.target.value)} className="field" />
+        <input type="date" name="birthDate" required value={birthDate} max={new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })} min="1900-01-01" onChange={(event) => setBirthDate(event.target.value)} className="field" />
       </label>
       {isMinor(birthDate) && (
         <fieldset className="border-accent space-y-3 rounded-xl border p-4">

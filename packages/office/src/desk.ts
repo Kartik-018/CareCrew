@@ -24,6 +24,16 @@ const PROBLEMS = {
   close_emergency_first: 'Close the emergency first. The agents stay paused until then',
   phone_exists: 'Another patient already has this number',
   invalid: 'Some details are missing or not valid',
+  always_on: 'Safety and Supervisor are always on and cannot be changed',
+  has_visits: 'This doctor still has booked visits. Move or cancel them first',
+  sessions_overlap: 'Two sittings on the same day overlap',
+  email_exists: 'Someone already uses this email address',
+  last_admin: 'At least one administrator must stay active',
+  template_values: 'Keep each value once, with words before, after and between the values',
+  template_length: 'Write between 1 and 1,024 characters',
+  template_content: 'The Supervisor would stop this wording. Remove medical words, results and offers',
+  in_use: 'This patient has a booked visit or an unpaid bill. Settle it first',
+  retention_short: 'The law needs records to be kept for at least one year',
 } as const;
 export type Problem = keyof typeof PROBLEMS;
 export class OfficeProblem extends Error {
@@ -144,7 +154,7 @@ export class Desk {
   /** Doctors see their own patients. Everyone else with access sees the whole clinic. */
   protected async visiblePatients(): Promise<Map<string, Patient>> {
     const [patients, doctors] = await Promise.all([this.allPatients(), this.doctorsOf()]);
-    return new Map([...patients].filter(([id, patient]) => canSeePatient(this.staff, patient, [...(doctors.get(id) ?? [])])));
+    return new Map([...patients].filter(([id, patient]) => !patient.erasedAt && canSeePatient(this.staff, patient, [...(doctors.get(id) ?? [])])));
   }
 
   /** The patient, if this person may see them. The refusal is recorded. */

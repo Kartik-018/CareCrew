@@ -57,6 +57,7 @@ async function start(): Promise<Runtime> {
     await resumeClock(store, clock);
   }
   const pipeline = new Pipeline(services);
+  for (const clinicId of await store.clinicIds()) await pipeline.outreach.scheduleCleanUp(clinicId);
   let running = false;
   setInterval(() => {
     if (running) return;

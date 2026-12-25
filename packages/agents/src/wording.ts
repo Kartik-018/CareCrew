@@ -1,4 +1,4 @@
-import { toIst, type Language } from '@carecrew/core';
+import { toIst, type AgentId, type Language } from '@carecrew/core';
 
 type Text<Values extends unknown[]> = Readonly<Record<Language, (...values: Values) => string>>;
 
@@ -28,6 +28,11 @@ export const wording = {
     en: () => 'Thank you. A member of our team will reply to you here.',
     hi: () => 'धन्यवाद। हमारी टीम का एक सदस्य आपको यहीं जवाब देगा।',
     hinglish: () => 'Thank you. Hamari team ka ek member aapko yahin reply karega.',
+  },
+  pleaseVisit: {
+    en: () => "The doctor's team would like to see you in person about this. Reply BOOK to choose a time.",
+    hi: () => 'डॉक्टर की टीम इस बारे में आपसे मिलना चाहती है। समय चुनने के लिए BOOK लिखें।',
+    hinglish: () => 'Doctor ki team is baare mein aapse milna chahti hai. Time choose karne ke liye BOOK reply karein.',
   },
   offerSlots: {
     en: (doctor, slots) => `${doctor} is available at these times:\n${slots}\nReply with the number you prefer.`,
@@ -286,18 +291,18 @@ export const wording = {
  * approved templates, so each one here is also a template with the same words.
  */
 export const TEMPLATES = {
-  appointment_reminder: { wording: 'reminder', values: 3 },
-  visit_moved: { wording: 'visitMoved', values: 3 },
-  visit_cancelled: { wording: 'visitCancelled', values: 2 },
-  missed_visit: { wording: 'missedVisit', values: 1 },
-  slot_opened: { wording: 'slotOpened', values: 2 },
-  report_ready: { wording: 'reportReady', values: 1 },
-  follow_up_due: { wording: 'followUpDue', values: 2 },
-  care_reminder: { wording: 'careReminder', values: 2 },
-  care_notice: { wording: 'careNotice', values: 1 },
-  payment_due: { wording: 'paymentDue', values: 3 },
-  feedback_request: { wording: 'feedbackRequest', values: 1 },
-} as const satisfies Record<string, { wording: keyof typeof wording; values: number }>;
+  appointment_reminder: { wording: 'reminder', values: 3, agent: 'scheduler' },
+  visit_moved: { wording: 'visitMoved', values: 3, agent: 'scheduler' },
+  visit_cancelled: { wording: 'visitCancelled', values: 2, agent: 'scheduler' },
+  missed_visit: { wording: 'missedVisit', values: 1, agent: 'scheduler' },
+  slot_opened: { wording: 'slotOpened', values: 2, agent: 'scheduler' },
+  report_ready: { wording: 'reportReady', values: 1, agent: 'reports' },
+  follow_up_due: { wording: 'followUpDue', values: 2, agent: 'follow_up' },
+  care_reminder: { wording: 'careReminder', values: 2, agent: 'follow_up' },
+  care_notice: { wording: 'careNotice', values: 1, agent: 'follow_up' },
+  payment_due: { wording: 'paymentDue', values: 3, agent: 'billing' },
+  feedback_request: { wording: 'feedbackRequest', values: 1, agent: 'feedback' },
+} as const satisfies Record<string, { wording: keyof typeof wording; values: number; agent: AgentId }>;
 export type TemplateName = keyof typeof TEMPLATES;
 
 const fill = (name: TemplateName, language: Language) => wording[TEMPLATES[name].wording][language] as (...values: string[]) => string;

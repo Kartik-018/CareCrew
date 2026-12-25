@@ -84,7 +84,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Patients, calendar
 - [ ] Agents, knowledge base, templates
 - [ ] Privacy centre, logs, settings, onboarding
-- [ ] Scenario test 10
+- [x] Scenario test 10, and rules for setup, privacy requests, retention and logs (decisions 26 and 27)
 
 ### Phase 9: database and sign-in
 - [ ] Postgres schema, migrations, seed, row-level security

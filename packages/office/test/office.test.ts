@@ -1,34 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Pipeline } from '@carecrew/agents';
-import { SimulatedWhatsAppChannel } from '@carecrew/channels';
-import { fixedClock, fromIst, HOUR_MS, type Role } from '@carecrew/core';
-import { DEMO_CLINIC_ID, demoPhone, sampleReport, seedDemo } from '@carecrew/demo';
-import { MockLlmProvider } from '@carecrew/llm';
-import { MockSmsSender } from '@carecrew/notify';
-import { AccessDenied, Cipher } from '@carecrew/security';
-import { InMemoryStore } from '@carecrew/store';
-import { BillDesk, CareDesk, FeedbackDesk, Office, PatientDesk, PublicLinks, ReportDesk, StaffAssistant, VisitDesk, type DeskOptions } from '../src/index';
-
-async function openOffice() {
-  const store = new InMemoryStore();
-  const clock = fixedClock(fromIst(2026, 12, 25, 15));
-  const channel = new SimulatedWhatsAppChannel();
-  const errors: unknown[] = [];
-  const services = { store, clock, channel, sms: new MockSmsSender(), llm: new MockLlmProvider(), cipher: new Cipher(Buffer.alloc(32, 7).toString('base64')), appUrl: 'http://localhost:3000', onError: (error: unknown) => errors.push(error) };
-  await seedDemo(services);
-  const pipeline = new Pipeline(services);
-  const clinic = store.forClinic(DEMO_CLINIC_ID);
-  const as = (role: Role, doctorId?: string) =>
-    new Office({ store, clock, pipeline, staff: { staffId: `${DEMO_CLINIC_ID}-${role}`, clinicId: DEMO_CLINIC_ID, role, doctorId } });
-  let count = 0;
-  const say = async (patient: number, text: string) => {
-    clock.advanceBy(1000);
-    await pipeline.receive({ clinicId: DEMO_CLINIC_ID, from: demoPhone(patient), text, externalId: `t.${++count}` });
-  };
-  const links = new PublicLinks(services, pipeline);
-  const desk = <D extends object>(Type: new (options: DeskOptions) => D, role: Role, doctorId?: string) => new Type({ store, clock, pipeline, staff: { staffId: `${DEMO_CLINIC_ID}-${role}`, clinicId: DEMO_CLINIC_ID, role, doctorId } });
-  return { clinic, clock, channel, as, say, desk, links, pipeline, services };
-}
+import { fromIst, HOUR_MS, type Role } from '@carecrew/core';
+import { demoPhone, sampleReport } from '@carecrew/demo';
+import { AccessDenied } from '@carecrew/security';
+import { BillDesk, CareDesk, FeedbackDesk, PatientDesk, ReportDesk, StaffAssistant, VisitDesk } from '../src/index';
+import { openOffice } from './open-office';
 
 let office: Awaited<ReturnType<typeof openOffice>>;
 beforeEach(async () => {
@@ -315,6 +290,16 @@ describe('reports and private links', () => {
     const { desk, clinic } = office;
     const [patient] = await clinic.patients.list({ limit: 1 });
     await expect(desk(ReportDesk, 'nurse').add(patient!.id, 'x', new TextEncoder().encode('<script>'))).rejects.toThrow(/PDF, JPG or PNG/);
+  });
+});
+
+describe('dates in India', () => {
+  it('accepts a baby born today, even before 5:30 am when it is still yesterday in UTC', async () => {
+    const reception = office.desk(PatientDesk, 'receptionist');
+    office.clock.advanceTo(fromIst(2026, 12, 26, 2));
+    const baby = { name: 'Baby Demo', language: 'en' as const, guardian: { name: 'Parent Demo', phone: '+911000009999' } };
+    await reception.add({ ...baby, phone: '+911000009999', dateOfBirth: '2026-12-26' });
+    await expect(reception.add({ ...baby, phone: '+911000009998', dateOfBirth: '2026-12-27' })).rejects.toThrow(/future/);
   });
 });
 

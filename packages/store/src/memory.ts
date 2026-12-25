@@ -63,6 +63,15 @@ export class InMemoryStore implements Store {
     return Promise.resolve();
   }
 
+  /** Removes every record and file. Used only to start the demo again. */
+  async clear(): Promise<void> {
+    for (const { clinicId, fileKey } of [...this.#table('reports').values(), ...this.#table('documents').values()] as Entities['reports'][]) {
+      if (fileKey) await this.files.delete(clinicId, fileKey);
+    }
+    for (const table of this.#tables.values()) table.clear();
+    await this.changed();
+  }
+
   /** Called after every change. The JSON store uses it to save the file. */
   protected changed(): Promise<void> {
     return Promise.resolve();

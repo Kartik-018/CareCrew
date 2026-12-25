@@ -42,6 +42,20 @@ const timeRange = z
 /** The same text in each language a patient can use. Agreeing to a text you cannot read is not consent. */
 const localText = z.object({ en: z.string().min(1), hi: z.string().min(1), hinglish: z.string().min(1) });
 
+/** A year, from rule 8(3) of the Digital Personal Data Protection Rules, 2025. */
+export const MIN_RETENTION_DAYS = 365;
+
+/** What WhatsApp charges per delivered message, in paise. Used only for estimates. */
+export const messageRatesSchema = z.object({
+  template: z.number().nonnegative(),
+  marketing: z.number().nonnegative(),
+  reply: z.number().nonnegative(),
+  freeReplies: z.number().int().nonnegative(),
+});
+export type MessageRates = z.infer<typeof messageRatesSchema>;
+/** Reported rates for India from October 2026, before tax. Clinics can change them in Settings. */
+export const DEFAULT_RATES: MessageRates = { template: 11.5, marketing: 86.31, reply: 11.5, freeReplies: 1_000 };
+
 export const clinicSchema = record({
   name: z.string().min(1),
   kind: z.enum(['clinic', 'lab']),
@@ -51,7 +65,9 @@ export const clinicSchema = record({
   emergencyNumbers: clinicEmergencyNumbersSchema,
   hours: z.array(z.object({ weekday, open: clockTime, close: clockTime })),
   consentTexts: z.object({ care: localText, marketing: localText, guardian: localText }),
-  retentionDays: z.number().int().min(30),
+  /** The data protection rules need at least a year. */
+  retentionDays: z.number().int().min(MIN_RETENTION_DAYS),
+  rates: messageRatesSchema.optional(),
   reviewLink: z.url().optional(),
 });
 
@@ -98,8 +114,10 @@ export const patientSchema = record({
   /** When the person on this number last proved who they are with an SMS code and date of birth. */
   phoneVerifiedAt: at.optional(),
   optedOutAt: at.optional(),
-  /** Under legal hold, a record cannot be deleted. */
-  legalHoldReason: z.string().optional(),
+  /** The patient asked for erasure, but the law requires the record to be kept until this day. Nothing is sent meanwhile. */
+  hold: z.object({ until: day, reason: z.string().min(1) }).optional(),
+  /** Set when everything personal was removed. Only bills and proof of consent stay, without a name. */
+  erasedAt: at.optional(),
 });
 
 export const consentSchema = record({
@@ -328,6 +346,18 @@ export const knowledgeSchema = record({
   pricePaise: paise.optional(),
 });
 
+/** Something a patient asked for under the data protection law. */
+export const privacyRequestSchema = record({
+  patientId: id,
+  kind: z.enum(['export', 'erase', 'correct']),
+  /** What the patient said, in the words of the person who took the request. */
+  note: z.string().max(1000).optional(),
+  status: z.enum(['open', 'done', 'on_hold', 'refused']),
+  outcome: z.string().max(1000).optional(),
+  handledBy: id.optional(),
+  closedAt: at.optional(),
+});
+
 /** One agent decision. Text fields are masked before they are stored. */
 export const agentRunSchema = record({
   conversationId: id.optional(),
@@ -385,6 +415,7 @@ export const entitySchemas = {
   feedback: feedbackSchema,
   templates: templateSchema,
   knowledge: knowledgeSchema,
+  privacyRequests: privacyRequestSchema,
   agentRuns: agentRunSchema,
   auditLog: auditEntrySchema,
   jobs: jobSchema,

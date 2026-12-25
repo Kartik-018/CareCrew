@@ -23,6 +23,8 @@ export type Permission =
   | 'metrics.view'
   | 'agents.manage'
   | 'knowledge.manage'
+  /** Clinic details, doctors, opening hours and message rates. */
+  | 'clinic.manage'
   | 'staff.manage'
   | 'privacy.manage'
   | 'logs.view';
@@ -33,8 +35,8 @@ const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
   nurse: ['patients.view', 'patients.view_contact', 'appointments.view', 'appointments.manage', 'visits.finish', 'clinical.view', 'clinical.reply', 'reports.view_status', 'reports.view_contents', 'reports.upload', 'emergencies.handle'],
   doctor: ['patients.view', 'patients.view_contact', 'appointments.view', 'visits.finish', 'clinical.view', 'clinical.reply', 'care_plans.write', 'reports.view_status', 'reports.view_contents', 'reports.upload', 'emergencies.handle'],
   billing: ['patients.view', 'patients.view_contact', 'billing.manage', 'emergencies.handle'],
-  manager: ['metrics.view', 'appointments.view', 'feedback.view', 'approvals.decide', 'discounts.approve', 'agents.manage', 'knowledge.manage', 'emergencies.handle'],
-  admin: ['metrics.view', 'agents.manage', 'knowledge.manage', 'staff.manage', 'privacy.manage', 'logs.view', 'emergencies.handle'],
+  manager: ['metrics.view', 'appointments.view', 'feedback.view', 'approvals.decide', 'discounts.approve', 'agents.manage', 'knowledge.manage', 'clinic.manage', 'emergencies.handle'],
+  admin: ['metrics.view', 'agents.manage', 'knowledge.manage', 'clinic.manage', 'staff.manage', 'privacy.manage', 'logs.view', 'emergencies.handle'],
 };
 
 export interface StaffIdentity {

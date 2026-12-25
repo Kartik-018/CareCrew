@@ -329,7 +329,17 @@
     "nothing_due": "There is nothing to pay on this bill.",
     "close_emergency_first": "Close the emergency first. The agents stay paused until then.",
     "phone_exists": "Another patient already has this number.",
-    "invalid": "Some details are missing or not valid. Please check and try again."
+    "invalid": "Some details are missing or not valid. Please check and try again.",
+    "always_on": "Safety and Supervisor are always on. Nobody can change them.",
+    "has_visits": "This doctor still has booked visits. Move or cancel them first.",
+    "sessions_overlap": "Two sittings on the same day overlap.",
+    "email_exists": "Someone already uses this email address.",
+    "last_admin": "At least one administrator must stay active.",
+    "template_values": "Keep each value, such as '{'name'}', exactly once, with words before, after and between them.",
+    "template_length": "Write between 1 and 1,024 characters.",
+    "template_content": "The Supervisor would stop this wording. Remove medical words, results and offers.",
+    "in_use": "This patient has a booked visit or an unpaid bill. Settle it first.",
+    "retention_short": "The law needs records to be kept for at least one year."
   },
   "calendar": {
     "intro": "Drag a visit to a free time, or press Move. The Scheduler tells the patient.",

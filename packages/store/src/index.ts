@@ -1,3 +1,4 @@
+export * from './erasure';
 export * from './files';
 export * from './json-file';
 export { InMemoryStore } from './memory';

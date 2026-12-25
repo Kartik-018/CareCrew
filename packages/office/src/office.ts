@@ -1,4 +1,5 @@
 import { DAY_MS, type AgentRun, type Approval, type Conversation, type EmergencyAlert, type Handoff, type Message, type Patient } from '@carecrew/core';
+import { wording } from '@carecrew/agents';
 import type { Verdict } from '@carecrew/safety';
 import { AccessDenied, type Permission } from '@carecrew/security';
 import { Desk, OfficeProblem, type PatientSummary } from './desk';
@@ -206,12 +207,20 @@ export class Office extends Desk {
     return verdict;
   }
 
+  /** Asks the patient to come in, in their own language, and marks the question answered. */
+  async askToVisit(handoffId: string): Promise<Verdict> {
+    await this.require('clinical.reply', 'handoffs', handoffId);
+    const { patientId } = await this.#openClinical(handoffId);
+    const patient = await this.store.patients.get(patientId);
+    return this.answerClinical(handoffId, wording.pleaseVisit[patient?.language ?? 'en']());
+  }
+
   async markHandled(handoffId: string): Promise<void> {
     await this.require('clinical.reply', 'handoffs', handoffId);
     await this.#finish(await this.#openClinical(handoffId), 'closed', 'update');
   }
 
-  async approvals(): Promise<(QueueItem & { agent: string; canDecide: boolean })[]> {
+  async approvals(): Promise<(QueueItem & { agent: string; canDecide: boolean; isRoutine: boolean })[]> {
     await this.require('approvals.decide', 'approvals');
     const [pending, patients] = await Promise.all([this.store.approvals.list({ where: { status: 'pending' } }), this.allPatients()]);
     await this.audit('view', 'approvals');
@@ -229,6 +238,8 @@ export class Office extends Desk {
           at: approval.createdAt,
           agent: approval.agent,
           canDecide: this.#mayDecide(approval),
+          // Held only by the agent's own setting. The Supervisor found nothing wrong with it.
+          isRoutine: approval.violations.length === 0,
         },
       ];
     });
@@ -240,6 +251,14 @@ export class Office extends Desk {
     const verdict = await this.pipeline.approve(this.staff.clinicId, approvalId, this.staff.staffId, edited);
     if (verdict.decision === 'send') await this.audit('message', 'approvals', approvalId, approval.patientId, edited === undefined ? 'Approved' : 'Approved with changes');
     return verdict;
+  }
+
+  /** Sends every draft that only waits because of an agent's setting. Drafts with a warning still need one decision each. */
+  async approveRoutine(): Promise<{ sent: number; left: number }> {
+    const routine = (await this.approvals()).filter((approval) => approval.isRoutine && approval.canDecide);
+    let sent = 0;
+    for (const { id } of routine) if ((await this.approve(id)).decision === 'send') sent++;
+    return { sent, left: routine.length - sent };
   }
 
   async reject(approvalId: string, note: string): Promise<void> {

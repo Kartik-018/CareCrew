@@ -26,6 +26,7 @@ const request = c(
   'open|closed|close|khula|khuli|khulta|band|holiday|sunday|hours',
   'stop|unsubscribe|confirm*|waitlist|reminder|reminders',
   'waiting list',
+  'service|services',
   'doctor|dr|specialist|dermatologist|physiotherapy|physiotherapist|dentist|gynaecologist|gynecologist|paediatrician|pediatrician|cardiologist|orthopaedic|ent|physician|dental',
   'skin|eye|heart|child|kidney|bone doctor|specialist|clinic|checkup',
   'bachchon|bachcho|bachche|bacchon ke|ka doctor',

@@ -107,3 +107,16 @@ Safety and Supervisor have no settings at all, and the record format rejects any
 ## 25. New template wording waits for approval
 
 An edited template keeps its old wording in use until WhatsApp approves the new one, so reminders never stop. New wording is checked first: each value must appear once, never at the start, at the end or next to another value (WhatsApp rejects those), and the Supervisor must accept the words.
+
+## 26. Erasing a patient, and keeping what the law needs
+
+When a patient asks for erasure, the administrator sees whether anything is still open and when the record was last used. There are two choices:
+
+- **Erase now** removes messages, visits, reports, files, notes, feedback and log entries. Bills stay for the accounts and consents stay as proof, both without a name.
+- **Keep until a date, then erase** stops all messages at once, and the nightly clean-up erases the record on that day. The suggested day is three years after the last visit, or one year after the last contact, whichever is later.
+
+A record with a booked visit or an unpaid bill is never erased, by hand or automatically. The one-year minimum comes from rule 8(3) of the Digital Personal Data Protection Rules, 2025, which applies from 13 May 2027. The three years follow the medical council's rule for hospital records and are a suggestion only. The clinic's lawyer should confirm both.
+
+## 27. WhatsApp cost estimates
+
+Since 1 October 2026 WhatsApp also charges for replies, after 1,000 free ones a month for each number. The default rates (template and reply ₹0.115, marketing ₹0.8631, before tax) come from several published reports, not from Meta's own rate card, which could not be opened without an account. They can be changed in Settings and are only used for estimates.

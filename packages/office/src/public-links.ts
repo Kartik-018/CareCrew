@@ -1,6 +1,6 @@
 import { OfficeProblem } from './desk';
 import { findLink, type Pipeline, type Services } from '@carecrew/agents';
-import { ageOn, newId, type ClinicRecordStamp, type Clinic, type Invoice, type Patient } from '@carecrew/core';
+import { ageOn, istDateKey, newId, type ClinicRecordStamp, type Clinic, type Invoice, type Patient } from '@carecrew/core';
 import { z } from 'zod';
 import { checkFile, type StoredFileType } from './reports';
 
@@ -65,7 +65,7 @@ export class PublicLinks {
     const now = this.#now();
     const isMinor = ageOn(input.birthDate, this.#services.clock.now()) < 18;
     if (isMinor && (!input.guardianName || !input.guardianAgrees)) return 'guardian_needed';
-    if (input.birthDate > now.slice(0, 10)) throw new OfficeProblem('future_birth_date');
+    if (input.birthDate > istDateKey(this.#services.clock.now())) throw new OfficeProblem('future_birth_date');
     const checked = files.slice(0, MAX_FILES).map((file) => ({ ...file, type: checkFile(file.content) }));
 
     const clinic = await this.#clinic(store);
