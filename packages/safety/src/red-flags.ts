@@ -1,4 +1,4 @@
-import { Concept, tokenize } from './text';
+import { Concept, findNear, NOT, tokenize, type Span } from './text';
 
 export const RED_FLAG_CATEGORIES = [
   'chest_pain',
@@ -26,7 +26,6 @@ export interface ScreenResult {
 const c = (...phrases: string[]) => new Concept(...phrases);
 const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index).join('|');
 
-const NOT = 'not|no|cant|cannot|unable|dont|doesnt|isnt|wont|nahi|nahin|nahe|nhi|nai|नहीं|नही';
 const not = c(NOT);
 
 const chest = c('chest|seene|seena|sine|sina|chhati|chati|chhaati', 'सीने|सीना|छाती|चेस्ट');
@@ -251,7 +250,7 @@ const dangerousSugar = c(numbers(15, 59), numbers(400, 900));
 
 /** Tests and measurements that contain a word such as "blood" but describe no bleeding. */
 const neutral = c(
-  'blood test|tests|report|reports|group|bank|sugar|sample|pressure|donation|work',
+  'blood test|tests|report|reports|group|bank|sugar|sample', 'blood pressure|donation|work',
   'khoon|khun ki|ka janch|jaanch|test|report|sample',
   'खून की|का जांच|टेस्ट|रिपोर्ट|सैंपल',
   'by accident',
@@ -275,11 +274,10 @@ const happeningNow = c(
   'today|again|still|since|currently|aaj|abhi|phir|fir|dobara|kal|yesterday|आज|अभी|फिर|दोबारा|कल',
   'ho|aa|lag|pad raha|rahi|rahe|rha|rhi',
   'हो|आ|लग|पड़ रहा|रही|रहे',
-  `${NOT} fine|ok|okay|good|well|better|theek|thik|sahi|ठीक`,
+  `${NOT} fine|ok|okay|good|well|better|theek|thik`, `${NOT} sahi|ठीक`,
   `theek|thik|sahi|ठीक ${NOT}`,
 );
 
-type Span = { start: number; end: number };
 type Rule = { category: RedFlagCategory; concepts: readonly Concept[]; within: number };
 
 const near = (category: RedFlagCategory, within: number, ...concepts: Concept[]): Rule => ({ category, concepts, within });
@@ -338,17 +336,6 @@ const RULES: readonly Rule[] = [
   near('other_urgent', 3, bloodSugar, dangerousSugar),
 ];
 
-/** Finds the first place where every concept of a rule appears close to the first one. */
-function matchRule(rule: Rule, tokens: readonly string[]): Span[] {
-  const [first, ...others] = rule.concepts.map((concept) => concept.find(tokens));
-  if (!first || others.some((spans) => spans.length === 0)) return [];
-  return first.filter((anchor) =>
-    others.every((spans) =>
-      spans.some((span) => span.start - anchor.end <= rule.within && anchor.start - span.end <= rule.within),
-    ),
-  );
-}
-
 const DAYS_PER_UNIT: readonly (readonly [Concept, number])[] = [
   [c('day|days|din|दिन'), 1],
   [c('week|weeks|hafte|hafta|हफ्ते|हफ्ता|सप्ताह'), 7],
@@ -389,7 +376,7 @@ export function screenMessage(text: string): ScreenResult {
   const categories = new Set<RedFlagCategory>();
   const spans: Span[] = [];
   for (const rule of RULES) {
-    const found = matchRule(rule, tokens);
+    const found = findNear(tokens, rule.within, rule.concepts);
     if (found.length > 0) categories.add(rule.category);
     for (const span of found) spans.push(span);
   }

@@ -4,7 +4,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** phase 3, clinical-question detector and Supervisor policies (tests first). Job queue and domain types from phase 2 are still open.
+- **Working on:** phase 2, job queue and domain types. The safety package is ready for the pipeline in phase 4.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
@@ -38,10 +38,10 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ### Phase 3: safety (tests first)
 - [x] Red-flag detector in English, Hindi and Hinglish
-- [ ] Clinical-question detector
+- [x] Clinical-question detector and triage
 - [x] Emergency replies, including Tele-MANAS
-- [ ] Supervisor policies
-- [ ] Unrecognised messages always go to a person (pipeline rule, decision 10)
+- [x] Supervisor policies
+- [ ] Pipeline uses `triageMessage` for every message (decision 10)
 - [ ] AI second opinion that can only raise an alert (decision 10)
 
 ### Phase 4: first agents

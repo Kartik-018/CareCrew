@@ -31,3 +31,6 @@ SMTP works with any email provider, so the clinic is not tied to one. MSG91 is a
 
 ## 10. Unrecognised messages go to a person
 Tests with fresh wording showed that keyword rules miss some emergencies (numbers in `SAFETY.md`). So the pipeline answers automatically only when it clearly recognises an administrative request. The AI provider may raise an emergency alert that the rules missed, but can never cancel one.
+
+## 11. AI text is limited to approved words
+Lists of forbidden words cannot catch every way of giving medical advice. AI-written text is therefore checked against approved wording and clinic records, and one unknown word or number blocks it. The fixed template is sent instead, so the patient still gets an answer.

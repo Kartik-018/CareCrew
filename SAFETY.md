@@ -26,6 +26,27 @@ The fourth set is left out because its messages were written together with the r
 
 All of these messages now pass as permanent tests. The first-run numbers are the honest estimate for wording the rules have never seen: **rules alone will miss some emergencies.** The sets were written by the developer, not taken from real patients, so real results may differ.
 
+## Medical questions and unrecognised messages
+
+A second check, `triageMessage`, decides who answers a message that is not an emergency. **The default is a person.** A message is answered automatically only when both are true:
+
+- It asks for something the front office does, such as a booking, a price or a report status.
+- It contains no word the system does not know. An earlier version allowed one unknown word, and a test about bleeding that would not stop got through.
+
+This default exists because lists of medical words are not enough. On 12 fresh medical messages, such as "my knee makes a clicking sound when I climb stairs", the word lists caught none on their first run. With the default in place, all 12 reach a person. A permanent test also checks that every emergency message in the test files would still reach a person if the emergency rules had missed it.
+
+The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered automatically on the first run and 5 went to staff. The word lists have been extended since then.
+
+## Outgoing messages
+
+`checkOutgoing` checks every message except the fixed emergency guidance.
+
+- It blocks medicine names, doses, diagnoses, result interpretation, medical advice and reassurance.
+- It enforces consent, guardian consent, opt-out, the 24-hour reply window, template approval and identity checks.
+- Text written by a doctor or the clinic can be repeated only word for word.
+- Text written by AI may use only words and numbers found in approved wording or clinic records. One unknown word blocks it, and the fixed template is sent instead.
+- Replies typed by staff are sent as written, but opt-out, consent and WhatsApp rules still apply.
+
 ### What covers the gap
 
 These are required behaviours of the message pipeline:
