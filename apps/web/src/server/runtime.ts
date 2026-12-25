@@ -1,10 +1,12 @@
 import 'server-only';
 import { join } from 'node:path';
-import { Pipeline } from '@carecrew/agents';
+import { Pipeline, type Services } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import { parseEnv, type Env } from '@carecrew/config';
 import { AdjustableClock } from '@carecrew/core';
 import { DEMO_CLINIC_ID, seedDemo } from '@carecrew/demo';
+import { MockSmsSender } from '@carecrew/notify';
+import { PublicLinks } from '@carecrew/office';
 import { Cipher } from '@carecrew/security';
 import { JsonFileStore, type Store } from '@carecrew/store';
 
@@ -13,6 +15,9 @@ export interface Runtime {
   store: Store;
   clock: AdjustableClock;
   pipeline: Pipeline;
+  links: PublicLinks;
+  /** Codes sent in demo mode, shown on the simulator phone. */
+  demoSms: MockSmsSender;
 }
 
 const JOB_CHECK_MS = 15_000;
@@ -36,13 +41,16 @@ async function start(): Promise<Runtime> {
   if (env.STORE_PROVIDER !== 'json' || env.CHANNEL_PROVIDER !== 'simulated') {
     throw new Error('Only the demo services are built so far. Set STORE_PROVIDER=json and CHANNEL_PROVIDER=simulated in .env');
   }
-  const store = await JsonFileStore.open(join(env.DATA_DIR ?? join(process.cwd(), '../../data'), 'store.enc'), new Cipher(env.ENCRYPTION_KEY));
+  const cipher = new Cipher(env.ENCRYPTION_KEY);
+  const store = await JsonFileStore.open(join(env.DATA_DIR ?? join(process.cwd(), '../../data'), 'store.enc'), cipher);
   const clock = new AdjustableClock();
+  const demoSms = new MockSmsSender();
+  const services: Services = { store, clock, cipher, channel: new SimulatedWhatsAppChannel(), sms: demoSms, appUrl: env.APP_URL, onError: logError };
   if (env.DEMO_MODE) {
-    await seedDemo(store, clock);
+    await seedDemo(services);
     await resumeClock(store, clock);
   }
-  const pipeline = new Pipeline({ store, clock, channel: new SimulatedWhatsAppChannel(), onError: logError });
+  const pipeline = new Pipeline(services);
   let running = false;
   setInterval(() => {
     if (running) return;
@@ -52,7 +60,7 @@ async function start(): Promise<Runtime> {
       .catch(logError)
       .finally(() => (running = false));
   }, JOB_CHECK_MS).unref();
-  return { env, store, clock, pipeline };
+  return { env, store, clock, pipeline, links: new PublicLinks(services, pipeline), demoSms };
 }
 
 export function getRuntime(): Promise<Runtime> {

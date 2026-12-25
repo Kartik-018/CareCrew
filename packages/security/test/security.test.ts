@@ -48,6 +48,7 @@ describe('masking', () => {
     const text = 'Rohan here, dob 12/05/1990, call 98765 43210 or rohan@example.test, link https://x.test/r/abc';
     const masked = maskText(text, ['Rohan Shah']);
     expect(masked).toBe('[name] here, dob [date], call [number] or [email], link [link]');
+    expect(maskText('born 15 aug 1990 or 3rd March, 2001')).toBe('born [date] or [date]');
   });
 
   it('keeps times, prices and tokens readable', () => {

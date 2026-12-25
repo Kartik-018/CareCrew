@@ -8,7 +8,7 @@ const envFile = join(root, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const config: NextConfig = {
-  transpilePackages: ['agents', 'channels', 'config', 'core', 'demo', 'office', 'safety', 'security', 'store'].map((name) => `@carecrew/${name}`),
+  transpilePackages: ['agents', 'channels', 'config', 'core', 'demo', 'notify', 'office', 'safety', 'security', 'store'].map((name) => `@carecrew/${name}`),
   turbopack: { root },
   poweredByHeader: false,
 };

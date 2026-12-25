@@ -2,18 +2,20 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Pipeline } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
 import { fixedClock, fromIst, HOUR_MS, type Role } from '@carecrew/core';
-import { DEMO_CLINIC_ID, demoPhone, seedDemo } from '@carecrew/demo';
-import { AccessDenied } from '@carecrew/security';
+import { DEMO_CLINIC_ID, demoPhone, sampleReport, seedDemo } from '@carecrew/demo';
+import { MockSmsSender } from '@carecrew/notify';
+import { AccessDenied, Cipher } from '@carecrew/security';
 import { InMemoryStore } from '@carecrew/store';
-import { Office } from '../src/index';
+import { BillDesk, CareDesk, FeedbackDesk, Office, PublicLinks, ReportDesk, VisitDesk, type DeskOptions } from '../src/index';
 
 async function openOffice() {
   const store = new InMemoryStore();
   const clock = fixedClock(fromIst(2026, 12, 25, 15));
-  await seedDemo(store, clock);
   const channel = new SimulatedWhatsAppChannel();
   const errors: unknown[] = [];
-  const pipeline = new Pipeline({ store, clock, channel, onError: (error) => errors.push(error) });
+  const services = { store, clock, channel, sms: new MockSmsSender(), cipher: new Cipher(Buffer.alloc(32, 7).toString('base64')), appUrl: 'http://localhost:3000', onError: (error: unknown) => errors.push(error) };
+  await seedDemo(services);
+  const pipeline = new Pipeline(services);
   const clinic = store.forClinic(DEMO_CLINIC_ID);
   const as = (role: Role, doctorId?: string) =>
     new Office({ store, clock, pipeline, staff: { staffId: `${DEMO_CLINIC_ID}-${role}`, clinicId: DEMO_CLINIC_ID, role, doctorId } });
@@ -22,7 +24,9 @@ async function openOffice() {
     clock.advanceBy(1000);
     await pipeline.receive({ clinicId: DEMO_CLINIC_ID, from: demoPhone(patient), text, externalId: `t.${++count}` });
   };
-  return { clinic, clock, channel, as, say };
+  const links = new PublicLinks(services, pipeline);
+  const desk = <D extends object>(Type: new (options: DeskOptions) => D, role: Role, doctorId?: string) => new Type({ store, clock, pipeline, staff: { staffId: `${DEMO_CLINIC_ID}-${role}`, clinicId: DEMO_CLINIC_ID, role, doctorId } });
+  return { clinic, clock, channel, as, say, desk, links, pipeline, services };
 }
 
 let office: Awaited<ReturnType<typeof openOffice>>;
@@ -165,5 +169,158 @@ describe('daily work', () => {
     const before = channel.sent.length;
     await say(3, 'clinic ka address bhejo');
     expect(channel.sent).toHaveLength(before + 1);
+  });
+});
+
+const tokenIn = (text: string | undefined) => /\/(?:r|f|pay)\/(\S+)/.exec(text ?? '')?.[1] ?? '';
+
+describe('visits', () => {
+  it('moves a visit, tells the patient, and refuses a time that is taken', async () => {
+    const { desk, clinic, channel } = office;
+    const visits = desk(VisitDesk, 'receptionist');
+    const booked = await clinic.appointments.list({ where: { status: 'booked', doctorId: 'demo-dr-rao' }, orderBy: 'startsAt' });
+    const [visit] = booked;
+    const days = await visits.day(new Date(visit!.startsAt));
+    const free = days.find((day) => day.id === 'demo-dr-rao')!.free.at(-1)!;
+    expect(await visits.move(visit!.id, 'demo-dr-rao', free)).toHaveProperty('verdict');
+    expect(await clinic.appointments.get(visit!.id)).toMatchObject({ startsAt: free, status: 'booked' });
+    expect(channel.sent.at(-1)?.template?.name ?? channel.sent.at(-1)?.text).toMatch(/visit_moved|appointment/);
+    const [patient] = await clinic.patients.list({ limit: 1 });
+    expect(await visits.book(patient!.id, 'demo-dr-rao', free)).toEqual({ taken: true });
+  });
+
+  it('does not let staff finish a visit before it starts, or a doctor finish another doctor\'s visit', async () => {
+    const { desk, clinic, clock } = office;
+    const [visit] = await clinic.appointments.list({ where: { status: 'booked', doctorId: 'demo-dr-rao' }, orderBy: 'startsAt' });
+    await expect(desk(VisitDesk, 'receptionist').complete(visit!.id)).rejects.toThrow(/not started/);
+    clock.advanceTo(new Date(visit!.endsAt));
+    await expect(desk(VisitDesk, 'doctor', 'demo-dr-iyer').complete(visit!.id)).rejects.toThrow(/another doctor/);
+    await desk(VisitDesk, 'doctor', 'demo-dr-rao').complete(visit!.id);
+    expect(await clinic.appointments.get(visit!.id)).toMatchObject({ status: 'completed' });
+  });
+
+  it('shows a doctor only their own column and a manager only masked names', async () => {
+    const { desk, clock } = office;
+    expect((await desk(VisitDesk, 'doctor', 'demo-dr-rao').day(clock.now())).map((day) => day.id)).toEqual(['demo-dr-rao']);
+    const names = (await desk(VisitDesk, 'manager').day(clock.now())).flatMap((day) => day.visits.map((visit) => visit.patient.name));
+    for (const name of names) expect(name).toContain('•');
+  });
+});
+
+describe('reports and private links', () => {
+  async function shared() {
+    const { clinic, desk, say, services } = office;
+    const patient = (await clinic.patients.list({ where: { phone: demoPhone(2) } }))[0]!;
+    await clinic.patients.update(patient.id, { dateOfBirth: '1990-08-15' });
+    await desk(ReportDesk, 'nurse').add(patient.id, 'Lipid profile', sampleReport('Demo'));
+    await say(2, 'REPORT');
+    await say(2, services.sms.sent.at(-1)!.code);
+    await say(2, '15-08-1990');
+    return { patient, token: tokenIn(office.channel.sent.at(-1)?.text) };
+  }
+
+  it('hides the test name and the file from reception', async () => {
+    const { desk } = office;
+    await shared();
+    const reception = desk(ReportDesk, 'receptionist');
+    const list = await reception.list();
+    expect(list.length).toBeGreaterThan(0);
+    expect(JSON.stringify(list)).not.toContain('Lipid');
+    await expect(reception.open(list[0]!.id)).rejects.toThrow(AccessDenied);
+    await expect(desk(ReportDesk, 'billing').list()).rejects.toThrow(AccessDenied);
+  });
+
+  it('opens the file with the link, records it, and stops when the link expires', async () => {
+    const { links, clinic, clock } = office;
+    const { token, patient } = await shared();
+    expect(await links.report(token)).toMatchObject({ clinic: 'Neem Tree Clinic' });
+    const [report] = await clinic.reports.list({ where: { patientId: patient.id } });
+    expect(report?.status).toBe('shared');
+    expect((await links.reportFile(token))?.type).toBe('application/pdf');
+    expect(await clinic.reports.get(report!.id)).toMatchObject({ status: 'viewed' });
+    expect(await clinic.auditLog.list({ where: { patientId: patient.id, entity: 'reports', action: 'view' } })).not.toEqual([]);
+    clock.advanceBy(24 * HOUR_MS);
+    expect(await links.reportFile(token)).toBeUndefined();
+    expect(await links.report('demo-clinic.nonsense')).toBeUndefined();
+  });
+
+  it('refuses a file that only pretends to be a PDF', async () => {
+    const { desk, clinic } = office;
+    const [patient] = await clinic.patients.list({ limit: 1 });
+    await expect(desk(ReportDesk, 'nurse').add(patient!.id, 'x', new TextEncoder().encode('<script>'))).rejects.toThrow(/PDF, JPG or PNG/);
+  });
+});
+
+describe('registration form', () => {
+  async function form() {
+    const { say, channel } = office;
+    await say(500, 'kal shaam skin doctor ka appointment chahiye');
+    await say(500, '1');
+    return tokenIn(channel.sent.at(-1)?.text);
+  }
+  const answers = { name: 'Demo Person', birthDate: '1985-02-03', marketing: false, guardianAgrees: false };
+
+  it('saves details, separate marketing consent and earlier reports, and works once', async () => {
+    const { links, clinic } = office;
+    const token = await form();
+    expect(await links.registration(token)).toMatchObject({ done: false, insurers: ['Star Health'] });
+    expect(await links.submitRegistration(token, { ...answers, insurer: 'Star Health' }, [{ name: 'old.pdf', content: sampleReport('x') }])).toBe('saved');
+    const [patient] = await clinic.patients.list({ where: { phone: demoPhone(500) } });
+    expect(patient).toMatchObject({ name: 'Demo Person', dateOfBirth: '1985-02-03', insurer: 'Star Health' });
+    expect(await clinic.documents.list({ where: { patientId: patient!.id } })).toMatchObject([{ title: 'old.pdf', kind: 'previous_report', addedBy: 'patient' }]);
+    expect(await clinic.consents.list({ where: { patientId: patient!.id, purpose: 'marketing' } })).toMatchObject([{ granted: false, channel: 'form' }]);
+    expect(await links.submitRegistration(token, answers, [])).toBe('expired');
+  });
+
+  it('needs a guardian for a child', async () => {
+    const { links, clinic } = office;
+    const token = await form();
+    const child = { ...answers, birthDate: '2019-02-03' };
+    expect(await links.submitRegistration(token, child, [])).toBe('guardian_needed');
+    expect(await links.submitRegistration(token, { ...child, guardianName: 'Demo Parent', guardianAgrees: true }, [])).toBe('saved');
+    const [patient] = await clinic.patients.list({ where: { phone: demoPhone(500) } });
+    expect(await clinic.consents.list({ where: { patientId: patient!.id, purpose: 'guardian' } })).toMatchObject([{ granted: true }]);
+  });
+});
+
+describe('bills, care plans and feedback', () => {
+  it('takes a payment once, thanks the patient and stops the reminders', async () => {
+    const { desk, clinic, links, say, channel, clock, pipeline } = office;
+    const [patient] = await clinic.patients.list({ where: { phone: demoPhone(2) } });
+    await desk(BillDesk, 'billing').add(patient!.id, 'Consultation', 70_000, clock.now().toISOString());
+    await say(2, 'payment link bhejo');
+    const token = tokenIn(channel.sent.at(-1)?.text);
+    expect(await links.payment(token)).toMatchObject({ amountPaise: 70_000, status: 'due' });
+    const before = channel.sent.length;
+    expect(await links.paid(token)).toBe(true);
+    expect(await links.paid(token)).toBe(true);
+    expect(channel.sent.slice(before).map((message) => message.text)).toEqual([expect.stringMatching(/₹700/)]);
+    await pipeline.queue.fastForward(clock, new Date(clock.now().getTime() + 72 * HOUR_MS));
+    expect(channel.sent.slice(before).filter((message) => message.to === patient!.phone && message.template?.name === 'payment_due')).toEqual([]);
+    await expect(desk(BillDesk, 'receptionist').list()).rejects.toThrow(AccessDenied);
+  });
+
+  it('lets only a doctor write a care plan, for their own patients', async () => {
+    const { desk, clinic, clock } = office;
+    const [visit] = await clinic.appointments.list({ where: { doctorId: 'demo-dr-rao' } });
+    const plan = { patientId: visit!.patientId, kind: 'care_reminder' as const, text: 'Apply the cream at night.', dueAt: new Date(clock.now().getTime() + HOUR_MS).toISOString() };
+    await expect(desk(CareDesk, 'nurse').add(plan)).rejects.toThrow(AccessDenied);
+    await desk(CareDesk, 'doctor', 'demo-dr-rao').add(plan);
+    expect(JSON.stringify(await desk(CareDesk, 'receptionist').list())).not.toContain('Apply the cream');
+    expect(JSON.stringify(await desk(CareDesk, 'nurse').list())).toContain('Apply the cream');
+    const others = await clinic.appointments.list({ where: { doctorId: 'demo-dr-iyer' } });
+    const stranger = others.find((item) => item.patientId !== visit!.patientId)!;
+    await expect(desk(CareDesk, 'doctor', 'demo-dr-rao').add({ ...plan, patientId: stranger.patientId })).rejects.toThrow(/not yours/);
+  });
+
+  it('gives the manager the number of an unhappy patient until the case is closed', async () => {
+    const { desk } = office;
+    const manager = desk(FeedbackDesk, 'manager');
+    const open = (await manager.list()).find((entry) => entry.state === 'open')!;
+    expect(open.patient.phone).toMatch(/^\+911/);
+    await manager.resolve(open.id, 'Called and said sorry.');
+    const closed = (await manager.list()).find((entry) => entry.id === open.id)!;
+    expect(closed).toMatchObject({ state: 'resolved' });
+    expect(closed.patient.phone).toContain('•');
   });
 });

@@ -1,0 +1,114 @@
+import type { Pipeline } from '@carecrew/agents';
+import { newId, type Clock, type ClinicRecordStamp, type Doctor, type Entities, type Message, type Patient } from '@carecrew/core';
+import { AccessDenied, assertCan, can, canSeePatient, maskName, maskPhone, type Permission, type StaffIdentity } from '@carecrew/security';
+import type { ClinicStore, FileStore, Store } from '@carecrew/store';
+
+export interface PatientSummary {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export interface DeskOptions {
+  store: Store;
+  clock: Clock;
+  pipeline: Pipeline;
+  staff: StaffIdentity;
+}
+
+/** What every part of the office shares: the signed-in person, role checks, masking and the audit log. */
+export class Desk {
+  protected readonly store: ClinicStore;
+  protected readonly files: FileStore;
+  protected readonly clock: Clock;
+  protected readonly pipeline: Pipeline;
+  protected readonly staff: StaffIdentity;
+
+  constructor(options: DeskOptions) {
+    // The clinic always comes from the signed-in person, never from a request.
+    this.store = options.store.forClinic(options.staff.clinicId);
+    this.files = options.store.files;
+    this.clock = options.clock;
+    this.pipeline = options.pipeline;
+    this.staff = options.staff;
+  }
+
+  allows(permission: Permission): boolean {
+    return can(this.staff, permission);
+  }
+
+  protected stamp(): ClinicRecordStamp {
+    return { id: newId(), clinicId: this.staff.clinicId, createdAt: this.now(), updatedAt: this.now() };
+  }
+
+  protected now(): string {
+    return this.clock.now().toISOString();
+  }
+
+  protected textOf(text: string): string {
+    const trimmed = text.trim();
+    if (trimmed.length === 0 || trimmed.length > 4_000) throw new Error('Write between 1 and 4,000 characters');
+    return trimmed;
+  }
+
+  protected async require(permission: Permission, entity: string, entityId?: string): Promise<void> {
+    try {
+      assertCan(this.staff, permission);
+    } catch (error) {
+      if (error instanceof AccessDenied) await this.audit('denied', entity, entityId, undefined, permission);
+      throw error;
+    }
+  }
+
+  protected async audit(action: Entities['auditLog']['action'], entity: string, entityId?: string, patientId?: string, detail?: string): Promise<void> {
+    const now = this.now();
+    await this.store.auditLog.insert({
+      id: newId(),
+      clinicId: this.staff.clinicId,
+      createdAt: now,
+      updatedAt: now,
+      actor: { kind: 'staff', staffId: this.staff.staffId },
+      action,
+      entity,
+      entityId,
+      patientId,
+      detail,
+    });
+  }
+
+  protected summary(patient: Patient): PatientSummary {
+    const full = this.allows('patients.view_contact');
+    return { id: patient.id, name: full ? patient.name : maskName(patient.name), phone: full ? patient.phone : maskPhone(patient.phone) };
+  }
+
+  protected readable(message: Message): string | undefined {
+    return message.clinical !== true || this.allows('clinical.view') ? message.text : undefined;
+  }
+
+  protected async allPatients(): Promise<Map<string, Patient>> {
+    return new Map((await this.store.patients.list()).map((patient) => [patient.id, patient]));
+  }
+
+  protected async doctorsOf(): Promise<Map<string, Set<Doctor['id']>>> {
+    const [visits, plans] = await Promise.all([this.store.appointments.list(), this.store.carePlans.list()]);
+    const doctors = new Map<string, Set<string>>();
+    for (const { patientId, doctorId } of [...visits, ...plans]) doctors.set(patientId, (doctors.get(patientId) ?? new Set()).add(doctorId));
+    return doctors;
+  }
+
+  /** Doctors see their own patients. Everyone else with access sees the whole clinic. */
+  protected async visiblePatients(): Promise<Map<string, Patient>> {
+    const [patients, doctors] = await Promise.all([this.allPatients(), this.doctorsOf()]);
+    return new Map([...patients].filter(([id, patient]) => canSeePatient(this.staff, patient, [...(doctors.get(id) ?? [])])));
+  }
+
+  /** The patient, if this person may see them. The refusal is recorded. */
+  protected async openPatient(patientId: string): Promise<Patient> {
+    const patient = (await this.visiblePatients()).get(patientId);
+    if (!patient) {
+      await this.audit('denied', 'patients', patientId);
+      throw new Error('This patient does not exist or is not yours to see');
+    }
+    return patient;
+  }
+}

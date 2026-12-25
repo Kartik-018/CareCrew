@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Cipher } from '@carecrew/security';
+import { DiskFileStore } from './files';
 import { InMemoryStore, type Snapshot } from './memory';
 
 const CONTEXT = 'carecrew:json-store';
@@ -13,7 +14,7 @@ export class JsonFileStore extends InMemoryStore {
   #queued: Promise<void> | undefined;
 
   private constructor(path: string, cipher: Cipher) {
-    super();
+    super(new DiskFileStore(join(dirname(path), 'files'), cipher));
     this.#path = path;
     this.#cipher = cipher;
   }

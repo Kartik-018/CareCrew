@@ -8,7 +8,7 @@ import { Time } from '@/components/time';
 import { getOffice } from '@/server/staff';
 import { pauseAction, replyAction } from '@/server/staff-actions';
 
-export default async function ConversationPage({ params }: PageProps<'/inbox/[id]'>) {
+export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, t] = await Promise.all([params, getTranslations()]);
   return (
     <Allowed permission="patients.view">

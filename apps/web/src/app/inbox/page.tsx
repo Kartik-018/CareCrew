@@ -7,7 +7,7 @@ import { getOffice } from '@/server/staff';
 
 const FILTERS: readonly ConversationFilter[] = ['all', 'needs_staff', 'new', 'booked', 'emergency'];
 
-export default async function InboxPage({ searchParams }: PageProps<'/inbox'>) {
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ show?: string | string[] }> }) {
   const [{ show }, t] = await Promise.all([searchParams, getTranslations()]);
   const filter = FILTERS.find((item) => item === show) ?? 'all';
   return (

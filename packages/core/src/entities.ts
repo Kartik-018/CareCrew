@@ -86,6 +86,8 @@ export const patientSchema = record({
   language,
   guardian: z.object({ name: z.string().min(1), phone }).optional(),
   insurer: z.string().optional(),
+  /** When the person on this number last proved who they are with an SMS code and date of birth. */
+  phoneVerifiedAt: at.optional(),
   optedOutAt: at.optional(),
   /** Under legal hold, a record cannot be deleted. */
   legalHoldReason: z.string().optional(),
@@ -101,6 +103,37 @@ export const consentSchema = record({
   recordedAt: at,
 });
 
+/** A question an agent has asked and is waiting for. The kind decides which agent gets the answer. */
+export const pendingSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('slot_choice'),
+    doctorId: id,
+    slots: z.array(at).min(1),
+    /** Set when the new time replaces an existing appointment. */
+    replacesAppointmentId: id.optional(),
+    /** The time the patient first asked for. Used if they join the waitlist. */
+    asked: z.object({ from: at, until: at }).optional(),
+    expiresAt: at,
+  }),
+  z.object({ kind: z.literal('waitlist_offer'), waitlistId: id, doctorId: id, slot: at, expiresAt: at }),
+  z.object({
+    kind: z.literal('identity'),
+    step: z.enum(['code', 'birth_date']),
+    codeHash: z.string(),
+    /** What to share once the person is confirmed. */
+    goal: z.enum(['report', 'care_plan']),
+    targetId: id,
+    expiresAt: at,
+  }),
+  z.object({ kind: z.literal('child_details'), doctorId: id.optional(), expiresAt: at }),
+  z.object({ kind: z.literal('guardian_code'), codeHash: z.string(), doctorId: id.optional(), expiresAt: at }),
+  z.object({ kind: z.literal('rating'), appointmentId: id, expiresAt: at }),
+  z.object({ kind: z.literal('feedback_comment'), feedbackId: id, expiresAt: at }),
+]);
+
+/** An approved WhatsApp template with the values that fill it. */
+const templateUse = z.object({ name: z.string(), values: z.array(z.string()) });
+
 export const conversationSchema = record({
   patientId: id,
   status: z.enum(['new', 'open', 'booked', 'needs_staff', 'emergency']),
@@ -108,17 +141,11 @@ export const conversationSchema = record({
   agentsPausedAt: at.optional(),
   lastInboundAt: at.optional(),
   identityVerifiedUntil: at.optional(),
-  /** A question an agent has asked and is waiting for. */
-  pending: z
-    .object({
-      kind: z.literal('slot_choice'),
-      doctorId: id,
-      slots: z.array(at).min(1),
-      /** Set when the new time replaces an existing appointment. */
-      replacesAppointmentId: id.optional(),
-      expiresAt: at,
-    })
-    .optional(),
+  /** Wrong codes or dates of birth since the last success. */
+  identityFailures: z.number().int().nonnegative().optional(),
+  /** Until then, only staff can help this person prove who they are. */
+  identityLockedUntil: at.optional(),
+  pending: pendingSchema.optional(),
 });
 
 export const messageSchema = record({
@@ -165,6 +192,10 @@ export const approvalSchema = record({
   purpose: z.enum(['care', 'marketing']),
   reason: z.string(),
   violations: z.array(violation),
+  /** Used if the draft is approved more than 24 hours after the patient wrote. */
+  template: templateUse.optional(),
+  /** The question this draft asks. It starts waiting for an answer once the draft is sent. */
+  asks: pendingSchema.optional(),
   status: z.enum(['pending', 'approved', 'edited', 'rejected']),
   decidedBy: id.optional(),
   note: z.string().optional(),
@@ -206,8 +237,28 @@ export const reportSchema = record({
   title: z.string().min(1),
   status: z.enum(['processing', 'ready', 'shared', 'viewed']),
   fileKey: z.string().optional(),
-  linkTokenHash: z.string().optional(),
-  linkExpiresAt: at.optional(),
+  sharedAt: at.optional(),
+  viewedAt: at.optional(),
+});
+
+/** A file kept with a patient. Agents store these and never read them. */
+export const documentSchema = record({
+  patientId: id,
+  title: z.string().min(1),
+  kind: z.enum(['previous_report', 'insurance', 'other']),
+  fileKey: z.string(),
+  contentType: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  addedBy: z.enum(['patient', 'staff']),
+});
+
+/** A private web link sent to a patient. Only a fingerprint of the secret part is kept. */
+export const linkSchema = record({
+  patientId: id,
+  purpose: z.enum(['report', 'registration', 'payment']),
+  targetId: id.optional(),
+  tokenHash: z.string(),
+  expiresAt: at,
+  usedAt: at.optional(),
 });
 
 /** Text entered by a doctor. Agents repeat it word for word and never change it. */
@@ -215,8 +266,10 @@ export const carePlanSchema = record({
   patientId: id,
   doctorId: id,
   kind: z.enum(['follow_up', 'vaccination', 'care_reminder']),
-  text: z.string().min(1),
+  /** One line, because WhatsApp templates do not allow line breaks and the text may not be changed. */
+  text: z.string().min(1).max(500).regex(/^[^\r\n]*$/, 'Write the text on one line'),
   dueAt: at,
+  lastSentAt: at.optional(),
   repeatDays: z.number().int().positive().optional(),
   status: z.enum(['scheduled', 'sent', 'done', 'stopped']),
 });
@@ -227,7 +280,8 @@ export const invoiceSchema = record({
   amountPaise: paise,
   status: z.enum(['due', 'paid', 'cancelled']),
   dueAt: at,
-  paymentLink: z.url().optional(),
+  paidAt: at.optional(),
+  remindersSent: z.number().int().nonnegative().optional(),
   claimStatus: z.enum(['none', 'submitted', 'approved', 'rejected']),
 });
 
@@ -238,6 +292,10 @@ export const feedbackSchema = record({
   comment: z.string().optional(),
   escalatedAt: at.optional(),
   reviewRequestedAt: at.optional(),
+  /** Set when a manager has dealt with a poor rating. */
+  resolvedAt: at.optional(),
+  resolvedBy: id.optional(),
+  resolutionNote: z.string().optional(),
 });
 
 export const templateSchema = record({
@@ -306,6 +364,8 @@ export const entitySchemas = {
   handoffs: handoffSchema,
   emergencyAlerts: emergencyAlertSchema,
   reports: reportSchema,
+  documents: documentSchema,
+  links: linkSchema,
   carePlans: carePlanSchema,
   invoices: invoiceSchema,
   feedback: feedbackSchema,
@@ -318,6 +378,8 @@ export const entitySchemas = {
 export type EntityName = keyof typeof entitySchemas;
 export type Entities = { [Name in EntityName]: z.infer<(typeof entitySchemas)[Name]> };
 
+/** The fields every new record needs. */
+export type ClinicRecordStamp = Pick<Entities['patients'], 'id' | 'clinicId' | 'createdAt' | 'updatedAt'>;
 export type Clinic = Entities['clinics'];
 export type Doctor = Entities['doctors'];
 export type Patient = Entities['patients'];
@@ -331,6 +393,13 @@ export type Handoff = Entities['handoffs'];
 export type EmergencyAlert = Entities['emergencyAlerts'];
 export type AgentRun = Entities['agentRuns'];
 export type Staff = Entities['staff'];
+export type Report = Entities['reports'];
+export type CarePlan = Entities['carePlans'];
+export type Invoice = Entities['invoices'];
+export type Feedback = Entities['feedback'];
+export type SecureLink = Entities['links'];
+export type Pending = z.infer<typeof pendingSchema>;
+export type TemplateUse = z.infer<typeof templateUse>;
 export type Language = Patient['language'];
 
 let lastTime = 0;

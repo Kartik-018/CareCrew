@@ -1,0 +1,69 @@
+import type { CarePlan } from '@carecrew/core';
+import { Desk, type PatientSummary } from './desk';
+
+export interface CareCard {
+  id: string;
+  patient: PatientSummary;
+  doctorName: string;
+  kind: CarePlan['kind'];
+  /** Missing for staff who may not see clinical information. */
+  text?: string;
+  dueAt: string;
+  repeatDays?: number;
+  status: CarePlan['status'];
+  /** It should have gone out already, but could not be sent. */
+  overdue: boolean;
+}
+export interface NewCarePlan {
+  patientId: string;
+  kind: CarePlan['kind'];
+  text: string;
+  dueAt: string;
+  repeatDays?: number;
+}
+
+/** Follow-ups, vaccinations and care reminders. Only a doctor can write them, and agents repeat them word for word. */
+export class CareDesk extends Desk {
+  async list(): Promise<CareCard[]> {
+    await this.require('patients.view', 'carePlans');
+    const [plans, patients, doctors] = await Promise.all([this.store.carePlans.list({ orderBy: 'dueAt' }), this.visiblePatients(), this.store.doctors.list()]);
+    await this.audit('view', 'carePlans');
+    return plans.flatMap((plan) => {
+      const patient = patients.get(plan.patientId);
+      if (!patient) return [];
+      return [
+        {
+          id: plan.id,
+          patient: this.summary(patient),
+          doctorName: doctors.find((doctor) => doctor.id === plan.doctorId)?.name ?? '',
+          kind: plan.kind,
+          text: this.allows('clinical.view') ? plan.text : undefined,
+          dueAt: plan.dueAt,
+          repeatDays: plan.repeatDays,
+          status: plan.status,
+          overdue: plan.status === 'scheduled' && plan.dueAt < this.now(),
+        },
+      ];
+    });
+  }
+
+  async add(input: NewCarePlan): Promise<void> {
+    await this.require('care_plans.write', 'carePlans');
+    const patient = await this.openPatient(input.patientId);
+    if (!this.staff.doctorId) throw new Error('Only a doctor can add this');
+    if (input.dueAt <= this.now()) throw new Error('Choose a time in the future');
+    const plan = await this.store.carePlans.insert({ ...this.stamp(), patientId: patient.id, doctorId: this.staff.doctorId, kind: input.kind, text: this.textOf(input.text), dueAt: input.dueAt, repeatDays: input.repeatDays, status: 'scheduled' });
+    await this.pipeline.outreach.scheduleCarePlan(plan);
+    await this.audit('create', 'carePlans', plan.id, patient.id);
+  }
+
+  async stop(planId: string): Promise<void> {
+    await this.require('patients.view', 'carePlans', planId);
+    const plan = await this.store.carePlans.get(planId);
+    if (!plan) throw new Error('This reminder does not exist');
+    await this.openPatient(plan.patientId);
+    await this.store.carePlans.update(planId, { status: 'stopped', updatedAt: this.now() });
+    await this.pipeline.outreach.stopCarePlan(plan);
+    await this.audit('update', 'carePlans', planId, plan.patientId, 'Stopped');
+  }
+}

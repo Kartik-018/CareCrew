@@ -46,3 +46,25 @@ Doctors see their own patients. A question from a patient who has no doctor yet 
 
 ## 15. The next open times instead of a dead end
 If a doctor has no time when the patient asked, the Scheduler offers the next open times within a week. This also keeps the demo working on Sundays and holidays.
+
+## 16. Identity check: SMS code, then date of birth
+
+A code sent by SMS proves who holds the phone, separately from the chat. The date of birth proves that it is the patient and not someone else using that phone. Three wrong answers in total, even across new codes, lock the check for 24 hours and staff take over. A patient with no date of birth on record always goes to staff.
+
+A confirmed chat stays open for health information for 30 minutes. The phone itself counts as confirmed for 180 days, and only for care reminders a doctor wrote. Without that, a patient would need a code for every daily reminder. Until a phone is confirmed, the reminder says only that the doctor left a note.
+
+## 17. Private links hold a random secret, and only its fingerprint is stored
+
+Report, registration and payment links carry 24 random bytes. The database keeps a keyed fingerprint, so a copy of the database opens nothing. Links work for one purpose and expire (reports 24 hours, forms and payments 7 days). Unknown, expired and wrong-purpose links all show the same page. A report counts as viewed when the file is opened, not the page, because chat apps load pages to make previews.
+
+## 18. Agents quote records by id, never by text
+
+When an agent repeats a doctor's note or the clinic's instructions, it passes the record's id and the Supervisor step reads the text itself. An agent, or a faulty AI answer, cannot label its own words as the doctor's.
+
+## 19. Children booked by a parent
+
+If a parent writes for the first time and books for a child, their record becomes the child's, with the parent as guardian. Nothing is sent until the guardian agrees with an SMS code, except the request to agree and emergency guidance. If the parent is already a patient, staff add the child, because one phone then belongs to two patients. Automatic handling of several patients on one phone can come later.
+
+## 20. A review request is part of the reply to a good rating
+
+It goes only to a patient who has just answered the feedback question with 4 or 5, inside the chat they wrote in, and never mentions health. It is treated as care communication, not marketing.

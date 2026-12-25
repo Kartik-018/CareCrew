@@ -1,11 +1,11 @@
-import { newId } from '@carecrew/core';
+import { newId, type Language, type TemplateUse } from '@carecrew/core';
 
 export interface OutgoingText {
   clinicId: string;
   to: string;
   text: string;
   /** Set when an approved WhatsApp template is used, which is required after 24 hours. */
-  templateName?: string;
+  template?: TemplateUse & { language: Language };
 }
 
 /** A way to reach patients. Real and simulated channels behave the same to the rest of the app. */

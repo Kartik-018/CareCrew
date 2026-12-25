@@ -135,3 +135,21 @@ describe('permission and WhatsApp rules', () => {
     expect(checkOutgoing(reply(text), patient)).toMatchObject({ decision: 'needs_approval' });
   });
 });
+
+describe('guardian requests and published text', () => {
+  const child = { ...patient, isMinor: true, guardianConsent: false };
+
+  it('lets only fixed wording ask a guardian to agree', () => {
+    expect(checkOutgoing({ ...reply('Please reply with the code to agree.'), asksGuardian: true }, child).decision).toBe('send');
+    expect(checkOutgoing({ ...reply('Please reply with the code to agree.'), source: 'staff', asksGuardian: true }, child).decision).toBe('block');
+    expect(checkOutgoing({ ...reply('Please reply with the code to agree.'), source: 'ai', asksGuardian: true }, child).decision).toBe('block');
+    expect(checkOutgoing({ ...reply('Take Crocin and agree.'), asksGuardian: true }, child).decision).toBe('block');
+  });
+
+  it('allows the clinic\'s own instructions word for word, but nothing changed or added', () => {
+    const published = ['Do not eat for 8 hours before the blood test.'];
+    const unverified = { ...patient, identityVerified: false, published };
+    expect(checkOutgoing(reply('From the clinic: Do not eat for 8 hours before the blood test.'), unverified).decision).toBe('send');
+    expect(checkOutgoing(reply('Do not eat for 8 hours before the blood test. You should drink water.'), unverified).decision).toBe('block');
+  });
+});

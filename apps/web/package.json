@@ -15,6 +15,7 @@
     "@carecrew/config": "workspace:*",
     "@carecrew/core": "workspace:*",
     "@carecrew/demo": "workspace:*",
+    "@carecrew/notify": "workspace:*",
     "@carecrew/office": "workspace:*",
     "@carecrew/safety": "workspace:*",
     "@carecrew/security": "workspace:*",

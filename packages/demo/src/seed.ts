@@ -1,8 +1,10 @@
-import { Pipeline } from '@carecrew/agents';
+import { Pipeline, templateBody, TEMPLATES, type Outreach, type Services, type TemplateName } from '@carecrew/agents';
 import { SimulatedWhatsAppChannel } from '@carecrew/channels';
-import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Clock, type Doctor } from '@carecrew/core';
-import type { ClinicStore, Store } from '@carecrew/store';
+import { AdjustableClock, DAY_MS, freeSlots, HOUR_MS, istDayAt, newId, type Doctor } from '@carecrew/core';
+import { MockSmsSender } from '@carecrew/notify';
+import type { ClinicStore } from '@carecrew/store';
 import { demoClinics, demoName, demoPhone, type DemoClinic } from './clinics';
+import { sampleReport } from './sample-report';
 
 export const DEMO_CLINIC_ID = 'demo-clinic';
 
@@ -32,18 +34,25 @@ async function setUpClinic(store: ClinicStore, demo: DemoClinic, createdAt: stri
     await store.staff.insert({ ...stamp, id: `${clinicId}-${role}`, name, role, doctorId, email: `${role}@${clinicId}.example`, onDuty: role !== 'admin', active: true });
   }
   for (const entry of demo.knowledge) await store.knowledge.insert({ ...entry, ...stamp, id: newId() });
-  const reminder = {
-    en: 'Reminder: your appointment with {{1}} is at {{2}}. Token {{3}}.',
-    hi: 'याद दिला दें: {{1}} के साथ आपका अपॉइंटमेंट {{2}} पर है। टोकन {{3}}।',
-    hinglish: 'Reminder: {{1}} ke saath aapka appointment {{2}} par hai. Token {{3}}.',
-  };
-  for (const [language, body] of Object.entries(reminder)) {
-    await store.templates.insert({ ...stamp, id: newId(), name: 'appointment_reminder', language: language as keyof typeof reminder, category: 'utility', body, approval: 'approved' });
+  for (const name of Object.keys(TEMPLATES) as TemplateName[]) {
+    for (const language of ['en', 'hi', 'hinglish'] as const) {
+      await store.templates.insert({ ...stamp, id: newId(), name, language, category: 'utility', body: templateBody(name, language), approval: 'approved' });
+    }
   }
 }
 
+interface Setup {
+  store: ClinicStore;
+  clinicId: string;
+  clinicName: string;
+  doctors: readonly Doctor[];
+  now: Date;
+  files: Services['store']['files'];
+  outreach: Outreach;
+}
+
 /** Adds past and upcoming visits, reports, dues and follow-ups for patients who have no conversation. */
-async function addHistory(store: ClinicStore, clinicId: string, doctors: readonly Doctor[], from: number, count: number, now: Date): Promise<void> {
+async function addHistory({ store, clinicId, clinicName, doctors, now, files, outreach }: Setup, from: number, count: number): Promise<void> {
   const stamp = { clinicId, createdAt: now.toISOString(), updatedAt: now.toISOString() };
   for (let offset = 0; offset < count; offset++) {
     const index = from + offset;
@@ -73,15 +82,39 @@ async function addHistory(store: ClinicStore, clinicId: string, doctors: readonl
       visitType: offset % 2 === 0 ? 'new' : 'follow_up',
     });
     if (!isPast) continue;
-    if (offset % 4 === 1) await store.reports.insert({ ...stamp, id: newId(), patientId, title: 'Test report', status: offset % 8 === 1 ? 'ready' : 'processing' });
-    if (offset % 5 === 2) await store.invoices.insert({ ...stamp, id: newId(), patientId, description: 'Consultation', amountPaise: doctor.feePaise, status: 'due', dueAt: new Date(now.getTime() - DAY_MS).toISOString(), claimStatus: 'none' });
-    if (offset % 4 === 2) await store.carePlans.insert({ ...stamp, id: newId(), patientId, doctorId: doctor.id, kind: 'follow_up', text: 'Please come for your follow-up visit.', dueAt: istDayAt(now, 2 + (offset % 10), 10).toISOString(), status: 'scheduled' });
-    if (offset % 3 === 1) await store.feedback.insert({ ...stamp, id: newId(), patientId, appointmentId, rating: 3 + (offset % 3) });
+    if (offset % 4 === 1) {
+      const isReady = offset % 8 === 1;
+      const fileKey = isReady ? await files.put(clinicId, sampleReport(clinicName)) : undefined;
+      await store.reports.insert({ ...stamp, id: newId(), patientId, title: 'Sample test', status: isReady ? 'ready' : 'processing', fileKey });
+    }
+    if (offset % 5 === 2) {
+      const claimStatus = offset % 2 === 0 ? 'submitted' : 'none';
+      const bill = await store.invoices.insert({ ...stamp, id: newId(), patientId, description: 'Consultation', amountPaise: doctor.feePaise, status: 'due', dueAt: new Date(now.getTime() - DAY_MS / 2).toISOString(), claimStatus });
+      await outreach.schedulePaymentReminder(bill);
+    }
+    if (offset % 4 === 2) {
+      const plan = await store.carePlans.insert({ ...stamp, id: newId(), patientId, doctorId: doctor.id, kind: offset % 8 === 2 ? 'follow_up' : 'vaccination', text: 'Please come for the visit we planned.', dueAt: istDayAt(now, 4 + (offset % 10), 10).toISOString(), status: 'scheduled' });
+      await outreach.scheduleCarePlan(plan);
+    }
+    if (offset % 3 === 1) {
+      const rating = 2 + (offset % 4);
+      const isPoor = rating <= 3;
+      await store.feedback.insert({
+        ...stamp,
+        id: newId(),
+        patientId,
+        appointmentId,
+        rating,
+        comment: isPoor ? 'The waiting time was longer than we were told.' : undefined,
+        escalatedAt: isPoor ? stamp.createdAt : undefined,
+        reviewRequestedAt: isPoor ? undefined : stamp.createdAt,
+      });
+    }
   }
 }
 
 /** Fills an empty store with two invented clinics. Does nothing if any clinic already exists. */
-export async function seedDemo(store: Store, clock: Clock): Promise<boolean> {
+export async function seedDemo({ store, clock, cipher, appUrl }: Pick<Services, 'store' | 'clock' | 'cipher' | 'appUrl'>): Promise<boolean> {
   if ((await store.clinicIds()).length > 0) return false;
   const now = clock.now();
   const setUpAt = new Date(now.getTime() - 60 * DAY_MS).toISOString();
@@ -89,7 +122,8 @@ export async function seedDemo(store: Store, clock: Clock): Promise<boolean> {
 
   const past = new AdjustableClock({ now: () => new Date(now.getTime() - 4 * DAY_MS) });
   const failures: unknown[] = [];
-  const pipeline = new Pipeline({ store, clock: past, channel: new SimulatedWhatsAppChannel(), onError: (error) => failures.push(error) });
+  const mocks = { store, cipher, appUrl, channel: new SimulatedWhatsAppChannel(), sms: new MockSmsSender(), onError: (error: unknown) => failures.push(error) };
+  const pipeline = new Pipeline({ ...mocks, clock: past });
   for (const { patient, hoursAgo, messages } of CONVERSATIONS) {
     await pipeline.queue.fastForward(past, new Date(now.getTime() - hoursAgo * HOUR_MS));
     for (const [step, text] of messages.entries()) {
@@ -107,12 +141,13 @@ export async function seedDemo(store: Store, clock: Clock): Promise<boolean> {
     await clinic.conversations.update(alert.conversationId, { status: 'open', agentsPausedAt: undefined, updatedAt: closedAt });
   }
 
+  const { outreach } = new Pipeline({ ...mocks, clock });
   let index = CONVERSATIONS.length;
   for (const [position, demo] of demoClinics.entries()) {
     const total = PATIENTS_PER_CLINIC[position] ?? 0;
     const count = position === 0 ? total - CONVERSATIONS.length : total;
     const scoped = store.forClinic(demo.clinic.id);
-    await addHistory(scoped, demo.clinic.id, await scoped.doctors.list(), index, count, now);
+    await addHistory({ store: scoped, clinicId: demo.clinic.id, clinicName: demo.clinic.name, doctors: await scoped.doctors.list(), now, files: store.files, outreach }, index, count);
     index += count;
   }
   return true;

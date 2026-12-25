@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AdjustableClock, ageOn, fixedClock, fromIst, HOUR_MS, istDateKey, istDayAt, toIst } from '../src/index';
+import { AdjustableClock, ageOn, fixedClock, fromIst, HOUR_MS, inDaytime, istDateKey, istDayAt, toIst } from '../src/index';
 
 describe('AdjustableClock', () => {
   it('moves forward by a duration and to a date', () => {
@@ -28,6 +28,12 @@ describe('AdjustableClock', () => {
 });
 
 describe('India time', () => {
+  it('moves night-time messages to the next morning', () => {
+    expect(inDaytime(fromIst(2026, 12, 25, 14, 30))).toEqual(fromIst(2026, 12, 25, 14, 30));
+    expect(inDaytime(fromIst(2026, 12, 25, 6))).toEqual(fromIst(2026, 12, 25, 9));
+    expect(inDaytime(fromIst(2026, 12, 31, 22))).toEqual(fromIst(2027, 1, 1, 9));
+  });
+
   it('uses the Indian calendar day near midnight', () => {
     const justAfterMidnight = new Date('2026-12-25T18:31:00Z');
     expect(istDateKey(justAfterMidnight)).toBe('2026-12-26');

@@ -46,7 +46,7 @@ describe('scenario 1: booking in Hinglish', () => {
     await pipeline.queue.fastForward(clock, fromIst(2026, 12, 28, 18));
     expect(channel.sent.slice(before)).toHaveLength(2);
     // More than 24 hours after the patient wrote, only a template may be used.
-    expect(channel.sent.slice(before).every((message) => message.templateName === 'appointment_reminder')).toBe(true);
+    expect(channel.sent.slice(before).every((message) => message.template?.name === 'appointment_reminder')).toBe(true);
   });
 
   it('reschedules and cancels, and drops reminders for the old time', async () => {
@@ -178,8 +178,8 @@ describe('pipeline rules', () => {
     const { say, store, pipeline, clock } = await openClinic();
     await say('monday evening dermatologist appointment');
     await say('1');
-    await store.templates.update('t-hinglish', { approval: 'pending' });
-    await store.templates.update('t-en', { approval: 'pending' });
+    await store.templates.update('appointment_reminder-hinglish', { approval: 'pending' });
+    await store.templates.update('appointment_reminder-en', { approval: 'pending' });
     await pipeline.queue.fastForward(clock, fromIst(2026, 12, 28, 18));
     const [first] = await store.handoffs.list();
     expect(first).toMatchObject({ queue: 'front_desk', blockedReason: expect.stringContaining('not approved') as string });
@@ -201,8 +201,8 @@ describe('pipeline rules', () => {
   });
 
   it('refuses a tool that an agent is not allowed to use', async () => {
-    const { store, clock, pipeline, clinicId } = await openClinic();
-    const runner = new ToolRunner('front_desk', { clinicId, patientId: 'p1', store, clock, queue: pipeline.queue });
+    const { store, services, pipeline, clinicId } = await openClinic();
+    const runner = new ToolRunner('front_desk', { clinicId, patientId: 'p1', conversationId: 'v1', store, services, queue: pipeline.queue });
     await expect(runner.use('cancelAppointment', { appointmentId: 'a1' })).rejects.toThrow(/may not use/);
     expect(runner.calls).toEqual([{ name: 'cancelAppointment', ok: false }]);
   });

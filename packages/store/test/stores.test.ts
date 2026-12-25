@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Cipher } from '@carecrew/security';
-import { InMemoryStore, JsonFileStore } from '../src/index';
+import { DiskFileStore, InMemoryStore, JsonFileStore, MemoryFileStore, type FileStore } from '../src/index';
 import { patient, repositorySuite } from './repository-suite';
 
 const cipher = new Cipher(randomBytes(32).toString('base64'));
@@ -43,5 +43,21 @@ describe('JsonFileStore file', () => {
     expect(await readFile(path, 'utf8')).toBe(before);
     await writeFile(path, 'damaged');
     await expect(JsonFileStore.open(path, cipher)).rejects.toThrow();
+  });
+});
+
+describe.each<[string, () => FileStore]>([
+  ['memory', () => new MemoryFileStore()],
+  ['disk', () => new DiskFileStore(join(newPath(), '../files'), cipher)],
+])('files in %s', (_name, open) => {
+  it('keeps files apart by clinic and refuses made-up keys', async () => {
+    const files = open();
+    const content = new Uint8Array([0, 255, 7, 13]);
+    const key = await files.put('c1', content);
+    expect(await files.get('c1', key)).toEqual(content);
+    expect(await files.get('c2', key).catch(() => undefined)).toBeUndefined();
+    expect(await files.get('c1', '../../etc/passwd')).toBeUndefined();
+    await files.delete('c1', key);
+    expect(await files.get('c1', key)).toBeUndefined();
   });
 });

@@ -5,12 +5,16 @@ export type Permission =
   | 'patients.view_contact'
   | 'patients.edit'
   | 'conversations.reply'
+  | 'appointments.view'
   | 'appointments.manage'
+  /** Record that a visit happened or was missed. */
+  | 'visits.finish'
   | 'clinical.view'
   | 'clinical.reply'
   | 'care_plans.write'
   | 'reports.view_status'
   | 'reports.view_contents'
+  | 'reports.upload'
   | 'approvals.decide'
   | 'billing.manage'
   | 'discounts.approve'
@@ -25,11 +29,11 @@ export type Permission =
 
 /** Emergencies are open to every role, because whoever sees one first must be able to act. */
 const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
-  receptionist: ['patients.view', 'patients.view_contact', 'patients.edit', 'conversations.reply', 'appointments.manage', 'reports.view_status', 'approvals.decide', 'emergencies.handle'],
-  nurse: ['patients.view', 'patients.view_contact', 'appointments.manage', 'clinical.view', 'clinical.reply', 'reports.view_status', 'reports.view_contents', 'emergencies.handle'],
-  doctor: ['patients.view', 'patients.view_contact', 'clinical.view', 'clinical.reply', 'care_plans.write', 'reports.view_status', 'reports.view_contents', 'emergencies.handle'],
+  receptionist: ['patients.view', 'patients.view_contact', 'patients.edit', 'conversations.reply', 'appointments.view', 'appointments.manage', 'visits.finish', 'reports.view_status', 'approvals.decide', 'emergencies.handle'],
+  nurse: ['patients.view', 'patients.view_contact', 'appointments.view', 'appointments.manage', 'visits.finish', 'clinical.view', 'clinical.reply', 'reports.view_status', 'reports.view_contents', 'reports.upload', 'emergencies.handle'],
+  doctor: ['patients.view', 'patients.view_contact', 'appointments.view', 'visits.finish', 'clinical.view', 'clinical.reply', 'care_plans.write', 'reports.view_status', 'reports.view_contents', 'reports.upload', 'emergencies.handle'],
   billing: ['patients.view', 'patients.view_contact', 'billing.manage', 'emergencies.handle'],
-  manager: ['metrics.view', 'feedback.view', 'approvals.decide', 'discounts.approve', 'agents.manage', 'knowledge.manage', 'emergencies.handle'],
+  manager: ['metrics.view', 'appointments.view', 'feedback.view', 'approvals.decide', 'discounts.approve', 'agents.manage', 'knowledge.manage', 'emergencies.handle'],
   admin: ['metrics.view', 'agents.manage', 'knowledge.manage', 'staff.manage', 'privacy.manage', 'logs.view', 'emergencies.handle'],
 };
 

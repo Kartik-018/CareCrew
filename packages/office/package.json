@@ -10,8 +10,10 @@
     "@carecrew/channels": "workspace:*",
     "@carecrew/core": "workspace:*",
     "@carecrew/demo": "workspace:*",
+    "@carecrew/notify": "workspace:*",
     "@carecrew/safety": "workspace:*",
     "@carecrew/security": "workspace:*",
-    "@carecrew/store": "workspace:*"
+    "@carecrew/store": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

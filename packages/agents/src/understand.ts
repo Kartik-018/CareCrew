@@ -3,10 +3,13 @@ import { Concept, tokenize } from '@carecrew/safety';
 
 export const INTENTS = [
   'stop',
+  'waitlist',
   'cancel',
   'reschedule',
   'discount',
   'report',
+  'reminder',
+  'claim',
   'payment',
   'book',
   'fees',
@@ -27,6 +30,8 @@ export interface Understanding {
   speciality?: string;
   /** The time range the patient asked for. */
   window?: { from: Date; until: Date; exact: boolean };
+  /** The patient is booking for their own child. */
+  forChild?: boolean;
   /** A bare number, such as a choice from a list or a rating. */
   choice?: number;
 }
@@ -36,13 +41,16 @@ const c = (...phrases: string[]) => new Concept(...phrases);
 /** Checked in this order, so "cancel my booking" is a cancellation and not a booking. */
 const intents: readonly (readonly [Intent, Concept])[] = [
   ['stop', c('stop|unsubscribe', 'message|messages mat|band', 'स्टॉप', 'मैसेज मत|बंद')],
+  ['waitlist', c('waitlist|waitinglist', 'waiting|wait list', 'वेटलिस्ट')],
   ['cancel', c('cancel*|radd', 'nahi|nhi aa|aaunga|aaungi|paunga|paungi', 'cant|cannot come|make', 'कैंसिल|रद्द')],
   ['reschedule', c('reschedul*|postpone|prepone', 'time|date|appointment|slot badal*|change|shift', 'change|shift appointment|time|slot|date', 'ki jagah', 'समय बदल*', 'रीशेड्यूल')],
   ['discount', c('discount*|concession|waive*|waiver|refund*|chhoot', 'fees|fee|bill|kuch kam', 'छूट')],
   ['report', c('report*|result|results|रिपोर्ट')],
+  ['reminder', c('reminder|reminders|रिमाइंडर')],
+  ['claim', c('claim|क्लेम')],
   ['payment', c('payment*|pay|paid|upi|gpay|paytm|bill|invoice|receipt|due|dues|bakaya|भुगतान|पेमेंट|बिल')],
   ['fees', c('fee|fees|charge|charges|price|prices|rate|rates|cost|kharcha|फीस|रेट|कीमत|खर्चा')],
-  ['insurance', c('insurance|cashless|tpa|mediclaim|claim|बीमा|इंश्योरेंस')],
+  ['insurance', c('insurance|cashless|tpa|mediclaim|बीमा|इंश्योरेंस')],
   ['location', c('address|location|map|maps|directions|parking|kahan|kidhar|पता|कहां')],
   ['book', c('book|booking|appointment*|apointment*|appoint|slot|slots|milna|milne|dikhana|dikhane|consult', 'see dr|doctor|the|a', 'time chahiye|do|de', 'अपॉइंटमेंट|बुक|मिलना|दिखाना')],
   ['timings', c('timing|timings|open|closed|close|khula|khulta|khuli|available|baithte|baithti|sunday|hours', 'kitne|kab baje|tak|aate|aati', 'बैठते|खुला|समय', 'कितने बजे')],
@@ -52,6 +60,16 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['thanks', c('thanks|thank|shukriya|dhanyavad|धन्यवाद|शुक्रिया')],
   ['greeting', c('hi|hello|hey|namaste|namaskar|start|नमस्ते', 'good morning|afternoon|evening')],
 ];
+
+const ownChild = c(
+  'beta|beti|bete|son|daughter|baby ke|ki|ka liye|appointment|booking',
+  'bachcha|bachche|bacche|bachchi ke|ki|ka liye|appointment|booking',
+  'my son|daughter|child|kid|baby|boy|girl',
+  'mere|mera|meri|apne|apni bete|beta|beti|baby',
+  'mere|mera|meri|apne|apni bachche|bacche|bachcha|bachchi',
+  'बेटे|बेटी|बच्चे|बच्ची के|की|का लिए|अपॉइंटमेंट',
+  'मेरे|मेरी|अपने|अपनी बेटे|बेटी|बच्चे|बच्ची',
+);
 
 const specialities: readonly (readonly [string, Concept])[] = [
   ['Dermatology', c('dermat*|skin|twacha|चर्म|त्वचा|स्किन')],
@@ -164,5 +182,5 @@ export function understand(text: string, now: Date, doctors: readonly Doctor[]):
   const window = findWindow(text, tokens, now);
   const intent = intents.find(([, concept]) => has(concept, tokens))?.[0];
   const choice = tokens.length === 1 && /^\d{1,2}$/.test(tokens[0] ?? '') ? Number(tokens[0]) : undefined;
-  return { intent: intent ?? (speciality ? 'book' : undefined), doctorId: doctor?.id, speciality, window, choice };
+  return { intent: intent ?? (speciality ? 'book' : undefined), doctorId: doctor?.id, speciality, window, choice, forChild: has(ownChild, tokens) || undefined };
 }

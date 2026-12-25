@@ -1,5 +1,6 @@
 import { entitySchemas, type Entities, type EntityName, type Job, type JobStore } from '@carecrew/core';
-import { ConflictError, NotFoundError, uniqueKeys, type ClinicStore, type ListOptions, type Repository, type Store } from './types';
+import { MemoryFileStore } from './files';
+import { ConflictError, NotFoundError, uniqueKeys, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
 
 export type Snapshot = { [Name in EntityName]: Entities[Name][] };
 const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];
@@ -15,7 +16,12 @@ function compare(a: unknown, b: unknown): number {
 
 /** Keeps everything in memory. Used in tests, and as the base of the JSON file store. */
 export class InMemoryStore implements Store {
+  readonly files: FileStore;
   readonly #tables = new Map<EntityName, Map<string, AnyRecord>>(ENTITY_NAMES.map((name) => [name, new Map<string, AnyRecord>()]));
+
+  constructor(files: FileStore = new MemoryFileStore()) {
+    this.files = files;
+  }
 
   forClinic(clinicId: string): ClinicStore {
     return Object.fromEntries(ENTITY_NAMES.map((name) => [name, this.#repository(name, clinicId)])) as unknown as ClinicStore;

@@ -29,6 +29,8 @@ export interface OutgoingMessage {
   source: 'template' | 'ai' | 'staff';
   purpose: 'care' | 'marketing';
   format: 'free_form' | 'whatsapp_template';
+  /** Fixed wording that asks a parent or guardian to agree. It is the only message allowed before they have. */
+  asksGuardian?: boolean;
 }
 
 export interface PatientContext {
@@ -43,6 +45,8 @@ export interface PatientContext {
   templateApproved?: boolean;
   /** Text a doctor or the clinic wrote, such as a care plan. It may be repeated only word for word. */
   verbatim?: readonly string[];
+  /** Text the clinic wrote for everyone, such as how to prepare for a test. Repeated word for word, it needs no identity check. */
+  published?: readonly string[];
   /** Approved wording and record values that AI text may use. */
   approvedText?: readonly string[];
 }
@@ -146,7 +150,8 @@ export function checkOutgoing(message: OutgoingMessage, patient: PatientContext)
   const add = (policy: PolicyId, reason: string) => violations.push({ policy, reason });
 
   if (patient.optedOut) add('opted_out', 'The patient asked us to stop messaging');
-  if (patient.isMinor && !patient.guardianConsent) add('guardian_consent', 'The patient is under 18 and a guardian has not agreed yet');
+  const asksGuardian = message.asksGuardian === true && message.source === 'template';
+  if (patient.isMinor && !patient.guardianConsent && !asksGuardian) add('guardian_consent', 'The patient is under 18 and a guardian has not agreed yet');
   if (message.purpose === 'marketing' ? !patient.marketingConsent : !patient.careConsent) {
     add('no_consent', `The patient has not agreed to ${message.purpose} messages`);
   }
@@ -159,16 +164,17 @@ export function checkOutgoing(message: OutgoingMessage, patient: PatientContext)
 
   if (message.source === 'staff') return { decision: violations.length > 0 ? 'block' : 'send', violations };
 
-  const ownWords = removeVerbatim(message.text, patient.verbatim ?? []);
+  const personal = removeVerbatim(message.text, patient.published ?? []);
+  const ownWords = removeVerbatim(personal, patient.verbatim ?? []);
   violations.push(...contentViolations(ownWords));
-  const allTokens = tokenize(message.text);
+  const allTokens = tokenize(personal);
   const healthDetail = [disease, symptom, medicineWord].some((concept) => concept.isIn(allTokens)) || hasMedicineName(allTokens);
-  if (!patient.identityVerified && (healthDetail || ownWords !== message.text || (secureLink.test(message.text) && labValue.isIn(allTokens)))) {
+  if (!patient.identityVerified && (healthDetail || ownWords !== personal || (secureLink.test(message.text) && labValue.isIn(allTokens)))) {
     add('identity_not_verified', 'Contains health details, and the patient has not confirmed who they are');
   }
   if (message.purpose === 'marketing' && healthDetail) add('marketing_health_detail', 'Marketing messages cannot mention health conditions');
   if (message.source === 'ai') {
-    const unknown = ungroundedWords(message.text, [...(patient.approvedText ?? []), ...(patient.verbatim ?? [])]);
+    const unknown = ungroundedWords(message.text, [...(patient.approvedText ?? []), ...(patient.verbatim ?? []), ...(patient.published ?? [])]);
     if (unknown.length > 0) add('ungrounded_ai_text', `Uses ${unknown.length} words or numbers that are not in approved wording or records`);
   }
 

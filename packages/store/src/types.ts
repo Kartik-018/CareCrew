@@ -21,11 +21,20 @@ export interface Repository<T extends { id: string; clinicId: string }> {
 
 export type ClinicStore = { readonly [Name in EntityName]: Repository<Entities[Name]> };
 
+/** Encrypted files, such as reports. Kept apart from records because they are large. */
+export interface FileStore {
+  /** Saves a file and returns the key that finds it again. */
+  put(clinicId: string, content: Uint8Array): Promise<string>;
+  get(clinicId: string, key: string): Promise<Uint8Array | undefined>;
+  delete(clinicId: string, key: string): Promise<void>;
+}
+
 export interface Store {
   /** The only way to reach clinic data, so a query without a clinic is not possible. */
   forClinic(clinicId: string): ClinicStore;
   clinicIds(): Promise<string[]>;
   readonly jobs: JobStore;
+  readonly files: FileStore;
   close(): Promise<void>;
 }
 
@@ -50,4 +59,5 @@ export const uniqueKeys: { readonly [Name in EntityName]?: (value: Entities[Name
   agentSettings: (value) => value.agent,
   staff: (value) => value.email.toLowerCase(),
   jobs: (value) => (value.status === 'waiting' ? value.key : undefined),
+  links: (value) => value.tokenHash,
 };

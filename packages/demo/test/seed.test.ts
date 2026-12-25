@@ -1,14 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fixedClock, fromIst } from '@carecrew/core';
+import { Cipher } from '@carecrew/security';
 import { InMemoryStore, type ClinicStore } from '@carecrew/store';
 import { DEMO_CLINIC_ID, seedDemo } from '../src/index';
 
 // A weekday afternoon, a Sunday and a late night: the demo must look alive whenever it is started.
 describe.each([fromIst(2026, 12, 25, 15), fromIst(2026, 12, 27, 11), fromIst(2027, 1, 1, 23, 50)])('demo data started at %s', (now) => {
   const store = new InMemoryStore();
+  const services = { store, clock: fixedClock(now), cipher: new Cipher(Buffer.alloc(32, 7).toString('base64')), appUrl: 'http://localhost:3000' };
   let clinic: ClinicStore;
   beforeAll(async () => {
-    expect(await seedDemo(store, fixedClock(now))).toBe(true);
+    expect(await seedDemo(services)).toBe(true);
     clinic = store.forClinic(DEMO_CLINIC_ID);
   });
 
@@ -44,6 +46,6 @@ describe.each([fromIst(2026, 12, 25, 15), fromIst(2026, 12, 27, 11), fromIst(202
 
   it('has a staff account for every role and does nothing the second time', async () => {
     expect(new Set((await clinic.staff.list()).map((person) => person.role)).size).toBe(6);
-    expect(await seedDemo(store, fixedClock(now))).toBe(false);
+    expect(await seedDemo(services)).toBe(false);
   });
 });

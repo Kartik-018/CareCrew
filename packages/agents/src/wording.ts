@@ -94,12 +94,216 @@ export const wording = {
     hi: () => 'अब आपको हमारी ओर से मैसेज नहीं आएँगे। फिर से शुरू करने के लिए START लिखें।',
     hinglish: () => 'Ab aapko hamari taraf se messages nahi aayenge. Phir se start karne ke liye START likhein.',
   },
+  waitlistHint: {
+    en: () => 'Or reply WAITLIST, and we will tell you if the time you asked for opens up.',
+    hi: () => 'या WAITLIST लिखें, आपका पसंदीदा समय खाली होने पर हम आपको बताएँगे।',
+    hinglish: () => 'Ya WAITLIST reply karein, aapka time khaali hone par hum aapko batayenge.',
+  },
+  waitlistJoined: {
+    en: (doctor) => `You are on the waitlist for ${doctor}. We will message you here if a time opens.`,
+    hi: (doctor) => `आप ${doctor} की वेटलिस्ट में हैं। समय खाली होने पर हम आपको यहीं बताएँगे।`,
+    hinglish: (doctor) => `Aap ${doctor} ki waitlist mein hain. Time khaali hone par hum aapko yahin batayenge.`,
+  },
+  slotOpened: {
+    en: (doctor, time) => `A time has opened with ${doctor}: ${time}. Reply YES to book it. We will hold it for 30 minutes.`,
+    hi: (doctor, time) => `${doctor} के साथ एक समय खाली हुआ है: ${time}। बुक करने के लिए YES लिखें। हम इसे 30 मिनट तक रखेंगे।`,
+    hinglish: (doctor, time) => `${doctor} ke saath ek time khaali hua hai: ${time}. Book karne ke liye YES reply karein. Hum ise 30 minute tak hold karenge.`,
+  },
+  offerDeclined: {
+    en: () => 'No problem. Write to us any time you want to book.',
+    hi: () => 'कोई बात नहीं। जब भी बुक करना हो, हमें लिखें।',
+    hinglish: () => 'Koi baat nahi. Jab bhi book karna ho, humein message karein.',
+  },
+  missedVisit: {
+    en: (doctor) => `We missed you at your visit with ${doctor}. Reply BOOK to choose another time.`,
+    hi: (doctor) => `आप ${doctor} के साथ अपनी विज़िट पर नहीं आ सके। दूसरा समय चुनने के लिए BOOK लिखें।`,
+    hinglish: (doctor) => `${doctor} ke saath aapki visit miss ho gayi. Doosra time choose karne ke liye BOOK reply karein.`,
+  },
+  visitMoved: {
+    en: (doctor, time, token) => `Your appointment with ${doctor} has moved to ${time}. Token ${token}. Reply RESCHEDULE for a different time.`,
+    hi: (doctor, time, token) => `${doctor} के साथ आपका अपॉइंटमेंट अब ${time} पर है। टोकन ${token}। दूसरे समय के लिए RESCHEDULE लिखें।`,
+    hinglish: (doctor, time, token) => `${doctor} ke saath aapka appointment ab ${time} par hai. Token ${token}. Doosre time ke liye RESCHEDULE reply karein.`,
+  },
+  registration: {
+    en: (url) => `Before your visit, please fill in this short form: ${url}`,
+    hi: (url) => `विज़िट से पहले कृपया यह छोटा फ़ॉर्म भरें: ${url}`,
+    hinglish: (url) => `Visit se pehle please yeh chhota form bhar dein: ${url}`,
+  },
+  preparation: {
+    en: (clinic, text) => `From ${clinic}: ${text}`,
+    hi: (clinic, text) => `${clinic} की ओर से: ${text}`,
+    hinglish: (clinic, text) => `${clinic} ki taraf se: ${text}`,
+  },
+  askChild: {
+    en: () => "Please send the child's full name and date of birth, such as: Asha Demo, 14-05-2018",
+    hi: () => 'कृपया बच्चे का पूरा नाम और जन्मतिथि भेजें, जैसे: Asha Demo, 14-05-2018',
+    hinglish: () => 'Please bachche ka poora naam aur date of birth bhejein, jaise: Asha Demo, 14-05-2018',
+  },
+  guardianConsent: {
+    en: (text) => `${text}\nIf you agree, reply with the 6-digit code we sent you by SMS.`,
+    hi: (text) => `${text}\nअगर आप सहमत हैं, तो SMS से भेजा गया 6 अंकों का कोड यहाँ लिखें।`,
+    hinglish: (text) => `${text}\nAgar aap agree karte hain, to SMS se bheja gaya 6-digit code yahan reply karein.`,
+  },
+  guardianThanks: {
+    en: () => 'Thank you. Your agreement is saved.',
+    hi: () => 'धन्यवाद। आपकी सहमति सेव हो गई है।',
+    hinglish: () => 'Thank you. Aapki consent save ho gayi hai.',
+  },
+  reportReady: {
+    en: (clinic) => `Your report from ${clinic} is ready. Reply REPORT to get it safely.`,
+    hi: (clinic) => `${clinic} से आपकी रिपोर्ट तैयार है। सुरक्षित तरीके से पाने के लिए REPORT लिखें।`,
+    hinglish: (clinic) => `${clinic} se aapki report ready hai. Safely paane ke liye REPORT reply karein.`,
+  },
+  reportProcessing: {
+    en: () => 'Your report is not ready yet. We will message you here when it is.',
+    hi: () => 'आपकी रिपोर्ट अभी तैयार नहीं है। तैयार होते ही हम आपको यहीं बताएँगे।',
+    hinglish: () => 'Aapki report abhi ready nahi hai. Ready hote hi hum aapko yahin batayenge.',
+  },
+  askCode: {
+    en: () => 'To keep your details private, please reply with the 6-digit code we just sent you by SMS.',
+    hi: () => 'आपकी जानकारी निजी रखने के लिए, SMS से भेजा गया 6 अंकों का कोड यहाँ लिखें।',
+    hinglish: () => 'Aapki details private rakhne ke liye, SMS se bheja gaya 6-digit code yahan reply karein.',
+  },
+  askBirthDate: {
+    en: () => 'Thank you. Now please reply with your date of birth, such as 15-08-1990.',
+    hi: () => 'धन्यवाद। अब कृपया अपनी जन्मतिथि लिखें, जैसे 15-08-1990।',
+    hinglish: () => 'Thank you. Ab please apni date of birth reply karein, jaise 15-08-1990.',
+  },
+  doesNotMatch: {
+    en: () => 'That does not match our records. Please check and send it again.',
+    hi: () => 'यह हमारे रिकॉर्ड से मेल नहीं खाता। कृपया जाँचकर फिर से भेजें।',
+    hinglish: () => 'Yeh hamare record se match nahi karta. Please check karke phir se bhejein.',
+  },
+  codeExpired: {
+    en: () => 'That code has expired. We have sent you a new one by SMS.',
+    hi: () => 'वह कोड अब काम नहीं करता। हमने SMS से नया कोड भेजा है।',
+    hinglish: () => 'Woh code expire ho gaya. Humne SMS se naya code bheja hai.',
+  },
+  reportLink: {
+    en: (url) => `Thank you, you are confirmed. Here is your report: ${url}\nThe link works for 24 hours. If you have a question about it, write here and the doctor's team will answer.`,
+    hi: (url) => `धन्यवाद, आपकी पहचान पक्की हो गई। यह रही आपकी रिपोर्ट: ${url}\nलिंक 24 घंटे तक चलेगा। कोई सवाल हो तो यहीं लिखें, डॉक्टर की टीम जवाब देगी।`,
+    hinglish: (url) => `Thank you, aapki pehchaan confirm ho gayi. Yeh rahi aapki report: ${url}\nLink 24 ghante tak chalega. Koi sawaal ho to yahin likhein, doctor ki team jawab degi.`,
+  },
+  followUpDue: {
+    en: (doctor, date) => `Your next visit with ${doctor} is due around ${date}. Reply BOOK to choose a time.`,
+    hi: (doctor, date) => `${doctor} के साथ आपकी अगली विज़िट ${date} के आसपास है। समय चुनने के लिए BOOK लिखें।`,
+    hinglish: (doctor, date) => `${doctor} ke saath aapki agli visit ${date} ke aaspaas hai. Time choose karne ke liye BOOK reply karein.`,
+  },
+  careReminder: {
+    en: (doctor, text) => `Reminder from ${doctor}: ${text}`,
+    hi: (doctor, text) => `${doctor} की ओर से रिमाइंडर: ${text}`,
+    hinglish: (doctor, text) => `${doctor} ki taraf se reminder: ${text}`,
+  },
+  careNotice: {
+    en: (doctor) => `${doctor} has left a reminder for you. Reply REMINDER to read it.`,
+    hi: (doctor) => `${doctor} ने आपके लिए एक रिमाइंडर छोड़ा है। पढ़ने के लिए REMINDER लिखें।`,
+    hinglish: (doctor) => `${doctor} ne aapke liye ek reminder chhoda hai. Padhne ke liye REMINDER reply karein.`,
+  },
+  dues: {
+    en: (amount, url) => `You have ${amount} to pay. You can pay here: ${url}`,
+    hi: (amount, url) => `आपको ${amount} का भुगतान करना है। यहाँ भुगतान कर सकते हैं: ${url}`,
+    hinglish: (amount, url) => `Aapka ${amount} ka payment baaki hai. Yahan pay kar sakte hain: ${url}`,
+  },
+  noDues: {
+    en: () => 'You have nothing to pay right now.',
+    hi: () => 'अभी आपका कोई भुगतान बाकी नहीं है।',
+    hinglish: () => 'Abhi aapka koi payment baaki nahi hai.',
+  },
+  paymentDue: {
+    en: (clinic, amount, url) => `A gentle reminder from ${clinic}: ${amount} is still to be paid. You can pay here: ${url}`,
+    hi: (clinic, amount, url) => `${clinic} की ओर से याद दिला दें: ${amount} का भुगतान बाकी है। यहाँ भुगतान कर सकते हैं: ${url}`,
+    hinglish: (clinic, amount, url) => `${clinic} ki taraf se reminder: ${amount} ka payment baaki hai. Yahan pay kar sakte hain: ${url}`,
+  },
+  paymentReceived: {
+    en: (amount) => `We have received your payment of ${amount}. Thank you.`,
+    hi: (amount) => `हमें आपका ${amount} का भुगतान मिल गया है। धन्यवाद।`,
+    hinglish: (amount) => `Humein aapka ${amount} ka payment mil gaya hai. Thank you.`,
+  },
+  claim_submitted: {
+    en: () => 'Your insurance claim has been sent to the insurer. We will tell you here when they reply.',
+    hi: () => 'आपका बीमा क्लेम कंपनी को भेज दिया गया है। जवाब आने पर हम आपको यहीं बताएँगे।',
+    hinglish: () => 'Aapka insurance claim company ko bhej diya hai. Reply aane par hum aapko yahin batayenge.',
+  },
+  claim_approved: {
+    en: () => 'Your insurance claim has been approved.',
+    hi: () => 'आपका बीमा क्लेम मंज़ूर हो गया है।',
+    hinglish: () => 'Aapka insurance claim approve ho gaya hai.',
+  },
+  claim_rejected: {
+    en: () => 'Your insurance claim was not approved. Our billing team will help you with the next step.',
+    hi: () => 'आपका बीमा क्लेम मंज़ूर नहीं हुआ। अगले कदम में हमारी बिलिंग टीम आपकी मदद करेगी।',
+    hinglish: () => 'Aapka insurance claim approve nahi hua. Agle step mein hamari billing team aapki help karegi.',
+  },
+  feedbackRequest: {
+    en: (doctor) => `How was your visit with ${doctor}? Reply with a number from 1 (poor) to 5 (very good).`,
+    hi: (doctor) => `${doctor} के साथ आपकी विज़िट कैसी रही? 1 (खराब) से 5 (बहुत अच्छी) तक एक नंबर भेजें।`,
+    hinglish: (doctor) => `${doctor} ke saath aapki visit kaisi rahi? 1 (kharab) se 5 (bahut achhi) tak ek number reply karein.`,
+  },
+  feedbackGood: {
+    en: () => 'Thank you! We are glad your visit went well.',
+    hi: () => 'धन्यवाद! हमें खुशी है कि आपकी विज़िट अच्छी रही।',
+    hinglish: () => 'Thank you! Humein khushi hai ki aapki visit achhi rahi.',
+  },
+  reviewRequest: {
+    en: (url) => `Thank you! We are glad your visit went well. If you have a minute, a review helps others find us: ${url}`,
+    hi: (url) => `धन्यवाद! हमें खुशी है कि आपकी विज़िट अच्छी रही। एक मिनट हो तो रिव्यू लिखें, इससे दूसरों को मदद मिलती है: ${url}`,
+    hinglish: (url) => `Thank you! Humein khushi hai ki aapki visit achhi rahi. Ek minute ho to review likhein, isse doosron ko help milti hai: ${url}`,
+  },
+  feedbackSorry: {
+    en: () => 'We are sorry your visit was not good. Our manager has been told. What went wrong? You can write it here.',
+    hi: () => 'हमें खेद है कि आपकी विज़िट अच्छी नहीं रही। हमारे मैनेजर को बता दिया गया है। क्या गलत हुआ? यहाँ लिख सकते हैं।',
+    hinglish: () => 'Humein afsos hai ki aapki visit achhi nahi rahi. Hamare manager ko bata diya hai. Kya galat hua? Yahan likh sakte hain.',
+  },
+  feedbackNoted: {
+    en: () => 'Thank you for telling us. Our manager will contact you.',
+    hi: () => 'बताने के लिए धन्यवाद। हमारे मैनेजर आपसे संपर्क करेंगे।',
+    hinglish: () => 'Batane ke liye thank you. Hamare manager aapse contact karenge.',
+  },
+  services: {
+    en: (list) => `We offer:\n${list}`,
+    hi: (list) => `हमारी सेवाएँ:\n${list}`,
+    hinglish: (list) => `Hamari services:\n${list}`,
+  },
+  insurers: {
+    en: (list) => `We work with these insurers:\n${list}`,
+    hi: (list) => `हम इन बीमा कंपनियों के साथ काम करते हैं:\n${list}`,
+    hinglish: (list) => `Hum in insurance companies ke saath kaam karte hain:\n${list}`,
+  },
   discountDraft: {
     en: () => 'Thank you for asking. We can offer you a discount on this visit. Please ask at the front desk.',
     hi: () => 'पूछने के लिए धन्यवाद। हम इस विज़िट पर आपको छूट दे सकते हैं। कृपया फ़्रंट डेस्क पर पूछें।',
     hinglish: () => 'Poochne ke liye thank you. Hum is visit par aapko discount de sakte hain. Please front desk par poochein.',
   },
 } satisfies Record<string, Text<string[]>>;
+
+/**
+ * Messages the clinic may start itself. After 24 hours without a message from the patient, WhatsApp allows only
+ * approved templates, so each one here is also a template with the same words.
+ */
+export const TEMPLATES = {
+  appointment_reminder: { wording: 'reminder', values: 3 },
+  visit_moved: { wording: 'visitMoved', values: 3 },
+  missed_visit: { wording: 'missedVisit', values: 1 },
+  slot_opened: { wording: 'slotOpened', values: 2 },
+  report_ready: { wording: 'reportReady', values: 1 },
+  follow_up_due: { wording: 'followUpDue', values: 2 },
+  care_reminder: { wording: 'careReminder', values: 2 },
+  care_notice: { wording: 'careNotice', values: 1 },
+  payment_due: { wording: 'paymentDue', values: 3 },
+  feedback_request: { wording: 'feedbackRequest', values: 1 },
+} as const satisfies Record<string, { wording: keyof typeof wording; values: number }>;
+export type TemplateName = keyof typeof TEMPLATES;
+
+const fill = (name: TemplateName, language: Language) => wording[TEMPLATES[name].wording][language] as (...values: string[]) => string;
+
+export function templateText(name: TemplateName, language: Language, values: readonly string[]): string {
+  return fill(name, language)(...values);
+}
+
+/** The template as WhatsApp stores it, with {{1}} in place of each value. */
+export function templateBody(name: TemplateName, language: Language): string {
+  return fill(name, language)(...Array.from({ length: TEMPLATES[name].values }, (_, index) => `{{${index + 1}}}`));
+}
 
 const LOCALE: Readonly<Record<Language, string>> = { en: 'en-IN', hi: 'hi-IN', hinglish: 'en-IN' };
 
@@ -113,6 +317,11 @@ export function formatTime(iso: string, language: Language): string {
     hour: 'numeric',
     minute: '2-digit',
   }).format(new Date(iso));
+}
+
+/** "5 January" in India time. */
+export function formatDay(iso: string, language: Language): string {
+  return new Intl.DateTimeFormat(LOCALE[language], { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long' }).format(new Date(iso));
 }
 
 export function formatRupees(paise: number): string {

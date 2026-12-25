@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromIst } from '@carecrew/core';
 import { checkOutgoing } from '@carecrew/safety';
-import { detectLanguage, formatRupees, formatTime, wording } from '../src/index';
+import { detectLanguage, formatRupees, formatTime, templateBody, TEMPLATES, templateText, wording, type TemplateName } from '../src/index';
 
 const now = fromIst(2026, 12, 25, 18);
 const unverified = { now, lastInboundAt: now, optedOut: false, careConsent: true, marketingConsent: false, isMinor: false, guardianConsent: false, identityVerified: false };
@@ -12,6 +12,20 @@ describe.each(['en', 'hi', 'hinglish'] as const)('fixed wording in %s', (languag
     const text = (wording[name][language] as (...values: string[]) => string)(...samples);
     const verdict = checkOutgoing({ text, source: 'template', purpose: 'care', format: 'free_form' }, unverified);
     expect(verdict.decision).toBe(name === 'discountDraft' ? 'needs_approval' : 'send');
+  });
+
+  it('shares a report link only with a confirmed patient', () => {
+    const message = { text: wording.reportLink[language]('https://carecrew.example/r/c1.abc'), source: 'template', purpose: 'care', format: 'free_form' } as const;
+    expect(checkOutgoing(message, unverified)).toMatchObject({ decision: 'block', violations: [{ policy: 'identity_not_verified' }] });
+    expect(checkOutgoing(message, { ...unverified, identityVerified: true }).decision).toBe('send');
+  });
+
+  it.each(Object.keys(TEMPLATES) as TemplateName[])('template %s has the same words as the message', (name) => {
+    const values = Array.from({ length: TEMPLATES[name].values }, (_, index) => `value${index}`);
+    const body = templateBody(name, language);
+    expect(values.reduce((text, value, index) => text.replaceAll(`{{${index + 1}}}`, value), body)).toBe(templateText(name, language, values));
+    // WhatsApp refuses a template that starts or ends with a value, or has a line break inside one.
+    expect(body).not.toMatch(/\n/);
   });
 });
 

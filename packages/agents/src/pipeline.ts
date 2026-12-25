@@ -1,26 +1,17 @@
-import type { ChannelAdapter } from '@carecrew/channels';
-import {
-  ageOn,
-  EventBus,
-  JobQueue,
-  newId,
-  type AgentId,
-  type Clinic,
-  type Clock,
-  type Conversation,
-  type EmergencyAlert,
-  type Handoff,
-  type Job,
-  type Message,
-  type Patient,
-} from '@carecrew/core';
-import { checkOutgoing, emergencyReply, screenMessage, triageMessage, type OutgoingMessage, type PolicyId, type Verdict } from '@carecrew/safety';
-import { maskText } from '@carecrew/security';
-import { ConflictError, type ClinicStore, type Store } from '@carecrew/store';
-import { specialists, type AgentResult } from './specialists';
+import { EventBus, JobQueue, newId, type Conversation, type Handoff, type Message } from '@carecrew/core';
+import { emergencyReply, screenMessage, triageMessage, type Triage, type Verdict } from '@carecrew/safety';
+import { ageOn } from '@carecrew/core';
+import { ConflictError } from '@carecrew/store';
+import { readAnswer, type Answer } from './answers';
+import { Outbox } from './outbox';
+import { Outreach } from './outreach';
+import type { PipelineEvents, Services, Thread } from './services';
+import { agentFor, ownerOf, type AgentResult, type Specialist } from './specialists';
+import { askGuardian } from './specialists/pre-visit';
+import { CLINICAL_COMMENT } from './specialists/feedback';
 import { ToolRunner } from './tools';
 import { understand, type Understanding } from './understand';
-import { detectLanguage, formatTime, wording } from './wording';
+import { detectLanguage, wording } from './wording';
 
 export interface IncomingMessage {
   clinicId: string;
@@ -31,54 +22,24 @@ export interface IncomingMessage {
   profileName?: string;
 }
 
-export type PipelineEvents = {
-  emergency: EmergencyAlert;
-  handoff: Handoff;
-  message: Message;
-  deadJob: Job;
-};
-
-interface Thread {
-  clinic: Clinic;
-  store: ClinicStore;
-  patient: Patient;
-  conversation: Conversation;
-}
-
-interface RunLog {
-  agent: AgentId;
-  trigger: string;
-  input: string;
-  output?: string;
-  decision: string;
-  tools?: ToolRunner['calls'];
-  violations?: Verdict['violations'];
-}
-
-/** Names of WhatsApp templates used when the patient has not written in the last 24 hours. */
-const REMINDER_TEMPLATE = 'appointment_reminder';
-/** Reasons that mean the patient must not be contacted at all, so staff are not asked to follow up. */
-const NO_CONTACT: readonly PolicyId[] = ['opted_out', 'no_consent', 'guardian_consent'];
+/** An agent can pass a request on once, such as from the consent step to booking. */
+const MAX_AGENTS_PER_MESSAGE = 2;
 
 /** Takes each message through Safety, triage, one specialist and the Supervisor. */
 export class Pipeline {
   readonly events: EventBus<PipelineEvents>;
   readonly queue: JobQueue;
-  readonly #store: Store;
-  readonly #clock: Clock;
-  readonly #channel: ChannelAdapter;
+  /** Messages the clinic starts, such as reminders. */
+  readonly outreach: Outreach;
+  readonly #services: Services;
+  readonly #outbox: Outbox;
 
-  constructor(options: { store: Store; clock: Clock; channel: ChannelAdapter; onError: (error: unknown) => void }) {
-    this.#store = options.store;
-    this.#clock = options.clock;
-    this.#channel = options.channel;
-    this.events = new EventBus<PipelineEvents>(options.onError);
-    this.queue = new JobQueue(
-      options.store.jobs,
-      options.clock,
-      { appointment_reminder: (job) => this.#sendReminder(job) },
-      (job) => void this.events.emit('deadJob', job),
-    );
+  constructor(services: Services) {
+    this.#services = services;
+    this.events = new EventBus<PipelineEvents>(services.onError);
+    this.queue = new JobQueue(services.store.jobs, services.clock, Outreach.handlers(() => this.outreach), (job) => void this.events.emit('deadJob', job));
+    this.#outbox = new Outbox(services, this.events);
+    this.outreach = new Outreach(services, this.#outbox, this.queue);
   }
 
   async receive(incoming: IncomingMessage): Promise<void> {
@@ -92,13 +53,12 @@ export class Pipeline {
       await this.#raiseAlert(thread, message, screen.level, screen.categories);
       if (screen.level === 'emergency') return;
     } else {
-      await this.#log(thread, { agent: 'safety', trigger: 'message', input: incoming.text, decision: 'clear' });
+      await this.#outbox.log(thread, { agent: 'safety', trigger: 'message', input: incoming.text, decision: 'clear' });
     }
 
-    const known = await this.#knownNames(thread);
     const doctors = (await thread.store.doctors.list()).filter((doctor) => doctor.active);
-    const understanding = understand(incoming.text, this.#clock.now(), doctors);
-    const triage = triageMessage(incoming.text, known);
+    const understanding = understand(incoming.text, this.#services.clock.now(), doctors);
+    const triage = triageMessage(incoming.text, await this.#knownNames(thread));
 
     if (understanding.intent === 'stop' && triage.route === 'automatic') return this.#stop(thread, message);
     if (thread.patient.optedOutAt) {
@@ -108,32 +68,40 @@ export class Pipeline {
     }
     if (thread.conversation.agentsPausedAt) return this.#handOff(thread, message, 'front_desk', triage, false);
 
+    const answer = this.#answerIn(thread, incoming.text, triage, understanding);
+    if (await this.#needsGuardian(thread, answer)) {
+      if (triage.route !== 'automatic') await this.#handOff(thread, message, triage.route === 'clinical' ? 'clinical' : 'front_desk', triage, false);
+      return this.#requestGuardian(thread, message);
+    }
     if (triage.route === 'clinical') {
       await this.#handOff(thread, message, 'clinical', triage, true);
+      if (answer?.kind === 'comment') await this.#runSpecialist(thread, message, understanding, { ...answer, text: CLINICAL_COMMENT }, true);
       if (!triage.administrative || understanding.intent !== 'book') return;
-    } else if (triage.route === 'person') {
+    } else if (triage.route === 'person' && !answer) {
       return this.#handOff(thread, message, 'front_desk', triage, true);
     }
-    const answered = await this.#runSpecialist(thread, message, understanding);
+    const answered = await this.#runSpecialist(thread, message, understanding, answer);
     if (!answered && triage.route !== 'clinical') await this.#handOff(thread, message, 'front_desk', triage, true);
   }
 
   /** Sends a reply typed by staff, exactly as written. */
   async sendStaffReply(clinicId: string, conversationId: string, staffId: string, text: string, clinical = false): Promise<Verdict> {
     const thread = await this.#threadById(clinicId, conversationId);
-    return this.#checkAndSend(thread, { kind: 'staff', staffId }, { text, source: 'staff', purpose: 'care', format: 'free_form' }, { trigger: 'staff', input: '', clinical });
+    return this.#outbox.send(thread, { kind: 'staff', staffId }, { text, source: 'staff' }, { clinical });
   }
 
   /** Sends a draft from the approval inbox. The other rules, such as opt-out, are checked again now. */
   async approve(clinicId: string, approvalId: string, staffId: string, editedText?: string): Promise<Verdict> {
-    const store = this.#store.forClinic(clinicId);
+    const store = this.#services.store.forClinic(clinicId);
     const approval = await store.approvals.get(approvalId);
     if (approval?.status !== 'pending') throw new Error('This draft has already been handled');
     const thread = await this.#threadById(clinicId, approval.conversationId);
-    const verdict = await this.#checkAndSend(
+    const verdict = await this.#outbox.send(
       thread,
       { kind: 'staff', staffId },
-      { text: editedText ?? approval.draft, source: 'staff', purpose: approval.purpose, format: 'free_form' },
+      { text: editedText ?? approval.draft, source: 'staff', purpose: approval.purpose },
+      // An edited draft no longer matches the approved template, so after 24 hours only the original can go out.
+      { template: editedText === undefined ? approval.template : undefined, asks: approval.asks },
     );
     if (verdict.decision === 'send') {
       await store.approvals.update(approvalId, { status: editedText === undefined ? 'approved' : 'edited', decidedBy: staffId, updatedAt: this.#now() });
@@ -142,7 +110,7 @@ export class Pipeline {
   }
 
   #now(): string {
-    return this.#clock.now().toISOString();
+    return this.#services.clock.now().toISOString();
   }
 
   #stamp(clinicId: string): { id: string; clinicId: string; createdAt: string; updatedAt: string } {
@@ -151,21 +119,13 @@ export class Pipeline {
   }
 
   async #openThread({ clinicId, from, text, profileName }: IncomingMessage): Promise<Thread> {
-    const store = this.#store.forClinic(clinicId);
+    const store = this.#services.store.forClinic(clinicId);
     const [clinic] = await store.clinics.list({ limit: 1 });
     if (!clinic) throw new Error('This clinic is not set up');
     let [patient] = await store.patients.list({ where: { phone: from }, limit: 1 });
     if (!patient) {
       patient = await store.patients.insert({ ...this.#stamp(clinicId), name: profileName?.trim() || 'New patient', phone: from, language: detectLanguage(text, 'en') });
-      await store.consents.insert({
-        ...this.#stamp(clinicId),
-        patientId: patient.id,
-        purpose: 'care',
-        granted: true,
-        channel: 'whatsapp',
-        text: clinic.consentTexts.care,
-        recordedAt: this.#now(),
-      });
+      await store.consents.insert({ ...this.#stamp(clinicId), patientId: patient.id, purpose: 'care', granted: true, channel: 'whatsapp', text: clinic.consentTexts.care, recordedAt: this.#now() });
     }
     const language = detectLanguage(text, patient.language);
     if (language !== patient.language) patient = await store.patients.update(patient.id, { language, updatedAt: this.#now() });
@@ -175,12 +135,9 @@ export class Pipeline {
   }
 
   async #threadById(clinicId: string, conversationId: string): Promise<Thread> {
-    const store = this.#store.forClinic(clinicId);
-    const [clinic] = await store.clinics.list({ limit: 1 });
-    const conversation = await store.conversations.get(conversationId);
-    const patient = conversation && (await store.patients.get(conversation.patientId));
-    if (!clinic || !conversation || !patient) throw new Error('This conversation does not exist');
-    return { clinic, store, patient, conversation };
+    const conversation: Conversation | undefined = await this.#services.store.forClinic(clinicId).conversations.get(conversationId);
+    if (!conversation) throw new Error('This conversation does not exist');
+    return this.outreach.threadFor(clinicId, conversation.patientId);
   }
 
   async #saveIncoming(thread: Thread, incoming: IncomingMessage): Promise<Message | undefined> {
@@ -197,7 +154,7 @@ export class Pipeline {
         sentAt: now,
         externalId: incoming.externalId,
       });
-      await this.#updateConversation(thread, { lastInboundAt: now });
+      await this.#outbox.update(thread, { lastInboundAt: now });
       await this.events.emit('message', message);
       return message;
     } catch (error) {
@@ -206,18 +163,42 @@ export class Pipeline {
     }
   }
 
-  async #recordCareConsent(thread: Thread, text: string): Promise<void> {
-    const { store, patient } = thread;
+  async #recordCareConsent({ store, patient }: Thread, text: string): Promise<void> {
     await store.consents.insert({ ...this.#stamp(patient.clinicId), patientId: patient.id, purpose: 'care', granted: true, channel: 'whatsapp', text, recordedAt: this.#now() });
-  }
-
-  async #updateConversation(thread: Thread, changes: Partial<Conversation>): Promise<void> {
-    thread.conversation = await thread.store.conversations.update(thread.conversation.id, { ...changes, updatedAt: this.#now() });
   }
 
   async #knownNames({ store, clinic, patient }: Thread): Promise<string[]> {
     const [doctors, knowledge] = await Promise.all([store.doctors.list(), store.knowledge.list()]);
     return [clinic.name, patient.name, ...doctors.map((doctor) => doctor.name), ...knowledge.filter((entry) => entry.kind === 'insurance').map((entry) => entry.title)];
+  }
+
+  /** Reads the message as the answer to an open question. A new request, such as a booking, is not a comment. */
+  #answerIn({ conversation: { pending } }: Thread, text: string, triage: Triage, understanding: Understanding): Answer | undefined {
+    if (!pending) return undefined;
+    const now = this.#services.clock.now();
+    const isOpen = pending.expiresAt > now.toISOString();
+    if (pending.kind === 'feedback_comment') {
+      const isRequest = triage.route === 'automatic' && understanding.intent !== undefined;
+      return isOpen && !isRequest ? { kind: 'comment', text } : undefined;
+    }
+    // A late code is still read, so the agent can say it has expired and send a new one.
+    return isOpen || pending.kind === 'identity' || pending.kind === 'guardian_code' ? readAnswer(pending, text, now) : undefined;
+  }
+
+  /** True for a child whose parent or guardian has not agreed yet, unless this message is the agreement. */
+  async #needsGuardian({ store, patient, conversation }: Thread, answer: Answer | undefined): Promise<boolean> {
+    if (patient.dateOfBirth === undefined || ageOn(patient.dateOfBirth, this.#services.clock.now()) >= 18) return false;
+    if (conversation.pending?.kind === 'guardian_code' && answer) return false;
+    const [latest] = await store.consents.list({ where: { patientId: patient.id, purpose: 'guardian' }, orderBy: 'recordedAt', descending: true, limit: 1 });
+    return latest?.granted !== true;
+  }
+
+  async #requestGuardian(thread: Thread, message: Message): Promise<void> {
+    const { patient, conversation, clinic } = thread;
+    const alreadyAsked = conversation.pending?.kind === 'guardian_code' && conversation.pending.expiresAt > this.#now();
+    if (patient.guardian?.phone !== patient.phone || alreadyAsked) return this.#askFrontDesk(thread, 'A parent or guardian must agree before we can reply. Please call them', message.id);
+    const tools = this.#tools('pre_visit', thread);
+    await this.#apply(thread, message, 'pre_visit', await askGuardian({ tools, language: patient.language, clinic }), tools);
   }
 
   async #raiseAlert(thread: Thread, message: Message, level: 'emergency' | 'gentle', categories: ReturnType<typeof screenMessage>['categories']): Promise<void> {
@@ -228,11 +209,11 @@ export class Pipeline {
       // The guidance goes out before anything else is saved. If sending fails, staff are still alerted.
       reply = emergencyReply({ categories, language: patient.language, clinicNumbers: clinic.emergencyNumbers });
       try {
-        await this.#deliver(thread, { kind: 'agent', agent: 'safety' }, reply);
+        await this.#outbox.deliver(thread, { kind: 'agent', agent: 'safety' }, reply);
       } catch {
-        await this.#log(thread, { agent: 'safety', trigger: 'message', input: message.text, output: reply, decision: 'guidance_not_delivered' });
+        await this.#outbox.log(thread, { agent: 'safety', trigger: 'message', input: message.text, output: reply, decision: 'guidance_not_delivered' });
       }
-      await this.#updateConversation(thread, { status: 'emergency', agentsPausedAt: this.#now(), pending: undefined });
+      await this.#outbox.update(thread, { status: 'emergency', agentsPausedAt: this.#now(), pending: undefined });
     }
     const alert = await store.emergencyAlerts.insert({
       ...this.#stamp(patient.clinicId),
@@ -244,10 +225,10 @@ export class Pipeline {
       status: 'active',
     });
     await this.events.emit('emergency', alert);
-    await this.#log(thread, { agent: 'safety', trigger: 'message', input: message.text, output: reply, decision: level });
+    await this.#outbox.log(thread, { agent: 'safety', trigger: 'message', input: message.text, output: reply, decision: level });
   }
 
-  async #handOff(thread: Thread, message: Message, queue: Handoff['queue'], triage: ReturnType<typeof triageMessage>, acknowledge: boolean): Promise<void> {
+  async #handOff(thread: Thread, message: Message, queue: Handoff['queue'], triage: Triage, acknowledge: boolean): Promise<void> {
     if (queue === 'clinical') await thread.store.messages.update(message.id, { clinical: true });
     const handoff = await thread.store.handoffs.insert({
       ...this.#stamp(thread.patient.clinicId),
@@ -259,188 +240,118 @@ export class Pipeline {
       unexplainedWords: triage.unexplained,
       status: 'open',
     });
-    if (thread.conversation.status !== 'emergency') await this.#updateConversation(thread, { status: 'needs_staff' });
+    if (thread.conversation.status !== 'emergency') await this.#outbox.update(thread, { status: 'needs_staff' });
     await this.events.emit('handoff', handoff);
-    await this.#log(thread, { agent: 'front_desk', trigger: 'message', input: message.text, decision: `to_${queue}` });
+    await this.#outbox.log(thread, { agent: 'front_desk', trigger: 'message', input: message.text, decision: `to_${queue}` });
     if (!acknowledge) return;
     const text = wording[queue === 'clinical' ? 'sharedWithDoctor' : 'sharedWithStaff'][thread.patient.language]();
-    await this.#checkAndSend(thread, { kind: 'agent', agent: 'front_desk' }, { text, source: 'template', purpose: 'care', format: 'free_form' });
+    await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text });
+  }
+
+  /** Gives staff a task with a reason, without repeating what the patient wrote. */
+  async #askFrontDesk(thread: Thread, reason: string, messageId: string): Promise<void> {
+    const handoff = await thread.store.handoffs.insert({
+      ...this.#stamp(thread.patient.clinicId),
+      conversationId: thread.conversation.id,
+      patientId: thread.patient.id,
+      messageId,
+      queue: 'front_desk',
+      blockedReason: reason,
+      topics: [],
+      unexplainedWords: [],
+      status: 'open',
+    });
+    await this.#outbox.update(thread, { status: 'needs_staff' });
+    await this.events.emit('handoff', handoff);
   }
 
   async #stop(thread: Thread, message: Message): Promise<void> {
     const { store, patient } = thread;
     // One confirmation is sent, then the opt-out blocks everything else.
     const text = wording.stopped[patient.language]();
-    await this.#checkAndSend(thread, { kind: 'agent', agent: 'front_desk' }, { text, source: 'template', purpose: 'care', format: 'free_form' });
+    await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text });
     thread.patient = await store.patients.update(patient.id, { optedOutAt: this.#now(), updatedAt: this.#now() });
     for (const purpose of ['care', 'marketing'] as const) {
       await store.consents.insert({ ...this.#stamp(patient.clinicId), patientId: patient.id, purpose, granted: false, channel: 'whatsapp', text: message.text, recordedAt: this.#now() });
     }
-    await this.#updateConversation(thread, { pending: undefined });
-    await this.#log(thread, { agent: 'front_desk', trigger: 'message', input: message.text, output: text, decision: 'opted_out' });
+    await this.#outbox.update(thread, { pending: undefined });
+    await this.#outbox.log(thread, { agent: 'front_desk', trigger: 'message', input: message.text, output: text, decision: 'opted_out' });
   }
 
-  async #runSpecialist(thread: Thread, message: Message, understanding: Understanding): Promise<boolean> {
-    const { store, patient, conversation } = thread;
-    const waiting = conversation.pending !== undefined && (understanding.choice !== undefined || understanding.window?.exact === true || understanding.intent === 'yes');
-    const specialist = specialists.find((item) => (waiting ? item.id === 'scheduler' : understanding.intent !== undefined && item.intents.includes(understanding.intent)));
-    if (!specialist) return false;
-    const [setting] = await store.agentSettings.list({ where: { agent: specialist.id }, limit: 1 });
-    if (setting?.enabled === false) return false;
+  #tools(agent: Specialist['id'], { patient, conversation, store }: Thread): ToolRunner {
+    return new ToolRunner(agent, { clinicId: patient.clinicId, patientId: patient.id, conversationId: conversation.id, store, services: this.#services, queue: this.queue });
+  }
 
-    const tools = new ToolRunner(specialist.id, { clinicId: patient.clinicId, patientId: patient.id, store, clock: this.#clock, queue: this.queue });
-    let result: AgentResult | undefined;
-    try {
-      result = await specialist.handle({
-        understanding,
-        language: patient.language,
-        now: this.#clock.now(),
-        doctors: (await store.doctors.list()).filter((doctor) => doctor.active),
-        pending: conversation.pending,
-        tools,
-      });
-    } catch (error) {
-      await this.#log(thread, { agent: specialist.id, trigger: 'message', input: message.text, decision: `failed: ${error instanceof Error ? error.name : 'unknown'}`, tools: tools.calls });
-      return false;
+  /** The Orchestrator: an answer goes to the agent that asked, and a new request to the agent that handles it. */
+  #choose({ conversation: { pending }, patient }: Thread, understanding: Understanding, answer: Answer | undefined): Specialist | undefined {
+    const isSlotAnswer = understanding.choice !== undefined || understanding.window?.exact === true || understanding.intent === 'yes' || understanding.intent === 'no';
+    if (pending && (answer || ((pending.kind === 'slot_choice' || pending.kind === 'waitlist_offer') && isSlotAnswer))) return ownerOf(pending);
+    return agentFor(patient.guardian ? { ...understanding, forChild: undefined } : understanding);
+  }
+
+  /** Returns false when no agent could help, so a person gets the message. */
+  async #runSpecialist(thread: Thread, message: Message, first: Understanding, answer?: Answer, quiet = false): Promise<boolean> {
+    let understanding: Understanding | undefined = first;
+    let current = answer;
+    for (let step = 0; understanding && step < MAX_AGENTS_PER_MESSAGE; step++) {
+      const specialist = this.#choose(thread, understanding, current);
+      if (!specialist) return step > 0;
+      const [setting] = await thread.store.agentSettings.list({ where: { agent: specialist.id }, limit: 1 });
+      if (setting?.enabled === false) return step > 0;
+      const tools = this.#tools(specialist.id, thread);
+      let result: AgentResult | undefined;
+      try {
+        result = await specialist.handle({
+          text: message.text,
+          understanding,
+          language: thread.patient.language,
+          now: this.#services.clock.now(),
+          clinic: thread.clinic,
+          doctors: (await thread.store.doctors.list()).filter((doctor) => doctor.active),
+          pending: thread.conversation.pending,
+          answer: current,
+          tools,
+        });
+      } catch (error) {
+        await this.#outbox.log(thread, { agent: specialist.id, trigger: 'message', input: this.#loggable(message, current), decision: `failed: ${error instanceof Error ? error.name : 'unknown'}`, tools: tools.calls });
+        return false;
+      }
+      if (!result) return step > 0;
+      await this.#apply(thread, message, specialist.id, quiet ? { ...result, reply: undefined } : result, tools, current);
+      understanding = result.next;
+      current = undefined;
     }
-    if (!result) return false;
-    await this.#updateConversation(thread, { pending: result.pending, ...(result.status ? { status: result.status } : conversation.status === 'new' ? { status: 'open' } : {}) });
-    await this.#checkAndSend(
-      thread,
-      { kind: 'agent', agent: specialist.id },
-      { text: result.reply, source: 'template', purpose: 'care', format: 'free_form' },
-      { trigger: 'message', input: message.text, tools: tools.calls, draftOnly: setting?.autonomy === 'draft_only' },
-    );
     return true;
   }
 
-  async #sendReminder(job: Job): Promise<void> {
-    const appointmentId = String(job.payload['appointmentId']);
-    const store = this.#store.forClinic(job.clinicId);
-    const appointment = await store.appointments.get(appointmentId);
-    if (appointment?.status !== 'booked' || appointment.startsAt <= this.#now()) return;
-    const [conversation] = await store.conversations.list({ where: { patientId: appointment.patientId }, limit: 1 });
-    const doctor = await store.doctors.get(appointment.doctorId);
-    if (!conversation || !doctor) return;
-    const thread = await this.#threadById(job.clinicId, conversation.id);
-    if (conversation.agentsPausedAt) return;
-    const { language } = thread.patient;
-    const text = wording.reminder[language](doctor.name, formatTime(appointment.startsAt, language), String(appointment.token));
-    const inWindow = conversation.lastInboundAt !== undefined && this.#clock.now().getTime() - Date.parse(conversation.lastInboundAt) < 24 * 3_600_000;
-    await this.#checkAndSend(
-      thread,
-      { kind: 'agent', agent: 'scheduler' },
-      { text, source: 'template', purpose: 'care', format: inWindow ? 'free_form' : 'whatsapp_template' },
-      { trigger: 'appointment_reminder', input: '', templateName: REMINDER_TEMPLATE },
-    );
-  }
-
-  /** The Supervisor step. No agent or staff message can reach the channel without passing through here. */
-  async #checkAndSend(
-    thread: Thread,
-    author: Message['author'],
-    outgoing: OutgoingMessage,
-    run: { trigger: string; input: string; tools?: ToolRunner['calls']; draftOnly?: boolean; templateName?: string; clinical?: boolean } = { trigger: 'message', input: '' },
-  ): Promise<Verdict> {
-    const { store, patient, conversation } = thread;
-    const now = this.#clock.now();
-    const consents = await store.consents.list({ where: { patientId: patient.id }, orderBy: 'recordedAt', descending: true });
-    /** The latest answer counts. If a yes and a no have the same time, the no wins. */
-    const agreed = (purpose: 'care' | 'marketing' | 'guardian') => {
-      const answers = consents.filter((consent) => consent.purpose === purpose);
-      const latest = answers.filter((consent) => consent.recordedAt === answers[0]?.recordedAt);
-      return latest.length > 0 && latest.every((consent) => consent.granted);
-    };
-    const [template] = run.templateName ? await store.templates.list({ where: { name: run.templateName, language: patient.language }, limit: 1 }) : [];
-    const verdict = checkOutgoing(outgoing, {
-      now,
-      lastInboundAt: conversation.lastInboundAt === undefined ? undefined : new Date(conversation.lastInboundAt),
-      optedOut: patient.optedOutAt !== undefined,
-      careConsent: agreed('care'),
-      marketingConsent: agreed('marketing'),
-      isMinor: patient.dateOfBirth !== undefined && ageOn(patient.dateOfBirth, now) < 18,
-      guardianConsent: agreed('guardian'),
-      identityVerified: (conversation.identityVerifiedUntil ?? '') > now.toISOString(),
-      templateApproved: template?.approval === 'approved',
-    });
-    const needsPerson = verdict.decision === 'needs_approval' || (verdict.decision === 'send' && run.draftOnly === true);
-    if (needsPerson && author.kind === 'agent') {
-      await store.approvals.insert({
-        ...this.#stamp(patient.clinicId),
-        conversationId: conversation.id,
-        patientId: patient.id,
-        agent: author.agent,
-        draft: outgoing.text,
-        purpose: outgoing.purpose,
-        reason: verdict.violations[0]?.reason ?? 'This agent is set to draft only',
-        violations: verdict.violations,
-        status: 'pending',
-      });
-      await this.#updateConversation(thread, { status: 'needs_staff' });
-    } else if (verdict.decision === 'send') {
-      await this.#deliver(thread, author, outgoing.text, {
-        templateName: outgoing.format === 'whatsapp_template' ? run.templateName : undefined,
-        templateId: template?.id,
-        clinical: run.clinical,
-      });
-    } else if (author.kind === 'agent' && !verdict.violations.some((violation) => NO_CONTACT.includes(violation.policy))) {
-      // A blocked reply must never leave the patient waiting in silence.
-      const handoff = await store.handoffs.insert({
-        ...this.#stamp(patient.clinicId),
-        conversationId: conversation.id,
-        patientId: patient.id,
-        queue: 'front_desk',
-        blockedReason: verdict.violations.map((violation) => violation.reason).join('. '),
-        topics: [],
-        unexplainedWords: [],
-        status: 'open',
-      });
-      await this.#updateConversation(thread, { status: 'needs_staff' });
-      await this.events.emit('handoff', handoff);
+  /** Saves what an agent decided and sends its reply through the Supervisor. */
+  async #apply(thread: Thread, message: Message, agent: Specialist['id'], result: AgentResult, tools: ToolRunner, answer?: Answer): Promise<void> {
+    // A tool may have changed the patient, for example by confirming who they are.
+    thread.patient = (await thread.store.patients.get(thread.patient.id)) ?? thread.patient;
+    const status = result.status ?? (thread.conversation.status === 'new' ? 'open' : undefined);
+    await this.#outbox.update(thread, { pending: result.pending, ...(status ? { status } : {}) });
+    const input = this.#loggable(message, answer);
+    if (result.needsStaff) {
+      await this.#outbox.log(thread, { agent, trigger: 'message', input, decision: 'to_front_desk', tools: tools.calls });
+      await this.#askFrontDesk(thread, result.needsStaff, message.id);
+      const text = wording.sharedWithStaff[thread.patient.language]();
+      await this.#outbox.send(thread, { kind: 'agent', agent }, { text }, { input });
+    } else if (result.reply !== undefined) {
+      await this.#outbox.send(thread, { kind: 'agent', agent }, { text: result.reply, asksGuardian: result.asksGuardian }, { input, tools: tools.calls, quotes: result.quotes });
+    } else {
+      await this.#outbox.log(thread, { agent, trigger: 'message', input, decision: 'done', tools: tools.calls });
     }
-    if (author.kind === 'agent') {
-      await this.#log(thread, { agent: author.agent, trigger: run.trigger, input: run.input, output: outgoing.text, decision: needsPerson ? 'needs_approval' : verdict.decision, tools: run.tools, violations: verdict.violations });
-    }
-    return needsPerson && verdict.decision === 'send' ? { ...verdict, decision: 'needs_approval' } : verdict;
+    if (agent === 'feedback' && answer?.kind === 'rating') await this.#escalate(thread);
+    if (result.status === 'booked') await this.outreach.prepareVisit(thread);
   }
 
-  async #deliver(
-    thread: Thread,
-    author: Message['author'],
-    text: string,
-    { templateName, templateId, clinical }: { templateName?: string; templateId?: string; clinical?: boolean } = {},
-  ): Promise<void> {
-    const { patient, conversation, store } = thread;
-    const { externalId } = await this.#channel.send({ clinicId: patient.clinicId, to: patient.phone, text, templateName });
-    const message = await store.messages.insert({
-      ...this.#stamp(patient.clinicId),
-      conversationId: conversation.id,
-      patientId: patient.id,
-      direction: 'outbound',
-      author,
-      text,
-      templateId,
-      clinical: clinical === true ? true : undefined,
-      status: 'sent',
-      sentAt: this.#now(),
-      externalId,
-    });
-    await this.events.emit('message', message);
+  async #escalate({ store, patient }: Thread): Promise<void> {
+    const [latest] = await store.feedback.list({ where: { patientId: patient.id }, descending: true, limit: 1 });
+    if (latest?.escalatedAt) await this.events.emit('escalation', latest);
   }
 
-  async #log(thread: Thread, run: RunLog): Promise<void> {
-    const mask = (text: string) => maskText(text, [thread.patient.name]);
-    await thread.store.agentRuns.insert({
-      ...this.#stamp(thread.patient.clinicId),
-      conversationId: thread.conversation.id,
-      agent: run.agent,
-      trigger: run.trigger,
-      input: mask(run.input),
-      tools: run.tools ?? [],
-      output: run.output === undefined ? undefined : mask(run.output),
-      violations: run.violations ?? [],
-      decision: run.decision,
-      costPaise: 0,
-    });
+  /** Codes, dates of birth and names are kept out of the agent log. */
+  #loggable(message: Message, answer: Answer | undefined): string {
+    return answer && answer.kind !== 'rating' && answer.kind !== 'comment' ? `[${answer.kind}]` : message.text;
   }
 }

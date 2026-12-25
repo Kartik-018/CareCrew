@@ -27,5 +27,8 @@ export function maskText(text: string, names: readonly string[] = []): string {
     (rest, word) => rest.replace(new RegExp(`(?<![\\p{L}\\p{M}])${escapePattern(word)}(?![\\p{L}\\p{M}])`, 'giu'), '[name]'),
     withoutLinks,
   );
-  return withoutNames.replace(/\b\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\b/g, '[date]').replace(/\+?\d(?:[\s-]?\d){5,}/g, '[number]');
+  return withoutNames
+    .replace(/\b\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\b/g, '[date]')
+    .replace(/\b\d{1,2}(?:st|nd|rd|th)?[-/. ]*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-/., ]*\d{2,4}\b/gi, '[date]')
+    .replace(/\+?\d(?:[\s-]?\d){5,}/g, '[number]');
 }

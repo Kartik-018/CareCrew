@@ -4,16 +4,17 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** mock AI provider (`packages/llm`), then the phase 6 agents.
+- **Working on:** simulator scripts and screens for the phase 6 and 7 agents. The agents themselves are done.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
-2. Phase 6 agents: Pre-visit, Reports, Follow-up, each with its simulator script and staff screen.
-3. Live agent activity on the command centre, together with the agents screen (phase 8).
+1. Simulator scripts: no-show and waitlist, reports, payment, feedback, minor.
+2. Patient pages for private links (`/r`, `/f`, `/pay`) and staff screens: calendar, reports, follow-ups, billing, feedback. Their logic is in `packages/office`.
+3. Mock AI provider (`packages/llm`) and the AI second opinion that can only raise an alert.
+4. Live agent activity on the command centre, together with the agents screen (phase 8).
 
 Staff screens read and change patient data only through `packages/office`, which checks the role and writes the audit log.
 
@@ -66,12 +67,15 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Scenario test 2 (done with phase 4)
 
 ### Phase 6: visits and reports
-- [ ] Pre-visit, Reports and Follow-up agents and screens
-- [ ] Scenario tests 5, 7, 11
+- [x] Pre-visit, Reports and Follow-up agents
+- [x] Scenario tests 5, 7, 11
+- [ ] Screens: reports, follow-ups, report link and registration form
 
 ### Phase 7: billing and feedback
-- [ ] Billing and Feedback agents, Staff assistant, with screens
-- [ ] Scenario test 9
+- [x] Billing and Feedback agents
+- [x] Scenario test 9
+- [ ] Screens: billing, feedback, payment link
+- [ ] Staff assistant
 
 ### Phase 8: remaining screens
 - [ ] Patients, calendar, agents, knowledge base, templates

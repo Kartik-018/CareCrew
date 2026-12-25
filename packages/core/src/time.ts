@@ -43,6 +43,16 @@ export function istDateKey(date: Date): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+const DAY_STARTS = 9;
+const DAY_ENDS = 20;
+
+/** The same time if it is between 9 am and 8 pm in India, or else 9 am on the next possible day. */
+export function inDaytime(date: Date): Date {
+  const { hour } = toIst(date);
+  if (hour < DAY_STARTS) return istDayAt(date, 0, DAY_STARTS);
+  return hour >= DAY_ENDS ? istDayAt(date, 1, DAY_STARTS) : date;
+}
+
 /** Completed years between a YYYY-MM-DD date of birth and `on`, by the Indian calendar. */
 export function ageOn(dateOfBirth: string, on: Date): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateOfBirth);
