@@ -4,16 +4,16 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** polish, documents and the fresh-clone test (phase 12).
+- **Working on:** all 12 phases are built. A last check of the brief against the app is under way.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. Look at every screen once more, including the error pages.
-2. Motion, accessibility, speed and more browser tests.
-3. Fresh-clone test.
+1. Kartik: the browser steps in `BROWSER_SETUP.md`, then the live checks (`pnpm check:llm` and the others).
+2. Kartik: decide the open question about review requests, below.
+3. Later work from Section 17 of the brief.
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
 
@@ -121,7 +121,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Tasks for the front desk show in the inbox with their reason, and "Done" clears them without a message. Notes for staff are in Hindi too
 - [x] `README.md`, `SAFETY.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `.env.example`
 - [x] Pages stay fast with a year of data (decision 40)
-- [ ] Fresh-clone test
+- [x] Fresh-clone test on 2026-12-26: a new clone was set up, passed `pnpm run verify` and played the guided demo to the end
 
 ## Known issues and open questions
 

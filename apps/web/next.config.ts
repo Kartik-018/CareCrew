@@ -13,7 +13,7 @@ const SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'same-origin',
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), browsing-topics=()',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
   // Nothing here belongs in a search engine, least of all a patient's link.
   'X-Robots-Tag': 'noindex, nofollow',
 };
@@ -27,6 +27,8 @@ const config: NextConfig = {
   // PGlite loads its own files at run time, so it cannot be bundled.
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   poweredByHeader: false,
+  // The badge of the development server would cover a corner of the demo. Errors still show.
+  devIndicators: false,
   // `next dev` would add its own notes for AI tools to this folder.
   agentRules: false,
   // Patients can add 5 earlier reports of 10 MB each. The files are checked again in `packages/office`.
