@@ -3,6 +3,7 @@
 import { Bell, Clock, MessageCircle, Play, Send, Siren, Square, UserPlus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { staffText } from '@/i18n/staff-text';
 import { approveDraft, clinicEvent, loadSimulator, sendAsPatient, skipTime, type SimulatorState } from '@/server/simulator';
 import { CrewSteps } from './crew-steps';
 import { LinkedText } from './linked-text';
@@ -27,7 +28,8 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 
 export function Simulator() {
   const t = useTranslations();
-  const region = useLocale() === 'hi' ? 'hi-IN' : 'en-IN';
+  const locale = useLocale();
+  const region = locale === 'hi' ? 'hi-IN' : 'en-IN';
   const [phone, setPhone] = useState<string>();
   const [state, setState] = useState(EMPTY);
   const [text, setText] = useState('');
@@ -285,7 +287,7 @@ export function Simulator() {
                 {state.waiting.map((item) => (
                   <li key={item.id} className="border-border arrive rounded-xl border p-3">
                     <p className="text-sm font-medium">{t(item.kind === 'approval' ? 'simulator.approval' : item.kind === 'clinical' ? 'simulator.clinical' : 'simulator.frontDesk')}</p>
-                    {item.text && <p className="text-muted mt-1 text-sm">{item.text}</p>}
+                    <p className="text-muted mt-1 text-sm">{item.kind === 'front_desk' ? (item.text ? staffText(locale, item.text) : t('staff.taskUnclear')) : item.text}</p>
                     {item.kind === 'approval' && (
                       <button type="button" className="button-primary mt-3" disabled={locked} onClick={() => phone && void act(() => approveDraft(phone, item.id))}>
                         {t('simulator.approve')}

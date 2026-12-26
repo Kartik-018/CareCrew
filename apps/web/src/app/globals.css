@@ -20,6 +20,7 @@
   --border: #e4e1d9;
   --bubble: #dcefe6;
   --link: #0e5a5f;
+  --alarm: #b42318;
   color-scheme: light;
 }
 
@@ -37,8 +38,9 @@
   --on-emergency: #160405;
   --border: #22322f;
   --bubble: #17443f;
-  /* Lighter than the primary colour, so small text passes WCAG AA on dark surfaces. */
+  /* Lighter than the primary and emergency colours, so small text passes WCAG AA on dark surfaces. */
   --link: #62b6ba;
+  --alarm: #ff9592;
   color-scheme: dark;
 }
 
@@ -57,6 +59,7 @@
   --color-border: var(--border);
   --color-bubble: var(--bubble);
   --color-link: var(--link);
+  --color-alarm: var(--alarm);
   --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
   --font-serif: 'Fraunces Variable', 'Noto Sans Devanagari Variable', Georgia, serif;
 }

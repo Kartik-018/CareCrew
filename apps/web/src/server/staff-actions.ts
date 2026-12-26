@@ -2,8 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { OfficeProblem, type Office, type Problem } from '@carecrew/office';
+import { staffText } from '@/i18n/staff-text';
 import { getOffice } from './staff';
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; reason?: string; problem?: Problem };
@@ -12,7 +13,7 @@ export type ActionResult = { ok: true; message?: string } | { ok: false; reason?
 async function change(work: (office: Office) => Promise<{ decision: string; violations: { reason: string }[] } | void>): Promise<ActionResult> {
   try {
     const verdict = await work(await getOffice());
-    if (verdict && verdict.decision !== 'send') return { ok: false, reason: verdict.violations.map((violation) => violation.reason).join('. ') };
+    if (verdict && verdict.decision !== 'send') return { ok: false, reason: staffText(await getLocale(), verdict.violations.map((violation) => violation.reason).join('. ')) };
     return { ok: true };
   } catch (error) {
     // Going to the sign-in page is not a failure.
@@ -25,6 +26,9 @@ async function change(work: (office: Office) => Promise<{ decision: string; viol
 
 export async function replyAction(conversationId: string, text: string): Promise<ActionResult> {
   return change((office) => office.reply(conversationId, text));
+}
+export async function finishTaskAction(handoffId: string): Promise<ActionResult> {
+  return change((office) => office.finishTask(handoffId));
 }
 export async function pauseAction(conversationId: string, paused: boolean): Promise<ActionResult> {
   return change((office) => office.setPaused(conversationId, paused));

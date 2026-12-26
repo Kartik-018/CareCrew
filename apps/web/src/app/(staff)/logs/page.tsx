@@ -1,17 +1,18 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { formatRupees } from '@carecrew/agents';
 import { AGENT_IDS } from '@carecrew/core';
 import { LogDesk } from '@carecrew/office';
 import { AgentIcon } from '@/components/crew-steps';
 import { Allowed, Empty, Field } from '@/components/page-parts';
 import { Time } from '@/components/time';
+import { staffText } from '@/i18n/staff-text';
 import { getDesk } from '@/server/staff';
 
 const FILTERS = ['all', 'stopped', 'failed'] as const;
 
 export default async function LogsPage({ searchParams }: { searchParams: Promise<{ show?: string; agent?: string; before?: string }> }) {
-  const [query, t] = await Promise.all([searchParams, getTranslations()]);
+  const [query, t, locale] = await Promise.all([searchParams, getTranslations(), getLocale()]);
   const filter = FILTERS.find((item) => item === query.show) ?? 'all';
   const agent = AGENT_IDS.find((item) => item === query.agent);
   const say = (key: string, fallback: string) => {
@@ -82,13 +83,13 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
                       <p>{say(`decisions.${run.decision}`, run.decision)}</p>
                       {run.reasons.length > 0 && (
                         <p className="border-warning my-2 border-l-4 pl-3">
-                          <span className="font-medium">{t('logs.reasons')}:</span> {run.reasons.join('. ')}
+                          <span className="font-medium">{t('logs.reasons')}:</span> {run.reasons.map((reason) => staffText(locale, reason)).join(' · ')}
                         </p>
                       )}
                       {run.tools.length > 0 && (
                         <ul className="text-muted mt-1">
                           {run.tools.map((tool, index) => (
-                            <li key={index} className={tool.ok ? undefined : 'text-emergency'}>
+                            <li key={index} className={tool.ok ? undefined : 'text-alarm'}>
                               {say(`actions.${tool.name}`, tool.name)}
                               {!tool.ok && ` (${t('logs.toolFailed')})`}
                             </li>

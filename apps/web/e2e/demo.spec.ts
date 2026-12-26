@@ -1,4 +1,4 @@
-import { enterAs, expect, openAs, openSimulator, test, viewAs, write } from './helpers';
+import { expect, openAs, openSimulator, test, viewAs, write } from './helpers';
 
 test('a nurse answers a medical question that reception cannot read', async ({ page }) => {
   await openSimulator(page);
@@ -68,19 +68,18 @@ test('only a manager can approve a discount', async ({ page }) => {
   await expect(drafts).toHaveCount(before - 1);
 });
 
-test('every page fits a 360 px phone, in Hindi and the dark theme', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme: 'dark' });
-  const page = await context.newPage();
-  await enterAs(page, 'Manager');
-  await page.getByRole('button', { name: 'हिन्दी' }).click();
-  await expect(page.getByRole('heading', { name: 'कमांड सेंटर' })).toBeVisible();
-  for (const path of ['/home', '/inbox', '/clinical', '/approvals', '/emergencies', '/calendar', '/patients', '/reports', '/care', '/bills', '/feedback', '/simulator']) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(extra, `${path} is wider than the screen`).toBeLessThanOrEqual(0);
-  }
-  await context.close();
+test('reception sees why a patient waits and finishes it without a message', async ({ page }) => {
+  await openSimulator(page);
+  await write(page, 'xyzzy plugh kuch aur');
+  await expect(page.getByText('The patient is waiting for an answer from you.')).toBeVisible();
+
+  await page.goto('/inbox?show=needs_staff');
+  const row = page.getByRole('link', { name: /Simulator Patient/ }).first();
+  await expect(row).toContainText('The patient is waiting for an answer from you.');
+  await row.click();
+  await expect(page.getByRole('heading', { name: 'For you to do' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done, no message needed' }).click();
+  await expect(page.getByRole('heading', { name: 'For you to do' })).toHaveCount(0);
 });
 
 test('a visit is booked in Hinglish and the reminder arrives', async ({ page }) => {

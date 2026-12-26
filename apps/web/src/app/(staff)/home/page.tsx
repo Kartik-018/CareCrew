@@ -95,7 +95,7 @@ export default async function HomePage() {
           {brief.tasks.map((task) => (
             <li key={task.name}>
               <Link href={TASK_LINKS[task.name]} className={`card block h-full ${task.name === 'emergencies' ? 'border-emergency' : 'hover:border-primary'}`}>
-                <span className={`font-serif text-4xl font-semibold ${task.name === 'emergencies' ? 'text-emergency' : ''}`}>{task.count}</span>
+                <span className={`font-serif text-4xl font-semibold ${task.name === 'emergencies' ? 'text-alarm' : ''}`}>{task.count}</span>
                 <span className="text-muted mt-1 block">{t(`home.task_${task.name}`)}</span>
               </Link>
             </li>

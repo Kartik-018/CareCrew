@@ -28,6 +28,15 @@ export interface QueueItem {
   at: string;
 }
 
+/** Something an agent left for the front desk. Several with the same reason in one conversation count as one. */
+export interface Task {
+  id: string;
+  /** Missing when a message from the patient waits for an answer. */
+  reason?: string;
+  at: string;
+}
+const taskOf = ({ id, blockedReason, createdAt }: Handoff): Task => ({ id, reason: blockedReason, at: createdAt });
+
 /** One thing an agent did, ready to be put into words by a screen. */
 export interface CrewStep {
   id: string;
@@ -121,11 +130,12 @@ export class Office extends Desk {
       .slice(0, limit);
   }
 
-  async conversations(filter: ConversationFilter = 'all'): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; preview?: string; media?: Message['media']; at: string }[]> {
+  async conversations(filter: ConversationFilter = 'all'): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; preview?: string; media?: Message['media']; task?: Task; at: string }[]> {
     await this.require('patients.view', 'conversations');
-    const [conversations, patients] = await Promise.all([
+    const [conversations, patients, tasks] = await Promise.all([
       this.store.conversations.list({ where: filter === 'all' ? {} : { status: filter }, orderBy: 'updatedAt', descending: true }),
       this.visiblePatients(),
+      this.#tasks(),
     ]);
     const visible = conversations.flatMap((conversation) => {
       const patient = patients.get(conversation.patientId);
@@ -143,17 +153,19 @@ export class Office extends Desk {
         paused: conversation.agentsPausedAt !== undefined,
         preview: message && this.readable(message),
         media: message?.media,
+        task: tasks.get(conversation.id)?.[0],
         at: message?.sentAt ?? conversation.updatedAt,
       };
     });
   }
 
-  async thread(conversationId: string): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; canReply: boolean; messages: ThreadMessage[]; runs: CrewStep[] }> {
+  async thread(conversationId: string): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; canReply: boolean; tasks: Task[]; messages: ThreadMessage[]; runs: CrewStep[] }> {
     await this.require('patients.view', 'conversations', conversationId);
     const { conversation, patient } = await this.#openConversation(conversationId);
-    const [messages, runs] = await Promise.all([
+    const [messages, runs, tasks] = await Promise.all([
       this.store.messages.list({ where: { conversationId }, orderBy: 'sentAt' }),
       this.store.agentRuns.list({ where: { conversationId } }),
+      this.#tasks(conversationId),
     ]);
     await this.audit('view', 'conversations', conversationId, patient.id);
     return {
@@ -162,6 +174,7 @@ export class Office extends Desk {
       status: conversation.status,
       paused: conversation.agentsPausedAt !== undefined,
       canReply: this.allows('conversations.reply'),
+      tasks: tasks.get(conversationId) ?? [],
       messages: messages.map((message) => ({
         id: message.id,
         from: message.author.kind,
@@ -184,6 +197,16 @@ export class Office extends Desk {
     await this.#closeHandoffs(conversationId, 'front_desk');
     await this.audit('message', 'conversations', conversationId, patient.id);
     return verdict;
+  }
+
+  /** For a task that was settled another way, for example with a phone call. */
+  async finishTask(handoffId: string): Promise<void> {
+    await this.require('conversations.reply', 'handoffs', handoffId);
+    const handoff = await this.store.handoffs.get(handoffId);
+    if (handoff?.queue !== 'front_desk' || handoff.status !== 'open') throw new OfficeProblem('handled');
+    await this.#openConversation(handoff.conversationId);
+    const open = await this.store.handoffs.list({ where: { conversationId: handoff.conversationId, queue: 'front_desk', status: 'open' } });
+    for (const same of open.filter((item) => item.blockedReason === handoff.blockedReason)) await this.#finish(same, 'closed', 'update');
   }
 
   async setPaused(conversationId: string, paused: boolean): Promise<void> {
@@ -396,6 +419,17 @@ export class Office extends Desk {
       const patient = patients.get(handoff.patientId);
       return patient ? [{ handoff, patient }] : [];
     });
+  }
+
+  /** Open front-desk tasks by conversation, newest first. Only for people who can answer them. */
+  async #tasks(conversationId?: string): Promise<Map<string, Task[]>> {
+    const tasks = new Map<string, Task[]>();
+    if (!this.allows('conversations.reply')) return tasks;
+    for (const handoff of await this.store.handoffs.list({ where: { queue: 'front_desk', status: 'open', ...(conversationId !== undefined && { conversationId }) }, descending: true })) {
+      const known = tasks.get(handoff.conversationId) ?? [];
+      if (!known.some((task) => task.reason === handoff.blockedReason)) tasks.set(handoff.conversationId, [...known, taskOf(handoff)]);
+    }
+    return tasks;
   }
 
   async #queue(queue: Handoff['queue'], permission: Permission): Promise<QueueItem[]> {

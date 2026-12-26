@@ -1,13 +1,14 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { TextAction } from '@/components/actions';
 import { Allowed, Empty, PageTitle } from '@/components/page-parts';
 import { RoutineApprovals } from '@/components/routine-approvals';
 import { Time } from '@/components/time';
+import { staffText } from '@/i18n/staff-text';
 import { getOffice } from '@/server/staff';
 import { approveAction, rejectAction } from '@/server/staff-actions';
 
 export default async function ApprovalsPage() {
-  const t = await getTranslations();
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   return (
     <>
       <PageTitle title={t('nav.approvals')} intro={t('approvals.intro')} />
@@ -27,7 +28,7 @@ export default async function ApprovalsPage() {
                       <Time at={draft.at} />
                     </div>
                     <p className="text-muted text-sm">{t('approvals.from', { agent: t(`agents.${draft.agent}` as Parameters<typeof t>[0]) })}</p>
-                    <p className="border-warning my-3 border-l-4 pl-3 text-sm">{draft.blockedReason}</p>
+                    <p className="border-warning my-3 border-l-4 pl-3 text-sm">{staffText(locale, draft.blockedReason ?? '')}</p>
                     {draft.canDecide ? (
                       <>
                         <TextAction label={t('approvals.edit')} submit={t('approvals.approve')} initial={draft.text} run={approveAction.bind(null, draft.id)} />

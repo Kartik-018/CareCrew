@@ -1,7 +1,8 @@
 import { CalendarDays, ClipboardList, CreditCard, FileText, Headset, HeartPulse, ShieldCheck, Siren, Sparkles, Star, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { CrewStep } from '@carecrew/office';
+import { staffText } from '@/i18n/staff-text';
 
 /** Every agent keeps the same icon and colour on every screen. White on each colour passes WCAG AA. */
 const AGENTS: Readonly<Record<string, { icon: LucideIcon; color: string }>> = {
@@ -35,6 +36,7 @@ export interface ShownStep extends CrewStep {
 /** What the agents did, in plain words. */
 export function CrewSteps({ steps }: { steps: readonly ShownStep[] }) {
   const t = useTranslations();
+  const locale = useLocale();
   const say = (key: string, fallback: string) => {
     const known = key as Parameters<typeof t>[0];
     return t.has(known) ? t(known) : fallback;
@@ -56,7 +58,7 @@ export function CrewSteps({ steps }: { steps: readonly ShownStep[] }) {
             <p className={step.actions.length > 0 ? 'text-muted text-sm' : 'text-sm'}>{say(`decisions.${step.decision}`, step.decision)}</p>
             {step.reasons.map((reason) => (
               <p key={reason} className="text-muted text-sm">
-                {reason}
+                {staffText(locale, reason)}
               </p>
             ))}
             {step.patient && (

@@ -9,6 +9,7 @@ import { reports } from './reports';
 import { scheduler } from './scheduler';
 import type { Specialist } from './types';
 
+export { CLINICAL_COMMENT } from './feedback';
 export * from './types';
 export const specialists: readonly Specialist[] = [scheduler, preVisit, reports, followUp, billing, feedback, frontDesk];
 

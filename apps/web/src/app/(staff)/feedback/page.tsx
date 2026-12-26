@@ -1,17 +1,19 @@
 import { Star } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { CLINICAL_COMMENT } from '@carecrew/agents';
 import { FeedbackDesk } from '@carecrew/office';
 import { TextAction } from '@/components/actions';
 import { CallLink } from '@/components/call-link';
 import { Allowed, Badge, Empty, PageTitle } from '@/components/page-parts';
 import { Time } from '@/components/time';
+import { staffText } from '@/i18n/staff-text';
 import { resolveFeedback } from '@/server/desk-actions';
 import { getDesk } from '@/server/staff';
 
 const STARS = [1, 2, 3, 4, 5];
 
 export default async function FeedbackPage() {
-  const t = await getTranslations();
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   return (
     <>
       <PageTitle title={t('nav.feedback')} intro={t('feedback.intro')} />
@@ -59,7 +61,7 @@ export default async function FeedbackPage() {
                             <Star key={star} aria-hidden className={`size-5 ${star <= opinion.rating ? 'fill-current' : 'opacity-40'}`} />
                           ))}
                         </p>
-                        {opinion.comment && <p className="mt-2">{opinion.comment}</p>}
+                        {opinion.comment && <p className="mt-2">{opinion.comment === CLINICAL_COMMENT ? staffText(locale, opinion.comment) : opinion.comment}</p>}
                         {opinion.resolutionNote && (
                           <p className="border-success mt-2 border-l-4 pl-3 text-sm">
                             {t('feedback.whatWeDid')}: {opinion.resolutionNote}

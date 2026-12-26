@@ -217,7 +217,10 @@
     "file_other": "Something that is not text",
     "message_delivered": "Delivered",
     "message_read": "Read",
-    "message_failed": "Not delivered"
+    "message_failed": "Not delivered",
+    "tasks": "For you to do",
+    "taskUnclear": "The patient is waiting for an answer from you. Please read the message and reply or call.",
+    "taskDone": "Done, no message needed"
   },
   "status": {
     "new": "New",

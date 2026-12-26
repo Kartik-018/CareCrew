@@ -38,7 +38,7 @@ export function BreachPlan({ now }: { now: string }) {
             <div>
               <h3 className="font-semibold">
                 {t(`breach_${step.name}`)}
-                {'hours' in step && !Number.isNaN(foundAt) && <span className="text-emergency ml-2">{t('breachBy', { time: time.format(foundAt + step.hours * HOUR_MS) })}</span>}
+                {'hours' in step && !Number.isNaN(foundAt) && <span className="text-alarm ml-2">{t('breachBy', { time: time.format(foundAt + step.hours * HOUR_MS) })}</span>}
               </h3>
               <p className="mt-1">{t(`breach_${step.name}_text`)}</p>
               {'link' in step && (

@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { PrivacyDesk } from '@carecrew/office';
 import { Allowed, Badge, Empty, Field } from '@/components/page-parts';
 import { Time } from '@/components/time';
+import { staffText } from '@/i18n/staff-text';
 import { getDesk } from '@/server/staff';
 
 const ACTIONS = ['view', 'create', 'update', 'delete', 'export', 'message', 'sign_in', 'denied'] as const;
@@ -10,7 +11,7 @@ const ACTIONS = ['view', 'create', 'update', 'delete', 'export', 'message', 'sig
 const NOTABLE: readonly string[] = ['denied', 'export', 'delete'];
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ action?: string; staff?: string; before?: string }> }) {
-  const [query, t] = await Promise.all([searchParams, getTranslations()]);
+  const [query, t, locale] = await Promise.all([searchParams, getTranslations(), getLocale()]);
   const action = ACTIONS.find((item) => item === query.action);
   /** Labels for values that come from the data, so new ones still show something. */
   const say = (key: string, fallback: string) => {
@@ -64,7 +65,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                     <span>
                       {say(`privacy.entity_${row.entity}`, row.entity)}
                       {row.patient && <span className="text-muted"> · {row.patient}</span>}
-                      {row.detail && <span className="text-muted block">{row.detail}</span>}
+                      {row.detail && <span className="text-muted block">{staffText(locale, row.detail)}</span>}
                     </span>
                   </li>
                 ))}

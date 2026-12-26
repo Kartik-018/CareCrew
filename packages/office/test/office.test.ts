@@ -175,6 +175,32 @@ describe('daily work', () => {
     expect(channel.sent).toHaveLength(before + 1);
   });
 
+  it('says why a conversation waits for the front desk and lets reception finish it without a message', async () => {
+    const { as, clinic, clock, channel } = office;
+    const reception = as('receptionist');
+    const [item] = await reception.frontDeskQueue();
+    const { conversationId } = item!;
+    const reason = 'WhatsApp could not deliver a message to this patient. Please call them if it is important';
+    clock.advanceBy(HOUR_MS);
+    const later = clock.now().toISOString();
+    const add = (id: string) => clinic.handoffs.insert({ id, clinicId: 'demo-clinic', createdAt: later, updatedAt: later, conversationId, patientId: item!.patient.id, queue: 'front_desk', blockedReason: reason, topics: [], unexplainedWords: [], status: 'open' });
+    const newer = await add('undelivered-1');
+    await add('undelivered-2');
+    const inList = async (role: Role) => (await as(role).conversations()).find((row) => row.id === conversationId)?.task;
+    expect(await inList('receptionist')).toMatchObject({ reason });
+    expect((await reception.thread(conversationId)).tasks).toHaveLength(2);
+    for (const role of ['nurse', 'billing', 'manager'] as const) await expect(as(role).finishTask(newer.id)).rejects.toThrow();
+
+    const before = channel.sent.length;
+    await reception.finishTask(newer.id);
+    expect((await inList('receptionist'))?.id).toBe(item!.id);
+    await reception.finishTask(item!.id);
+    expect(await inList('receptionist')).toBeUndefined();
+    expect(await clinic.conversations.get(conversationId)).toMatchObject({ status: 'open' });
+    expect(channel.sent).toHaveLength(before);
+    await expect(reception.finishTask(item!.id)).rejects.toThrow(/already/);
+  });
+
   it('shows an open emergency in full to every role and resumes agents only when all are closed', async () => {
     const { as, say, clinic, channel } = office;
     await say(3, 'chest pain');

@@ -1,10 +1,12 @@
 import 'server-only';
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
+import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { fromIst } from '@carecrew/core';
 import { OfficeProblem, type DeskOptions, type Problem } from '@carecrew/office';
 import type { Verdict } from '@carecrew/safety';
+import { staffText } from '@/i18n/staff-text';
 import { getDesk } from './staff';
 
 export interface DeskResult {
@@ -44,7 +46,7 @@ export async function atAndTell<D>(Type: new (options: DeskOptions) => D, work: 
     verdict = await work(desk);
   });
   if (!result.ok || verdict?.decision === 'send') return result;
-  return { ok: true, notSent: true, reason: verdict?.violations.map((violation) => violation.reason).join('. ') };
+  return { ok: true, notSent: true, reason: verdict && staffText(await getLocale(), verdict.violations.map((violation) => violation.reason).join('. ')) };
 }
 
 export const text = (form: FormData, name: string): string | undefined => {

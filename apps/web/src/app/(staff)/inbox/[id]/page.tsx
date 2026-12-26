@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ActionButton, TextAction } from '@/components/actions';
+import { CallLink } from '@/components/call-link';
 import { CrewSteps } from '@/components/crew-steps';
 import { Allowed } from '@/components/page-parts';
 import { formatter } from '@/components/format';
 import { Time } from '@/components/time';
+import { staffText } from '@/i18n/staff-text';
 import { getOffice } from '@/server/staff';
-import { pauseAction, replyAction } from '@/server/staff-actions';
+import { finishTaskAction, pauseAction, replyAction } from '@/server/staff-actions';
 
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, t, locale] = await Promise.all([params, getTranslations(), getLocale()]);
@@ -35,6 +37,23 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
             {thread.paused && <p className="border-warning bg-surface mb-4 rounded-xl border-l-4 px-4 py-3">{t('staff.paused')}</p>}
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="space-y-4">
+                {thread.tasks.length > 0 && (
+                  <section className="card border-l-warning border-l-4">
+                    <h2 className="text-lg font-semibold">{t('staff.tasks')}</h2>
+                    <ul className="mt-2 space-y-4">
+                      {thread.tasks.map((task) => (
+                        <li key={task.id}>
+                          <p>{task.reason === undefined ? t('staff.taskUnclear') : staffText(locale, task.reason)}</p>
+                          <Time at={task.at} />
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <CallLink phone={thread.patient.phone} className="button-quiet" />
+                            <ActionButton label={t('staff.taskDone')} run={finishTaskAction.bind(null, task.id)} />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
                 <ol className="card space-y-3">
                   {thread.messages.map((message) => (
                     <li key={message.id} className={`flex ${message.from === 'patient' ? 'justify-start' : 'justify-end'}`}>
