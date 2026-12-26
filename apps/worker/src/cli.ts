@@ -3,9 +3,12 @@ import { parseArgs } from 'node:util';
 import { EnvError, parseEnv, type Env } from '@carecrew/config';
 import { createClinic, newClinicSchema, type NewClinic } from '@carecrew/office';
 import { clinicOfNumber, createRuntime, databaseUrl, loadEnvFile, migrationsFolder, NotReadyError, projectRoot, removeDemo } from '@carecrew/runtime';
-import { migrateDatabase, OldDataError, OldTablesError, StoreInUseError } from '@carecrew/store';
+import { migrateDatabase, OldDataError, OldTablesError, StoreInUseError, WrongKeyError } from '@carecrew/store';
 import { checkEmail, checkSms, checkWhatsAppKeys, connectWhatsAppNumber } from './checks';
 import { CommandError } from './command-error';
+import { exportData, importData } from './data';
+import { doctor } from './doctor';
+import { reasonOf } from './reason';
 
 const root = projectRoot();
 
@@ -95,31 +98,26 @@ const COMMANDS: Record<string, (env: Env, args: string[]) => Promise<void>> = {
       await runtime.close();
     }
   },
+  'export-data': exportData,
+  'import-data': importData,
   'connect-whatsapp': connectWhatsAppNumber,
   'check-whatsapp': checkWhatsAppKeys,
   'check-email': checkEmail,
   'check-sms': checkSms,
 };
 
-/** The first cause, such as "connect ECONNREFUSED", is more useful than the failed query around it. */
-function reasonOf(error: unknown): string {
-  let first = error;
-  while (first instanceof Error && first.cause !== undefined) first = first.cause;
-  if (first instanceof AggregateError) first = first.errors[0];
-  const reason = first instanceof Error ? first.message : String(first);
-  return /certificate/i.test(reason) ? `${reason}. If the database host signs its own certificate, put that certificate in DATABASE_CA_CERT in .env` : reason;
-}
-
 async function main([name = '', ...args]: string[]): Promise<void> {
   const command = COMMANDS[name];
-  if (!command) throw new CommandError(`Use one of: ${Object.keys(COMMANDS).join(', ')}`);
+  if (!command && name !== 'doctor') throw new CommandError(`Use one of: ${[...Object.keys(COMMANDS), 'doctor'].join(', ')}`);
   loadEnvFile(root);
+  // The only command that also runs with wrong settings, because it explains them.
+  if (!command) return doctor(process.env, args);
   // pnpm passes on the "--" that people type before their options.
   await command(parseEnv(process.env), args[0] === '--' ? args.slice(1) : args);
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
-  if ([EnvError, CommandError, NotReadyError, OldDataError, OldTablesError, StoreInUseError].some((Known) => error instanceof Known)) console.error((error as Error).message);
+  if ([EnvError, CommandError, NotReadyError, OldDataError, OldTablesError, StoreInUseError, WrongKeyError].some((Known) => error instanceof Known)) console.error((error as Error).message);
   else console.error(`This did not work: ${reasonOf(error)}`);
   process.exitCode = 1;
 });

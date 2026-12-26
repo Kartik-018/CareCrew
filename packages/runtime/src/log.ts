@@ -9,7 +9,7 @@ export function log(level: LogLevel, event: string, details: Details = {}): void
 }
 
 /** These say what the person who runs CareCrew has to do, and never hold patient data. */
-const FOR_THE_OPERATOR = new Set(['EnvError', 'NotReadyError', 'OldDataError', 'OldTablesError', 'StoreInUseError']);
+const FOR_THE_OPERATOR = new Set(['EnvError', 'NotReadyError', 'OldDataError', 'OldTablesError', 'StoreInUseError', 'WrongKeyError']);
 const REPORT_AGAIN_MS = 10 * 60_000;
 const REPORT_TIMEOUT_MS = 5_000;
 const reported = new Map<string, number>();

@@ -11,10 +11,9 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Next steps
 
-1. Set-up helpers: `setup`, `doctor`, `verify`, `data:export` and `data:import`.
-2. `README.md`, `PRIVACY.md`, and `SAFETY.md` and `ARCHITECTURE.md` brought up to date.
-3. Look at the error pages, then motion, accessibility, speed and more browser tests.
-4. Fresh-clone test.
+1. `README.md`, `PRIVACY.md`, and `SAFETY.md` and `ARCHITECTURE.md` brought up to date.
+2. Look at the error pages, then motion, accessibility, speed and more browser tests.
+3. Fresh-clone test.
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
 
@@ -112,6 +111,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] `BROWSER_SETUP.md`
 
 ### Phase 12: polish
+- [x] Set-up helpers: `setup`, `doctor`, `verify`, `data:export` and `data:import` (decision 36)
 - [ ] Empty and error states, motion, accessibility, performance
 - [x] Playwright tests for the first screens, run in CI
 - [x] Playwright tests for the phase 8 screens
@@ -139,7 +139,10 @@ Run `corepack enable` once, then:
 | Command | What it does |
 | --- | --- |
 | `pnpm install` | Install dependencies |
-| `pnpm run setup` | Create `.env` with fresh secrets |
+| `pnpm run setup` | Install packages, create `.env` with fresh secrets and, for PostgreSQL, the tables |
+| `pnpm run doctor` | Say what is ready, what is real and what needs fixing. Changes nothing |
+| `pnpm verify` | Types, lint, tests and build. `--browser` adds the browser tests |
+| `pnpm data:export`, `pnpm data:import --from file` | Back up every clinic to `data/backups`, or put one back |
 | `pnpm dev` | Run the app at http://localhost:3000 |
 | `pnpm typecheck` | Type check every package |
 | `pnpm lint` | Lint |

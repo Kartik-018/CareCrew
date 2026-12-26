@@ -1,6 +1,9 @@
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import journal from '../../migrations/meta/_journal.json' with { type: 'json' };
+import { takeLock } from '../lock';
 
 /** PGlite is used through the same type. It behaves the same for everything the store does. */
 export type Db = NodePgDatabase;
@@ -43,8 +46,17 @@ export function addressOf(url: string, ca?: string): { connectionString: string;
 export async function connect(url: string, { onError = () => undefined, connections = 5, ca }: ConnectOptions = {}): Promise<Connection> {
   if (isLocal(url)) {
     const [{ PGlite }, { drizzle }] = await Promise.all([import('@electric-sql/pglite'), import('drizzle-orm/pglite')]);
-    const client = await PGlite.create(url.slice(LOCAL.length) || undefined);
-    return { db: drizzle(client, { casing: 'snake_case' }) as unknown as Db, close: () => client.close() };
+    const folder = url.slice(LOCAL.length);
+    if (folder) await mkdir(dirname(folder), { recursive: true });
+    // Two programs that write to the same folder would damage it.
+    const release = folder ? await takeLock(`${folder}.lock`) : () => Promise.resolve();
+    try {
+      const client = await PGlite.create(folder || undefined);
+      return { db: drizzle(client, { casing: 'snake_case' }) as unknown as Db, close: () => client.close().finally(release) };
+    } catch (error) {
+      await release();
+      throw error;
+    }
   }
   const [{ default: pg }, { drizzle }] = await Promise.all([import('pg'), import('drizzle-orm/node-postgres')]);
   const pool = new pg.Pool({ ...addressOf(url, ca), max: connections, connectionTimeoutMillis: 10_000 });

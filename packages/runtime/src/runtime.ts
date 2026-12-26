@@ -59,7 +59,8 @@ async function fillWithDemo(services: Services): Promise<void> {
   for (const clinicId of await fresh.clinicIds()) await copyClinic(fresh, services.store, clinicId);
 }
 
-const demoClinicsIn = async (store: Store): Promise<string[]> => (await store.clinicIds()).filter((id) => DEMO_CLINIC_IDS.includes(id));
+export const isDemoClinic = (clinicId: string): boolean => DEMO_CLINIC_IDS.includes(clinicId);
+const demoClinicsIn = async (store: Store): Promise<string[]> => (await store.clinicIds()).filter(isDemoClinic);
 
 /** Takes the invented clinics out before a real clinic starts. Returns their ids. Their staff can no longer sign in. */
 export async function removeDemo(env: Env, root: string = projectRoot()): Promise<string[]> {

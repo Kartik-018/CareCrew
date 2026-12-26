@@ -9,6 +9,8 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "verify": "node scripts/verify.mjs",
     "secrets": "node scripts/secrets.mjs",
     "dev": "turbo run dev",
     "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
@@ -19,6 +21,8 @@
     "worker": "tsx apps/worker/src/worker.ts",
     "db:migrate": "tsx apps/worker/src/cli.ts migrate",
     "db:seed": "tsx apps/worker/src/cli.ts seed",
+    "data:export": "tsx apps/worker/src/cli.ts export-data",
+    "data:import": "tsx apps/worker/src/cli.ts import-data",
     "clinic:create": "tsx apps/worker/src/cli.ts create-clinic",
     "demo:remove": "tsx apps/worker/src/cli.ts remove-demo",
     "db:generate": "pnpm --filter @carecrew/store exec drizzle-kit generate",

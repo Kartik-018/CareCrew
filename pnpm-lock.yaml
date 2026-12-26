@@ -144,6 +144,9 @@ importers:
       '@carecrew/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@carecrew/security':
+        specifier: workspace:*
+        version: link:../../packages/security
       '@carecrew/store':
         specifier: workspace:*
         version: link:../../packages/store

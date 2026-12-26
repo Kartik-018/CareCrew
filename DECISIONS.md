@@ -202,3 +202,12 @@ Every service switches with `.env` alone, and each one works without the others.
 - **Wrong settings stop the app when it starts**, with a list of what to fix. The first patient never sees them.
 - **The log and the error reports never repeat an error's own text**, because it can contain what a patient wrote. They say what kind of error it was and where in the code. The exceptions are a few messages written for the person who runs CareCrew.
 - **WhatsApp is asked to keep messages in India.** `pnpm whatsapp:connect` does this before it registers the clinic's number, because WhatsApp does not allow it afterwards.
+
+## 36. Set-up, doctor and moving a clinic
+
+- **`pnpm run setup` does not start a database.** The demo needs none, and starting programs on someone's computer without asking is a surprise. `docker compose up` starts one in Docker. If `.env` names a PostgreSQL database, set-up makes the tables and adds the demo.
+- **`pnpm run doctor` never changes anything.** It opens the data only to check it. The first half uses Node.js alone, so it also works before the packages are installed.
+- **`pnpm data:import` puts a clinic back or moves it to another server.** It follows decision 28, and it replaces a clinic only after a "yes" or with `--yes`. Passwords are not in a backup. On a new server the first administrator gets a link, and then invites the others.
+- **A backup never crosses between the demo and a real clinic**, in either direction (decision 32).
+- **A `pglite:` folder now has the same lock as the demo file**, because two programs writing to it would damage it.
+- **A wrong `ENCRYPTION_KEY` has its own message.** It is the mistake most likely to look like lost data.

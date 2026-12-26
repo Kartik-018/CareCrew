@@ -14,6 +14,7 @@
     "@carecrew/notify": "workspace:*",
     "@carecrew/office": "workspace:*",
     "@carecrew/runtime": "workspace:*",
+    "@carecrew/security": "workspace:*",
     "@carecrew/store": "workspace:*",
     "zod": "^4.6.7"
   },

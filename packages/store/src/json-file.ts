@@ -15,6 +15,13 @@ export class OldDataError extends Error {
   }
 }
 
+export class WrongKeyError extends Error {
+  constructor(path: string, cause: unknown) {
+    super(`${path} cannot be read with this ENCRYPTION_KEY. Put back the key it was written with, or choose another DATA_DIR for an empty start`, { cause });
+    this.name = 'WrongKeyError';
+  }
+}
+
 /** Sign-in records hold real dates, which JSON turns into text. Clinic records keep their dates as text. */
 function parse(content: string): Partial<Snapshot> {
   const snapshot = JSON.parse(content) as Partial<Snapshot>;
@@ -74,7 +81,13 @@ export class JsonFileStore extends InMemoryStore {
       throw error;
     }
     // A file that cannot be decrypted stops the app. Starting empty would overwrite the clinic's data.
-    return parse(this.#cipher.decrypt(content, CONTEXT));
+    let text: string;
+    try {
+      text = this.#cipher.decrypt(content, CONTEXT);
+    } catch (error) {
+      throw new WrongKeyError(this.#path, error);
+    }
+    return parse(text);
   }
 
   /** Resolves once the change is on disk. Changes made while a save is running share the next save. */
