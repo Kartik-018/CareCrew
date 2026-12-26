@@ -60,6 +60,8 @@ describe('scenario 10: who can see what', () => {
   it('records every view, reply and refused attempt', async () => {
     const { as, clinic } = office;
     const reception = as('receptionist');
+    const times = (await reception.conversations()).map((row) => row.at);
+    expect(times).toEqual([...times].sort().reverse());
     const [first] = await reception.conversations();
     await reception.thread(first!.id);
     await expect(reception.clinicalInbox()).rejects.toThrow();

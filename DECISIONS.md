@@ -229,3 +229,10 @@ About 100 ordinary messages were sent to the demo clinics with the rules alone. 
 - The report, form and payment pages open in Hindi for a patient who writes in Hindi, because agreeing to a consent text you cannot read is not consent. Hinglish uses English letters, so those patients get the English page.
 - The order is: the language chosen at the top of the page, then the patient's language, then the browser's.
 - A link that has ended does not use the patient's language, so it says nothing about anybody.
+
+## 39. Building blocks, motion and speed
+
+- **Dialogs, lists and menus are the browser's own elements with Tailwind styles, without shadcn/ui.** They work with a keyboard and a screen reader without extra code, and there is less to keep up to date.
+- **Movement is plain CSS, without Framer Motion.** The brief asks for subtle motion only. New messages and agent steps slide in, a menu icon pulses while its page loads, and nothing moves for people who asked their device for less motion. This saves phones a library.
+- **Our fonts arrive late on a slow connection, so the device's own fonts are shown first, in the same size.** Before this, text moved when they arrived.
+- **Measured on 2026-12-26** for 12 pages, on a phone screen with a processor 4 times slower than the test computer, 4G at 1.6 Mbit/s and nothing saved from before: the main content shows after 0.9 to 1.2 seconds (good is below 2.5), and nothing on the page moves (good is below 0.1).

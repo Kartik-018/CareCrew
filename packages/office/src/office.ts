@@ -52,7 +52,7 @@ export function crewStep(run: AgentRun): CrewStep {
   return {
     id: run.id,
     agent: run.agent,
-    actions: run.trigger === 'message' ? run.tools.filter((tool) => tool.ok).map((tool) => tool.name) : [run.trigger],
+    actions: run.trigger === 'message' ? [...new Set(run.tools.filter((tool) => tool.ok).map((tool) => tool.name))] : [run.trigger],
     decision: run.decision.split(':')[0] ?? run.decision,
     reasons: run.violations.map((violation) => violation.reason),
     at: run.createdAt,
@@ -133,7 +133,7 @@ export class Office extends Desk {
   async conversations(filter: ConversationFilter = 'all'): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; preview?: string; media?: Message['media']; task?: Task; at: string }[]> {
     await this.require('patients.view', 'conversations');
     const [conversations, patients, tasks] = await Promise.all([
-      this.store.conversations.list({ where: filter === 'all' ? {} : { status: filter }, orderBy: 'updatedAt', descending: true }),
+      this.store.conversations.list({ where: filter === 'all' ? {} : { status: filter } }),
       this.visiblePatients(),
       this.#tasks(),
     ]);
@@ -144,7 +144,7 @@ export class Office extends Desk {
     const latest = new Map<string, Message>();
     for (const message of await this.store.messages.list({ orderBy: 'sentAt' })) latest.set(message.conversationId, message);
     await this.audit('view', 'conversations');
-    return visible.map(({ conversation, patient }) => {
+    const rows = visible.map(({ conversation, patient }) => {
       const message = latest.get(conversation.id);
       return {
         id: conversation.id,
@@ -157,6 +157,7 @@ export class Office extends Desk {
         at: message?.sentAt ?? conversation.updatedAt,
       };
     });
+    return rows.sort((a, b) => b.at.localeCompare(a.at));
   }
 
   async thread(conversationId: string): Promise<{ id: string; patient: PatientSummary; status: Conversation['status']; paused: boolean; canReply: boolean; tasks: Task[]; messages: ThreadMessage[]; runs: CrewStep[] }> {

@@ -3,6 +3,35 @@
 @import '@fontsource-variable/fraunces';
 @import '@fontsource-variable/noto-sans-devanagari';
 
+/* Fonts of the device in the size of ours, so the text does not move when ours arrive on a slow connection. */
+@font-face {
+  font-family: 'Inter Wait';
+  font-weight: 100 500;
+  src: local('Arial'), local('Roboto');
+  size-adjust: 106.3%;
+  ascent-override: 91.3%;
+  descent-override: 22.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Wait';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Roboto Bold');
+  size-adjust: 100.8%;
+  ascent-override: 96.2%;
+  descent-override: 23.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Fraunces Wait';
+  font-weight: 100 900;
+  src: local('Georgia Bold'), local('Noto Serif Bold');
+  size-adjust: 93.5%;
+  ascent-override: 104.8%;
+  descent-override: 27.8%;
+  line-gap-override: 0%;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -60,8 +89,8 @@
   --color-bubble: var(--bubble);
   --color-link: var(--link);
   --color-alarm: var(--alarm);
-  --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
-  --font-serif: 'Fraunces Variable', 'Noto Sans Devanagari Variable', Georgia, serif;
+  --font-sans: 'Inter Variable', 'Noto Sans Devanagari Variable', 'Inter Wait', system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', 'Noto Sans Devanagari Variable', 'Fraunces Wait', Georgia, serif;
 }
 
 @layer base {

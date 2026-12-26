@@ -112,7 +112,7 @@ Staff screens read and change patient data only through `packages/office`, which
 
 ### Phase 12: polish
 - [x] Set-up helpers: `setup`, `doctor`, `verify`, `data:export` and `data:import` (decision 36)
-- [ ] Empty and error states, motion, accessibility, performance
+- [x] Empty and error states, motion, accessibility, performance (figures in decision 39)
 - [x] Playwright tests for the first screens, run in CI
 - [x] Playwright tests for the phase 8 screens
 - [x] Playwright opens every page with the right role: phone, Hindi and dark, then desktop, English and light. It checks sideways scrolling, headings, WCAG 2 AA and errors (`E2E_PICTURES=folder` saves pictures)

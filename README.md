@@ -8,6 +8,15 @@ CareCrew does office work only. It never gives medical advice: medical questions
 
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Kartik-018/CareCrew/tree/main) puts the demo online. [BROWSER_SETUP.md](BROWSER_SETUP.md#demo-online) says what to type there.
 
+| The simulator: a patient books in Hinglish | The Command centre |
+| --- | --- |
+| ![A phone with a chat on the left, and what each agent did on the right](docs/pictures/simulator.png) | ![Visits today, what needs a person, and the figures of the last 7 days](docs/pictures/command-centre.png) |
+
+<details>
+<summary>The inbox on a phone, in Hindi</summary>
+<img src="docs/pictures/inbox-phone.png" width="300" alt="A list of chats in Hindi. Those that need a person are marked">
+</details>
+
 ## Start on your computer
 
 You need [Node.js 22](https://nodejs.org) (22.13 or later) and Git.

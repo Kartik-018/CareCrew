@@ -1,7 +1,7 @@
 'use client';
 
 import { BookOpen, Bot, CalendarDays, ClipboardCheck, FileText, HeartPulse, House, IndianRupee, LockKeyhole, LogOut, MessageCircle, MessageSquareText, ScrollText, Settings, Siren, Smartphone, Star, Stethoscope, UserRound, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useTransition } from 'react';
@@ -35,6 +35,13 @@ export interface NavLink {
 }
 const REFRESH_MS = 10_000;
 
+/** Pulses while its page loads, so a tap on a slow connection gets an answer at once. */
+function NavIcon({ name, isCurrent }: { name: NavLink['name']; isCurrent: boolean }) {
+  const Icon = ICONS[name];
+  const { pending } = useLinkStatus();
+  return <Icon aria-hidden className={`size-4 shrink-0 ${isCurrent || pending ? 'text-primary' : ''} ${pending ? 'animate-pulse' : ''}`} />;
+}
+
 /** A sidebar on large screens, and a bar that scrolls sideways on phones. */
 export function Nav({ items, name, role, demoRoles, isBelowBanner }: { items: NavLink[]; name: string; role: Role; demoRoles: readonly Role[]; isBelowBanner: boolean }) {
   const t = useTranslations();
@@ -61,7 +68,6 @@ export function Nav({ items, name, role, demoRoles, isBelowBanner }: { items: Na
     >
       <ul ref={list} className="flex min-w-0 basis-full overflow-x-auto sm:flex-1 sm:basis-0 lg:flex-none lg:flex-col lg:gap-0.5">
         {items.map(({ name, count, startsGroup }) => {
-          const Icon = ICONS[name];
           const isCurrent = path === `/${name}` || path.startsWith(`/${name}/`);
           return (
             <li key={name} className={startsGroup ? 'lg:border-border lg:mt-3 lg:border-t lg:pt-3' : undefined}>
@@ -70,7 +76,7 @@ export function Nav({ items, name, role, demoRoles, isBelowBanner }: { items: Na
                 aria-current={isCurrent ? 'page' : undefined}
                 className={`flex min-h-12 items-center gap-2.5 border-b-2 px-3 text-sm whitespace-nowrap lg:min-h-11 lg:rounded-xl lg:border-b-0 ${isCurrent ? 'border-primary lg:bg-background font-semibold' : 'text-muted hover:text-text border-transparent'}`}
               >
-                <Icon aria-hidden className={`size-4 shrink-0 ${isCurrent ? 'text-primary' : ''}`} />
+                <NavIcon name={name} isCurrent={isCurrent} />
                 {t(`nav.${name}`)}
                 {count !== undefined && count > 0 && <span className={`rounded-full px-2 text-xs font-semibold lg:ml-auto ${name === 'emergencies' ? 'bg-emergency text-on-emergency' : 'bg-primary text-on-primary'}`}>{count}</span>}
               </Link>
