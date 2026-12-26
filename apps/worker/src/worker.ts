@@ -1,5 +1,11 @@
-import { EnvError, parseEnv } from '@carecrew/config';
-import { createRuntime, loadEnvFile, log, logError, NotReadyError, startJobs } from '@carecrew/runtime';
+import { writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseEnv } from '@carecrew/config';
+import { createRuntime, loadEnvFile, log, logError, startJobs } from '@carecrew/runtime';
+
+/** Docker looks at the age of this file to see whether the worker still works. See docker-compose.yml. */
+const SIGN_OF_LIFE = join(tmpdir(), 'carecrew-worker');
 
 /** Runs planned work, such as reminders, apart from the web app. Several can run at once: each job goes to one of them. */
 async function main(): Promise<void> {
@@ -11,8 +17,10 @@ async function main(): Promise<void> {
   }
   const runtime = await createRuntime(env);
   const stopJobs = startJobs(runtime);
-  // The timer that checks for work does not keep the program open, so this one does.
-  const alive = setInterval(() => undefined, 60_000);
+  const showLife = () => void runtime.health().then(() => writeFile(SIGN_OF_LIFE, ''), logError);
+  showLife();
+  // This timer also keeps the program open. The one that checks for work does not.
+  const alive = setInterval(showLife, 30_000);
   log('info', 'worker_started');
   const stop = async (signal: string) => {
     log('info', 'worker_stopping', { signal });
@@ -24,7 +32,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  if (error instanceof EnvError || error instanceof NotReadyError) console.error(error.message);
-  else logError(error);
+  logError(error);
   process.exitCode = 1;
 });

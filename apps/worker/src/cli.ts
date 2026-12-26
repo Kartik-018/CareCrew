@@ -3,8 +3,8 @@ import { parseArgs } from 'node:util';
 import { EnvError, parseEnv, type Env } from '@carecrew/config';
 import { createClinic, newClinicSchema, type NewClinic } from '@carecrew/office';
 import { clinicOfNumber, createRuntime, databaseUrl, loadEnvFile, migrationsFolder, NotReadyError, projectRoot, removeDemo } from '@carecrew/runtime';
-import { migrateDatabase, OldDataError, StoreInUseError } from '@carecrew/store';
-import { checkEmail, checkSms, checkWhatsAppKeys } from './checks';
+import { migrateDatabase, OldDataError, OldTablesError, StoreInUseError } from '@carecrew/store';
+import { checkEmail, checkSms, checkWhatsAppKeys, connectWhatsAppNumber } from './checks';
 import { CommandError } from './command-error';
 
 const root = projectRoot();
@@ -48,7 +48,7 @@ const COMMANDS: Record<string, (env: Env, args: string[]) => Promise<void>> = {
   /** Creates or updates the tables. */
   migrate: async (env) => {
     needPostgres(env);
-    await migrateDatabase({ url: databaseUrl(env, root), migrationsFolder: migrationsFolder(root) });
+    await migrateDatabase({ url: databaseUrl(env, root), migrationsFolder: migrationsFolder(root), ca: env.DATABASE_CA_CERT });
     console.log('The database tables are up to date.');
   },
   /** Fills an empty database with the invented demo clinics. */
@@ -95,6 +95,7 @@ const COMMANDS: Record<string, (env: Env, args: string[]) => Promise<void>> = {
       await runtime.close();
     }
   },
+  'connect-whatsapp': connectWhatsAppNumber,
   'check-whatsapp': checkWhatsAppKeys,
   'check-email': checkEmail,
   'check-sms': checkSms,
@@ -105,7 +106,8 @@ function reasonOf(error: unknown): string {
   let first = error;
   while (first instanceof Error && first.cause !== undefined) first = first.cause;
   if (first instanceof AggregateError) first = first.errors[0];
-  return first instanceof Error ? first.message : String(first);
+  const reason = first instanceof Error ? first.message : String(first);
+  return /certificate/i.test(reason) ? `${reason}. If the database host signs its own certificate, put that certificate in DATABASE_CA_CERT in .env` : reason;
 }
 
 async function main([name = '', ...args]: string[]): Promise<void> {
@@ -117,7 +119,7 @@ async function main([name = '', ...args]: string[]): Promise<void> {
 }
 
 main(process.argv.slice(2)).catch((error: unknown) => {
-  if ([EnvError, CommandError, NotReadyError, OldDataError, StoreInUseError].some((Known) => error instanceof Known)) console.error((error as Error).message);
+  if ([EnvError, CommandError, NotReadyError, OldDataError, OldTablesError, StoreInUseError].some((Known) => error instanceof Known)) console.error((error as Error).message);
   else console.error(`This did not work: ${reasonOf(error)}`);
   process.exitCode = 1;
 });

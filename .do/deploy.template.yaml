@@ -1,0 +1,36 @@
+# The demo on the internet, for the "Deploy to DigitalOcean" button in README.md. Only invented patients, no database.
+# The demo starts fresh with every new version. Keep AI and WhatsApp on their pretend versions here, because anyone
+# with the address can use it.
+spec:
+  name: carecrew-demo
+  region: blr
+  services:
+    - name: web
+      git:
+        repo_clone_url: https://github.com/Kartik-018/CareCrew.git
+        branch: main
+      dockerfile_path: Dockerfile
+      http_port: 3000
+      instance_count: 1
+      instance_size_slug: apps-s-1vcpu-1gb
+      health_check:
+        http_path: /api/health
+        initial_delay_seconds: 10
+        timeout_seconds: 10
+      envs:
+        - key: APP_URL
+          scope: RUN_TIME
+          value: ${APP_URL}
+        - key: DEMO_MODE
+          scope: RUN_TIME
+          value: "true"
+        - key: CLIENT_ADDRESS_HEADER
+          scope: RUN_TIME
+          value: do-connecting-ip
+        # "pnpm run secrets" prints new values for these two.
+        - key: ENCRYPTION_KEY
+          scope: RUN_TIME
+          type: SECRET
+        - key: AUTH_SECRET
+          scope: RUN_TIME
+          type: SECRET

@@ -32,6 +32,17 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...base, ANTHROPIC_API_KEY: '', LLM_PROVIDER: ' ' }).LLM_PROVIDER).toBe('mock');
   });
 
+  it('lets a real clinic use only a protected address', () => {
+    expect(problemsOf({ ...base, DEMO_MODE: 'false', APP_URL: 'http://care.clinic.example' })).toEqual([expect.stringContaining('APP_URL must start with https://')]);
+    expect(problemsOf({ ...base, DEMO_MODE: 'false', APP_URL: 'https://care.clinic.example' })).toEqual([]);
+    expect(problemsOf({ ...base, DEMO_MODE: 'false', APP_URL: 'http://localhost:3000' })).toEqual([]);
+    expect(problemsOf({ ...base, ERROR_WEBHOOK_URL: 'http://chat.example/hook' })).toEqual([expect.stringContaining('ERROR_WEBHOOK_URL must be')]);
+  });
+
+  it('reads a certificate that was pasted as one line', () => {
+    expect(parseEnv({ ...base, DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----\\nabc\\n-----END CERTIFICATE-----' }).DATABASE_CA_CERT?.split('\n')).toHaveLength(3);
+  });
+
   it('explains how to create missing secrets', () => {
     const problems = problemsOf({});
     expect(problems).toHaveLength(2);

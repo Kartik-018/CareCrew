@@ -7,7 +7,21 @@ const root = join(import.meta.dirname, '../..');
 const envFile = join(root, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
+/** For every answer. The content policy differs for each request, so `src/proxy.ts` adds it. */
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), browsing-topics=()',
+  // Nothing here belongs in a search engine, least of all a patient's link.
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
 const config: NextConfig = {
+  headers: () => Promise.resolve([{ source: '/:path*', headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })) }]),
+  // The Docker image holds only the files that the app really uses.
+  ...(process.env['CARECREW_STANDALONE'] === 'true' && { output: 'standalone' as const, outputFileTracingRoot: root }),
   transpilePackages: ['agents', 'auth', 'channels', 'config', 'core', 'demo', 'llm', 'notify', 'office', 'runtime', 'safety', 'security', 'store'].map((name) => `@carecrew/${name}`),
   turbopack: { root },
   // PGlite loads its own files at run time, so it cannot be bundled.

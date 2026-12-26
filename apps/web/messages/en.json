@@ -1008,5 +1008,13 @@
     "inboxText": "Emails that CareCrew would have sent to staff. In the demo they only appear here.",
     "inboxEmpty": "No emails yet.",
     "inboxTo": "To {address}"
+  },
+  "problem": {
+    "title": "This page did not load",
+    "text": "Your data is safe. Try again in a moment. If someone needs help now, call them or call the clinic.",
+    "retry": "Try again",
+    "home": "Go to the start page",
+    "missingTitle": "There is no page here",
+    "missingText": "The address may be wrong, or the record was removed."
   }
 }

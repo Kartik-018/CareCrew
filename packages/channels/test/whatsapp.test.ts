@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ChannelError, checkWhatsApp, ClinicNumberChannel, isFromWhatsApp, readWebhook, SimulatedWhatsAppChannel, WhatsAppCloudChannel, WhatsAppTemplates, type OutgoingText } from '../src/index';
+import { ChannelError, checkWhatsApp, ClinicNumberChannel, connectNumber, isFromWhatsApp, readWebhook, SimulatedWhatsAppChannel, WhatsAppCloudChannel, WhatsAppTemplates, type OutgoingText } from '../src/index';
 
 const NUMBER_ID = '100000000000001';
 const FROM = '911000000001';
@@ -174,6 +174,30 @@ describe('the live check', () => {
     const wrong = { status: 401, body: { error: { message: 'Invalid OAuth access token', code: 190 } } };
     const { options } = graph(wrong, wrong, wrong);
     await expect(checkWhatsApp({ ...options, phoneNumberId: NUMBER_ID, businessAccountId: 'WABA' })).rejects.toThrow('WhatsApp error 190: Invalid OAuth access token');
+  });
+});
+
+describe('connecting a number', () => {
+  const ids = { phoneNumberId: NUMBER_ID, businessAccountId: 'WABA', pin: '123456' };
+  const done = { body: { success: true } };
+
+  it('asks for storage in India before it registers the number', async () => {
+    const { options, requests } = graph(done, done, done);
+    expect(await connectNumber({ ...options, ...ids })).toEqual({ isStoredInIndia: true });
+    expect(requests.map(({ url, body }) => [url.split('/').slice(4).join('/'), body])).toEqual([
+      [`${NUMBER_ID}/settings`, { storage_configuration: { status: 'IN_COUNTRY_STORAGE_ENABLED', data_localization_region: 'IN' } }],
+      [`${NUMBER_ID}/register`, { messaging_product: 'whatsapp', pin: '123456' }],
+      ['WABA/subscribed_apps', undefined],
+    ]);
+  });
+  it('says so when WhatsApp refuses that, as for a number that is already registered', async () => {
+    expect(await connectNumber({ ...graph(failure(100), done, done).options, ...ids })).toMatchObject({ isStoredInIndia: false, reason: expect.stringContaining('100') as string });
+  });
+  it('does not register the number while WhatsApp is busy', async () => {
+    const busy = { status: 500, body: { error: { message: 'busy', code: 2 } } };
+    const { options, requests } = graph(busy, busy, busy);
+    await expect(connectNumber({ ...options, ...ids })).rejects.toMatchObject({ isTemporary: true });
+    expect(requests.every(({ url }) => url.endsWith('/settings'))).toBe(true);
   });
 });
 

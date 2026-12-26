@@ -8,6 +8,8 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'esm',
+  // Node.js then needs no package.json next to the files to know that these are modules.
+  outExtension: { '.js': '.mjs' },
   // PGlite is for trying things out on one computer, never for the worker.
   external: ['@electric-sql/pglite', 'drizzle-orm/pglite', 'drizzle-orm/pglite/migrator', 'pg-native'],
   // Some packages still use the older `require`.

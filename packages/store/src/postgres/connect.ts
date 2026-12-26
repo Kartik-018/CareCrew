@@ -17,14 +17,37 @@ export const isLocal = (url: string): boolean => url.startsWith(LOCAL);
 /** Any number, as long as every copy of CareCrew uses the same one. */
 const MIGRATION_LOCK = 7_227_301;
 
-export async function connect(url: string, onError: (error: unknown) => void = () => undefined, connections = 10): Promise<Connection> {
+export interface ConnectOptions {
+  onError?: (error: unknown) => void;
+  /** Small, because the smallest hosted databases allow about 20 and a new version runs beside the old one for a moment. */
+  connections?: number;
+  /** The certificate of a database host that signs its own. */
+  ca?: string;
+}
+
+/** Names without a dot exist only inside one computer or one Docker network. */
+const isNearby = (host: string) => host === 'localhost' || host === '[::1]' || /^127(\.\d+){3}$/.test(host) || !/[.:]/.test(host);
+const TLS_SETTINGS = ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslnegotiation', 'uselibpqcompat'];
+
+/**
+ * Patient data only travels over an encrypted connection to a server with a valid certificate, whatever the address
+ * asks for. The driver would accept weaker settings, such as "sslmode=no-verify".
+ */
+export function addressOf(url: string, ca?: string): { connectionString: string; ssl?: { rejectUnauthorized: true; ca?: string } } {
+  const address = new URL(url);
+  if (isNearby(address.hostname)) return { connectionString: url };
+  for (const name of TLS_SETTINGS) address.searchParams.delete(name);
+  return { connectionString: address.href, ssl: { rejectUnauthorized: true, ...(ca !== undefined && { ca }) } };
+}
+
+export async function connect(url: string, { onError = () => undefined, connections = 5, ca }: ConnectOptions = {}): Promise<Connection> {
   if (isLocal(url)) {
     const [{ PGlite }, { drizzle }] = await Promise.all([import('@electric-sql/pglite'), import('drizzle-orm/pglite')]);
     const client = await PGlite.create(url.slice(LOCAL.length) || undefined);
     return { db: drizzle(client, { casing: 'snake_case' }) as unknown as Db, close: () => client.close() };
   }
   const [{ default: pg }, { drizzle }] = await Promise.all([import('pg'), import('drizzle-orm/node-postgres')]);
-  const pool = new pg.Pool({ connectionString: url, max: connections, connectionTimeoutMillis: 10_000 });
+  const pool = new pg.Pool({ ...addressOf(url, ca), max: connections, connectionTimeoutMillis: 10_000 });
   // A dropped idle connection is replaced by itself. Without a listener it would stop the app.
   pool.on('error', onError);
   return { db: drizzle(pool, { casing: 'snake_case' }), close: () => pool.end() };

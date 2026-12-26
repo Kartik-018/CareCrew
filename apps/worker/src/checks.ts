@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { checkWhatsApp, WhatsAppCloudChannel } from '@carecrew/channels';
+import { checkWhatsApp, connectNumber, WhatsAppCloudChannel } from '@carecrew/channels';
 import type { Env } from '@carecrew/config';
 import { phoneInput } from '@carecrew/core';
 import { Msg91SmsSender, SmtpEmailSender } from '@carecrew/notify';
@@ -43,6 +43,17 @@ export async function checkWhatsAppKeys(env: Env, args: string[]): Promise<void>
     say('A test message is on its way. It only arrives if that person wrote to this number in the last 24 hours.');
   }
   switchOn(env.CHANNEL_PROVIDER === 'whatsapp', 'CHANNEL_PROVIDER=whatsapp');
+}
+
+/** Registers the clinic's own number with WhatsApp. Needed once, before its first message. */
+export async function connectWhatsAppNumber(env: Env, args: string[]): Promise<void> {
+  const keys = keysOf(env, ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID'] as const);
+  if (!keys) return;
+  const { pin = '' } = parseArgs({ args, options: { pin: { type: 'string' } } }).values;
+  if (!/^\d{6}$/.test(pin)) throw new CommandError('Add --pin and 6 digits that you choose. WhatsApp asks for them if this number is ever set up again, so write them down.');
+  const { isStoredInIndia, reason } = await connectNumber({ accessToken: keys.WHATSAPP_ACCESS_TOKEN, phoneNumberId: keys.WHATSAPP_PHONE_NUMBER_ID, businessAccountId: keys.WHATSAPP_BUSINESS_ACCOUNT_ID, pin });
+  say('The number is registered, and its messages go to your app.');
+  say(isStoredInIndia ? 'WhatsApp keeps the messages in India.' : `WhatsApp did not agree to keep the messages in India (${reason}). That is normal for a test number. For the clinic's own number, see BROWSER_SETUP.md.`);
 }
 
 async function isWebhookOurs(appUrl: string, token: string): Promise<boolean> {

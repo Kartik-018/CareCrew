@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import type { AuthCookie, ChangeResult, PasswordResult, SignInResult } from '@carecrew/auth';
 import { ROLES, type Role } from '@carecrew/core';
 import { DEMO_CLINIC_ID, DEMO_CLINIC_IDS, DEMO_PASSWORD } from '@carecrew/demo';
+import { senderOf } from '@carecrew/security';
 import { getRuntime } from './runtime';
 
 type ProblemOf<Result> = Result extends { ok: false; problem: infer Problem } ? Problem : never;
@@ -20,10 +21,7 @@ const field = (form: FormData, name: string): string => {
   return typeof value === 'string' ? value : '';
 };
 
-/** The last address was added by the server nearest to the app. Earlier ones can be made up by the sender. */
-async function sender(): Promise<string> {
-  return (await headers()).get('x-forwarded-for')?.split(',').at(-1)?.trim() ?? 'direct';
-}
+const sender = async () => senderOf(await headers(), (await getRuntime()).env.CLIENT_ADDRESS_HEADER);
 
 async function keep(changes: AuthCookie[]): Promise<void> {
   const jar = await cookies();

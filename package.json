@@ -9,6 +9,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "secrets": "node scripts/secrets.mjs",
     "dev": "turbo run dev",
     "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
     "lint": "eslint .",
@@ -23,6 +24,7 @@
     "db:generate": "pnpm --filter @carecrew/store exec drizzle-kit generate",
     "check:llm": "node scripts/check-llm.mjs",
     "templates:sync": "tsx apps/worker/src/cli.ts sync-templates",
+    "whatsapp:connect": "tsx apps/worker/src/cli.ts connect-whatsapp",
     "check:whatsapp": "tsx apps/worker/src/cli.ts check-whatsapp",
     "check:email": "tsx apps/worker/src/cli.ts check-email",
     "check:sms": "tsx apps/worker/src/cli.ts check-sms"

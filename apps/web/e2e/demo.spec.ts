@@ -39,7 +39,7 @@ test('an emergency reaches every page and is closed with a note', async ({ page 
   await card.getByLabel('What happened?').fill('Family is taking him to the hospital.');
   await card.getByRole('button', { name: 'Close with note' }).click();
   await expect(page.getByText('No open emergencies.')).toBeVisible();
-  await expect(page.getByText('Family is taking him to the hospital.')).toBeVisible();
+  await expect(page.getByText('Family is taking him to the hospital.').first()).toBeVisible();
 });
 
 test('only a manager can approve a discount', async ({ page }) => {

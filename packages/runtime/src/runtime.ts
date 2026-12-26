@@ -35,8 +35,12 @@ export interface Runtime {
   runDueJobs(): Promise<void>;
   /** Starts the demo again with new data and the real time. */
   resetDemo(): Promise<void>;
+  /** Fails if the data cannot be reached. Work that is late means that no program runs the planned work. */
+  health(): Promise<{ plannedWork: 'on_time' | 'late' }>;
   close(): Promise<void>;
 }
+
+const LATE_MS = 10 * 60_000;
 
 export const SERVICES = ['whatsapp', 'ai', 'database', 'sms', 'email', 'payments'] as const;
 export type ServiceName = (typeof SERVICES)[number];
@@ -156,6 +160,11 @@ export async function createRuntime(env: Env, root: string = projectRoot(), { re
         clock.reset();
         await planCleanUp();
       });
+    },
+    health: async () => {
+      // Reads the database, so this also says whether the data can be reached.
+      const next = await store.jobs.nextRunAt();
+      return { plannedWork: next && clock.now().getTime() - next.getTime() > LATE_MS ? 'late' : 'on_time' };
     },
     close: async () => {
       while (running) await running;

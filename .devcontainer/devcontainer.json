@@ -1,0 +1,9 @@
+{
+  "name": "CareCrew",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22-bookworm",
+  "remoteEnv": { "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0" },
+  "postCreateCommand": "sudo corepack enable && pnpm install --frozen-lockfile && pnpm run setup && pnpm exec playwright install --with-deps chromium-headless-shell",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "CareCrew", "onAutoForward": "notify" } },
+  "customizations": { "vscode": { "extensions": ["dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss", "ms-playwright.playwright"] } }
+}

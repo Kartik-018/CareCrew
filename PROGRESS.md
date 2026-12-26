@@ -4,15 +4,17 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** real adapters (phase 10).
+- **Working on:** polish, documents and the fresh-clone test (phase 12).
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
 
 ## Next steps
 
-1. WhatsApp in the running app (webhook route, template sync), then email and SMS (phase 10).
-2. Deployment files, security headers and `BROWSER_SETUP.md` (phase 11).
+1. Set-up helpers: `setup`, `doctor`, `verify`, `data:export` and `data:import`.
+2. `README.md`, `PRIVACY.md`, and `SAFETY.md` and `ARCHITECTURE.md` brought up to date.
+3. Look at the error pages, then motion, accessibility, speed and more browser tests.
+4. Fresh-clone test.
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
 
@@ -104,10 +106,10 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Opt-in live checks for each service (none run live yet: no keys)
 
 ### Phase 11: deployment
-- [ ] Dockerfile, compose file, devcontainer, health check
-- [ ] Logging, error hook, rate limits, security headers
-- [ ] Host config with an India region
-- [ ] `BROWSER_SETUP.md`
+- [x] Dockerfile, compose file, devcontainer, health check (CI starts all of it in Docker)
+- [x] Logging, error hook, rate limits, security headers
+- [x] Host config with an India region (decision 35, not tried on a real account yet)
+- [x] `BROWSER_SETUP.md`
 
 ### Phase 12: polish
 - [ ] Empty and error states, motion, accessibility, performance
@@ -119,13 +121,12 @@ Staff screens read and change patient data only through `packages/office`, which
 
 ## Known issues and open questions
 
-- **Do not put the app on the internet yet.** Security headers and limits on the public pages come in phase 11.
 - **For Kartik to decide: review requests.** The brief asks for a Google review only from happy patients. [Google's rules](https://support.google.com/contributionpolicy/answer/7400114?hl=en) do not allow a business to "selectively solicit positive reviews from customers", and a clinic could lose its reviews. Asking every patient would follow the rules.
 - Staff can see that a patient sent a voice message or a photo, but cannot open it in CareCrew yet. They ask the patient, or call.
 - WhatsApp, SMS, email and the AI service have only been tested against recorded answers. Run the live checks once keys exist.
 - Google sign-in has not been tried with a real Google account, because no keys exist yet.
 - Commit `dd535bd` has a Claude co-author line. Removing it needs a force-push, which the brief forbids, so it stays unless Kartik approves that.
-- The Connections screen links to `BROWSER_SETUP.md`, which is written in phase 11. Its headings must be `whatsapp`, `ai`, `database`, `sms`, `email` and `payments`.
+- The Connections screen links to headings in `BROWSER_SETUP.md`: `whatsapp`, `ai`, `database`, `sms`, `email` and `payments`. Keep those names.
 - To run the store tests on a real server, set `TEST_DATABASE_URL` to an empty database made for tests. For the browser tests, run `db:migrate` on it and set `E2E_DATABASE_URL`. The Postgres 17 programs in `C:\Program Files\PostgreSQL\17\bin` can start a temporary one on another port.
 - Docker is installed, but its engine was not running on 2026-12-25. Local Postgres tests use PGlite unless Docker is started.
 - Port 5432 on this computer belongs to another Postgres. CareCrew must use a different port.
@@ -149,6 +150,9 @@ Run `corepack enable` once, then:
 | `pnpm clinic:create` | Create a real clinic and its first administrator (`DEMO_MODE=false`) |
 | `pnpm demo:remove` | Take the demo clinics out before a real clinic starts (`DEMO_MODE=false`) |
 | `pnpm worker` | Run planned work apart from the web app (`JOB_RUNNER=worker`) |
+| `docker compose up --build` | Run the app, the worker and PostgreSQL in Docker |
+| `pnpm run secrets` | Print new secrets for a server |
+| `pnpm whatsapp:connect --pin 123456` | Register the clinic's own WhatsApp number, once |
 | `pnpm templates:sync` | Send message templates to WhatsApp and read its decisions |
 | `pnpm check:llm`, `check:whatsapp`, `check:email`, `check:sms` | Check a real service with the keys in `.env`. Add `--to` for a test message |
 | `pnpm db:generate` | Write the next SQL migration after a change to `packages/store/src/postgres/schema.ts` |

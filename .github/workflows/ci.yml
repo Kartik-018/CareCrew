@@ -56,6 +56,35 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run packages/store
 
+  # Starts everything in Docker, as a server would, and then the demo alone, as in .do/deploy.template.yaml.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/setup.mjs
+      - run: docker compose up --build --detach
+      - name: Wait until the web app and the worker are healthy
+        run: |
+          for try in $(seq 60); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' $(docker compose ps --quiet web worker) | sort -u)" = healthy ] && exit 0
+            sleep 2
+          done
+          docker compose ps --all
+          docker compose logs --tail 60
+          exit 1
+      - run: curl --fail --silent http://localhost:3000/api/health | grep '"plannedWork":"on_time"'
+      - run: curl --fail --silent --show-error --output /dev/null http://localhost:3000/sign-in
+      - name: The demo alone, without a database
+        run: |
+          docker run --detach --name demo --env-file .env --publish 3001:3000 carecrew
+          for try in $(seq 30); do
+            curl --fail --silent http://localhost:3001/api/health && exit 0
+            sleep 2
+          done
+          docker logs demo
+          exit 1
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

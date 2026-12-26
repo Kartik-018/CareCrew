@@ -1,0 +1,60 @@
+# A real clinic on DigitalOcean App Platform, in Bangalore. BROWSER_SETUP.md explains every step.
+# Before use: create the PostgreSQL cluster "carecrew-db" in Bangalore (BLR1), and replace both REPLACE_ME in a copy.
+# Never save a copy with real values in the project.
+name: carecrew
+region: blr
+
+databases:
+  - name: db
+    engine: PG
+    version: "17"
+    production: true
+    cluster_name: carecrew-db
+
+# Shared by the web app, the worker and the migration. The keys of WhatsApp, email and other services are added later in
+# the control panel.
+envs:
+  - { key: APP_URL, scope: RUN_TIME, value: "${APP_URL}" }
+  - { key: DEMO_MODE, scope: RUN_TIME, value: "false" }
+  - { key: CLIENT_ADDRESS_HEADER, scope: RUN_TIME, value: do-connecting-ip }
+  - { key: STORE_PROVIDER, scope: RUN_TIME, value: postgres }
+  - { key: DATABASE_URL, scope: RUN_TIME, value: "${db.DATABASE_URL}" }
+  - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: "${db.CA_CERT}" }
+  - { key: JOB_RUNNER, scope: RUN_TIME, value: worker }
+  # "pnpm run secrets" prints new values. Keep a copy of ENCRYPTION_KEY in a safe place: without it the data is lost.
+  - { key: ENCRYPTION_KEY, scope: RUN_TIME, type: SECRET, value: REPLACE_ME }
+  - { key: AUTH_SECRET, scope: RUN_TIME, type: SECRET, value: REPLACE_ME }
+
+jobs:
+  # Runs before a new version starts. If it fails, the old version stays.
+  - name: migrate
+    kind: PRE_DEPLOY
+    github: { repo: Kartik-018/CareCrew, branch: main }
+    dockerfile_path: Dockerfile
+    run_command: node apps/worker/dist/cli.mjs migrate
+    instance_size_slug: apps-s-1vcpu-0.5gb
+
+services:
+  - name: web
+    # New versions go live only when someone presses Deploy.
+    github: { repo: Kartik-018/CareCrew, branch: main, deploy_on_push: false }
+    dockerfile_path: Dockerfile
+    http_port: 3000
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      http_path: /api/health
+      initial_delay_seconds: 10
+      timeout_seconds: 10
+
+workers:
+  - name: worker
+    github: { repo: Kartik-018/CareCrew, branch: main, deploy_on_push: false }
+    dockerfile_path: Dockerfile
+    run_command: node apps/worker/dist/worker.mjs
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED

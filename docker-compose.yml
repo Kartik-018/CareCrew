@@ -1,0 +1,66 @@
+# The whole of CareCrew on one computer: web app, worker and PostgreSQL.
+#   pnpm run setup          (once, creates .env)
+#   docker compose up --build
+# Then open http://localhost:3000. The settings come from .env, except for the ones below.
+
+x-app: &app
+  build: .
+  image: carecrew
+  env_file: .env
+  environment:
+    STORE_PROVIDER: postgres
+    DATABASE_URL: postgres://carecrew:${POSTGRES_PASSWORD:-only-inside-docker}@db:5432/carecrew
+    JOB_RUNNER: worker
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: carecrew
+      POSTGRES_DB: carecrew
+      # The database has no port on this computer, so only the containers below can reach it.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-only-inside-docker}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U carecrew
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Brings the tables up to date, and ends.
+  migrate:
+    <<: *app
+    command: node apps/worker/dist/cli.mjs migrate
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: node apps/worker/dist/worker.mjs
+    healthcheck:
+      # The worker touches this file every 30 seconds while it can reach the database.
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('node:fs').statSync('/tmp/carecrew-worker').mtimeMs < 120000 ? 0 : 1)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  database:

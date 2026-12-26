@@ -34,6 +34,12 @@ const envSchema = z.object({
   SMS_PROVIDER: z.enum(['mock', 'msg91']).default('mock'),
 
   DATABASE_URL: optionalText,
+  /** The certificate of the database host, if it signs its own. Hosts often give it as one line with \n in it. */
+  DATABASE_CA_CERT: optionalText.transform((value) => value?.replaceAll('\\n', '\n')),
+  /** The request header in which the host puts the visitor's address. Used to limit guessing and floods. */
+  CLIENT_ADDRESS_HEADER: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/, 'must be the name of a header').default('x-forwarded-for'),
+  /** Gets a short note when something fails, without patient data. Works with Slack, Google Chat and similar. */
+  ERROR_WEBHOOK_URL: z.url({ protocol: /^https$/, error: 'must be an address that starts with https://' }).optional(),
   ANTHROPIC_API_KEY: optionalText,
   ANTHROPIC_MODEL: z.enum(AI_MODEL_NAMES).default(DEFAULT_AI_MODEL),
   /** Rupees per US dollar, used only to estimate the cost of AI. */
@@ -91,6 +97,12 @@ export class EnvError extends Error {
   }
 }
 
+/** Whether what people send to this address is protected on its way. */
+function isPrivate(appUrl: string): boolean {
+  const { protocol, hostname } = new URL(appUrl);
+  return protocol === 'https:' || hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
 /** Validates settings. Problems name the variable and never include its value. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const filled = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ''));
@@ -110,6 +122,9 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 
   if ((filled['GOOGLE_CLIENT_ID'] === undefined) !== (filled['GOOGLE_CLIENT_SECRET'] === undefined)) {
     problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be set, or both be blank. See BROWSER_SETUP.md');
+  }
+  if (result.success && !result.data.DEMO_MODE && !isPrivate(result.data.APP_URL)) {
+    problems.push('APP_URL must start with https:// when DEMO_MODE=false, because patient data travels over it');
   }
   if (filled['JOB_RUNNER'] === 'worker' && !/^postgres(ql)?:/.test(filled['DATABASE_URL'] ?? '')) {
     problems.push('JOB_RUNNER=worker needs STORE_PROVIDER=postgres and a DATABASE_URL that starts with postgres://');

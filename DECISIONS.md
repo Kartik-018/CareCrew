@@ -188,3 +188,17 @@ Every service switches with `.env` alone, and each one works without the others.
 - **Payments are an interface, not a promise.** The demo has a pretend payment. A real clinic without a payment service shows the amount and asks the patient to pay at the clinic. A bill can only be marked paid by staff, or later by a payment service that confirms the exact amount.
 - **The live checks are separate commands** (`pnpm check:whatsapp`, `check:email`, `check:sms`, `check:llm`). They are never part of the tests, and they send something only with `--to`.
 - **An old demo file never stops the demo.** If a new version cannot read it, it is kept under another name and the demo starts fresh. A real clinic's file stops the app instead, because starting empty would hide the data.
+
+## 35. Hosting and protection on the internet
+
+**DigitalOcean App Platform in Bangalore is the recommended host** (`.do/app.yaml`). It runs the app, the worker and a managed PostgreSQL in India, needs no server care, and is set up in the browser. Other hosts were less suitable on 26 December 2026: Fly.io lists no managed PostgreSQL in Mumbai, and Render and Railway have no region in India. Nothing in the code depends on this choice. Any host that runs a Docker image works.
+
+- **One image for everything.** The web app, the worker and the commands start from the same Docker image, so they are always the same version. The tables are updated in a separate step before a new version starts.
+- **The database connection is always encrypted and checked**, unless the database is on the same computer or Docker network. A weaker setting in `DATABASE_URL`, such as `sslmode=no-verify`, has no effect. A real clinic's `APP_URL` must start with `https://`.
+- **Only scripts from our own server run in the browser.** Every page has a new random number that its scripts must carry. Text from a patient can therefore never become a program.
+- **Private links have a limit** of 240 page views and 40 changes a minute for each connection. It is high, because many phones in India share one address. The links themselves cannot be guessed. Sign-in has its own, stricter limit (decision 31).
+- **`CLIENT_ADDRESS_HEADER` says where the visitor's address is.** On DigitalOcean the usual header holds the host's own address. With it, all visitors would share one limit, and one person's wrong passwords would lock everyone out.
+- **The health check says "late" when planned work is more than 10 minutes behind.** That is how a stopped worker is noticed. It does not count as a failure, because restarting the web app would not help.
+- **Wrong settings stop the app when it starts**, with a list of what to fix. The first patient never sees them.
+- **The log and the error reports never repeat an error's own text**, because it can contain what a patient wrote. They say what kind of error it was and where in the code. The exceptions are a few messages written for the person who runs CareCrew.
+- **WhatsApp is asked to keep messages in India.** `pnpm whatsapp:connect` does this before it registers the clinic's number, because WhatsApp does not allow it afterwards.

@@ -15,6 +15,8 @@ export interface PostgresOptions {
   cipher: Cipher;
   /** Where the SQL files are. Only used for "pglite:", which has no separate migration step. */
   migrationsFolder: string;
+  /** The certificate of a database host that signs its own. */
+  ca?: string;
   onError?: (error: unknown) => void;
 }
 
@@ -33,6 +35,13 @@ function explain(error: unknown, entity: EntityName): unknown {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export class OldTablesError extends Error {
+  constructor() {
+    super('The database tables are missing or old. Run "pnpm db:migrate"');
+    this.name = 'OldTablesError';
+  }
+}
+
 export class PostgresStore implements Store {
   readonly files: FileStore;
   readonly jobs: JobStore;
@@ -50,11 +59,11 @@ export class PostgresStore implements Store {
     this.accounts = { kind: 'postgres', db: connection.db, tables: accountTables };
   }
 
-  static async open({ url, cipher, migrationsFolder, onError }: PostgresOptions): Promise<PostgresStore> {
-    const connection = await connect(url, onError);
+  static async open({ url, cipher, migrationsFolder, ca, onError }: PostgresOptions): Promise<PostgresStore> {
+    const connection = await connect(url, { onError, ca });
     try {
       if (isLocal(url)) await migrate(connection, url, migrationsFolder);
-      if (!(await isUpToDate(connection))) throw new Error('The database tables are missing or old. Run "pnpm db:migrate"');
+      if (!(await isUpToDate(connection))) throw new OldTablesError();
       return new PostgresStore(connection, cipher);
     } catch (error) {
       await connection.close();
@@ -243,9 +252,9 @@ export class PostgresStore implements Store {
 }
 
 /** The step that `pnpm db:migrate` runs before a new version starts. */
-export async function migrateDatabase({ url, migrationsFolder }: Pick<PostgresOptions, 'url' | 'migrationsFolder'>): Promise<void> {
+export async function migrateDatabase({ url, migrationsFolder, ca }: Pick<PostgresOptions, 'url' | 'migrationsFolder' | 'ca'>): Promise<void> {
   // One connection, because the lock belongs to the connection that took it.
-  const connection = await connect(url, undefined, 1);
+  const connection = await connect(url, { connections: 1, ca });
   try {
     await migrate(connection, url, migrationsFolder);
   } finally {

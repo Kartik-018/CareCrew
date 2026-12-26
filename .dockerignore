@@ -1,0 +1,18 @@
+# Secrets, data and everything the build makes itself stay out of the image.
+**/.env
+**/.env.*
+!.env.example
+data
+**/*.enc
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/*.tsbuildinfo
+test-results
+playwright-report
+.git
+.github
+.devcontainer
+.do
+*.md
