@@ -29,6 +29,8 @@ pnpm run setup         # packages, .env and new secrets
 pnpm dev
 ```
 
+On Windows, `corepack enable` can stop with "EPERM", because it writes to the folder of Node.js. Run that one line in a terminal opened with **Run as administrator**, and the rest in a normal one.
+
 Then open <http://localhost:3000>. If something does not work, `pnpm run doctor` says what is wrong and how to fix it.
 
 Use `pnpm run setup` and `pnpm run doctor` with the word `run`. Without it, pnpm starts its own commands with the same names.
