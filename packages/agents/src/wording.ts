@@ -19,6 +19,16 @@ export const wording = {
     hi: () => 'आपका स्वागत है!',
     hinglish: () => 'Aapka swagat hai!',
   },
+  noted: {
+    en: () => 'Okay. You can write here any time you need us.',
+    hi: () => 'ठीक है। ज़रूरत हो तो कभी भी यहाँ लिखें।',
+    hinglish: () => 'Theek hai. Zaroorat ho to kabhi bhi yahan likhein.',
+  },
+  phone: {
+    en: (clinic, phone) => `You can call ${clinic} on ${phone}.`,
+    hi: (clinic, phone) => `आप ${clinic} को ${phone} पर कॉल कर सकते हैं।`,
+    hinglish: (clinic, phone) => `Aap ${clinic} ko ${phone} par call kar sakte hain.`,
+  },
   cannotOpen: {
     en: () => 'I can only read written messages. Our team has been told that you sent this. Please write what you need here. If this may be an emergency, call 112 now.',
     hi: () => 'मैं सिर्फ़ लिखे हुए मैसेज पढ़ सकता हूँ। हमारी टीम को बता दिया गया है कि आपने यह भेजा है। आपको क्या चाहिए, कृपया यहाँ लिखें। अगर यह इमरजेंसी हो सकती है, तो अभी 112 पर कॉल करें।',
@@ -60,9 +70,19 @@ export const wording = {
     hinglish: (doctor, slots) => `${doctor} ke paas us time slot nahi hai. Agle khaali timings yeh hain:\n${slots}\nApni pasand ka number reply karein.`,
   },
   askSpeciality: {
-    en: (list) => `Which doctor would you like to see? We have: ${list}.`,
-    hi: (list) => `आप किस डॉक्टर से मिलना चाहते हैं? हमारे यहाँ हैं: ${list}।`,
-    hinglish: (list) => `Aap kis doctor se milna chahte hain? Hamare yahan hain: ${list}.`,
+    en: (list) => `Which doctor would you like to see?\n${list}\nReply with the number.`,
+    hi: (list) => `आप किस डॉक्टर से मिलना चाहते हैं?\n${list}\nनंबर भेजें।`,
+    hinglish: (list) => `Aap kis doctor se milna chahte hain?\n${list}\nNumber reply karein.`,
+  },
+  otherTime: {
+    en: () => 'Okay. Which day or time suits you better? For example, write "Monday evening".',
+    hi: () => 'ठीक है। आपके लिए कौन सा दिन या समय सही रहेगा? जैसे लिखें "सोमवार शाम"।',
+    hinglish: () => 'Theek hai. Aapke liye kaunsa din ya time sahi rahega? Jaise likhein "Monday shaam".',
+  },
+  offerExpired: {
+    en: () => 'Those times may have changed. Here are the next ones.',
+    hi: () => 'वे समय बदल चुके हो सकते हैं। अगले समय ये हैं।',
+    hinglish: () => 'Woh timings badal chuki ho sakti hain. Agle timings yeh hain.',
   },
   booked: {
     en: (doctor, time, token) => `Your appointment with ${doctor} is confirmed for ${time}. Token ${token}.`,
@@ -104,6 +124,8 @@ export const wording = {
     hi: (clinic, hours) => `${clinic} का समय:\n${hours}`,
     hinglish: (clinic, hours) => `${clinic} ki timings:\n${hours}`,
   },
+  closed: { en: () => 'closed', hi: () => 'बंद', hinglish: () => 'band' },
+  notAvailable: { en: () => 'not available', hi: () => 'उपलब्ध नहीं', hinglish: () => 'available nahi' },
   stopped: {
     en: () => 'You will not get any more messages from us. Reply START to turn them on again.',
     hi: () => 'अब आपको हमारी ओर से मैसेज नहीं आएँगे। फिर से शुरू करने के लिए START लिखें।',
@@ -326,7 +348,7 @@ export function templateBody(name: TemplateName, language: Language): string {
   return fill(name, language)(...TEMPLATES[name].values.map((_, index) => `{{${index + 1}}}`));
 }
 
-const LOCALE: Readonly<Record<Language, string>> = { en: 'en-IN', hi: 'hi-IN', hinglish: 'en-IN' };
+export const LOCALE: Readonly<Record<Language, string>> = { en: 'en-IN', hi: 'hi-IN', hinglish: 'en-IN' };
 
 /** "Sat, 26 Dec, 5:00 pm" in India time. */
 export function formatTime(iso: string, language: Language): string {

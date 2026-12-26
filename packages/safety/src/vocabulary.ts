@@ -1,4 +1,4 @@
-import { Concept } from './text';
+import { Concept, tokenize } from './text';
 
 const c = (...phrases: string[]) => new Concept(...phrases);
 
@@ -20,6 +20,16 @@ const MEDICINE_ENDINGS = /.{3,}(cilin|mycin|micin|prazole|statin|sartan|olol|dip
 export function hasMedicineName(tokens: readonly string[]): boolean {
   return medicineNames.isIn(tokens) || tokens.some((token) => MEDICINE_ENDINGS.test(token));
 }
+
+/** Hindi and Hinglish words for things that a clinic usually writes in English in its price list. */
+const ENGLISH: Readonly<Record<string, string>> = {
+  अल्ट्रासाउंड: 'ultrasound', सोनोग्राफी: 'sonography', एक्सरे: 'xray', ईसीजी: 'ecg', थायराइड: 'thyroid', शुगर: 'sugar', विटामिन: 'vitamin', लिपिड: 'lipid', डायबिटीज: 'diabetes',
+  टेस्ट: 'test', जांच: 'test', janch: 'test', jaanch: 'test', पैकेज: 'package', प्रोफाइल: 'profile', सैंपल: 'sample', खून: 'blood', khoon: 'blood', khun: 'blood', पेशाब: 'urine', peshab: 'urine',
+  घर: 'home', ghar: 'home', पार्किंग: 'parking', कैंसिल: 'cancel', फास्टिंग: 'fasting',
+};
+const ENGLISH_BY_TOKEN = new Map(Object.entries(ENGLISH).map(([word, english]) => [tokenize(word)[0] ?? word, tokenize(english)[0] ?? english]));
+/** The same words with the common ones in English, to compare a message with a name such as "Thyroid test". */
+export const inEnglish = (tokens: readonly string[]): string[] => tokens.map((token) => ENGLISH_BY_TOKEN.get(token) ?? token);
 
 export const medicineWord = c(
   'medicine*|medication*|tablet*|pill*|capsule*|syrup*|antibiotic*|painkiller*|injection*|steroid*|ointment*|cream|creams|lotion*|eyedrop*|drops|inhaler*|vitamin*|supplement*',

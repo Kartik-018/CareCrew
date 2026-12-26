@@ -49,12 +49,21 @@ describe.each([fromIst(2026, 12, 25, 15), fromIst(2026, 12, 27, 11), fromIst(202
     expect(today.filter((visit) => visit.endsAt < now.toISOString() && visit.status === 'booked').length).toBeLessThanOrEqual(7);
   });
 
-  it('shows every conversation in the order it happened, with bookings that worked', async () => {
-    const messages = await clinic.messages.list({ orderBy: 'sentAt' });
-    const byConversation = Map.groupBy(messages, (message) => message.conversationId);
-    for (const thread of byConversation.values()) expect(thread[0]?.direction).toBe('inbound');
-    const booked = (await clinic.agentRuns.list()).filter((run) => run.tools.some((tool) => tool.name === 'bookAppointment' && tool.ok));
-    expect(booked).toHaveLength(3);
+  it('has a busy past week that the crew finished alone', async () => {
+    const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    const runs = await clinic.agentRuns.list();
+    expect(runs.every((run) => run.createdAt >= weekAgo && run.createdAt <= now.toISOString())).toBe(true);
+    expect(runs.filter((run) => run.decision === 'send').length).toBeGreaterThan(80);
+    expect(runs.filter((run) => run.tools.some((tool) => tool.name === 'bookAppointment' && tool.ok)).length).toBeGreaterThanOrEqual(12);
+    // Nothing in it was stopped, not delivered or failed. The few chats that wait for staff are meant to.
+    expect(new Set(runs.map((run) => run.decision))).toEqual(new Set(['clear', 'send', 'emergency', 'to_clinical', 'needs_approval', 'to_front_desk']));
+    expect((await clinic.handoffs.list()).filter((task) => task.queue === 'front_desk')).toHaveLength(1);
+    expect(await clinic.waitlist.list()).toMatchObject([{ status: 'booked' }]);
+    expect((await clinic.reports.list()).filter((report) => report.status === 'viewed').length).toBe(3);
+    expect((await clinic.invoices.list()).filter((bill) => bill.status === 'paid' && (bill.remindersSent ?? 0) > 0).length).toBe(3);
+    const lab = store.forClinic('demo-lab');
+    expect((await lab.reports.list()).filter((report) => report.status === 'viewed').length).toBe(3);
+    expect(await lab.handoffs.list()).toEqual([]);
   });
 
   it('has a staff account for every role and does nothing the second time', async () => {

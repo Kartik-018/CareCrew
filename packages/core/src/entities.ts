@@ -145,6 +145,8 @@ export const pendingSchema = z.discriminatedUnion('kind', [
     asked: z.object({ from: at, until: at }).optional(),
     expiresAt: at,
   }),
+  /** "Which doctor would you like to see?" The list is empty after "Would you like to book one?" */
+  z.object({ kind: z.literal('which_doctor'), doctorIds: z.array(id), asked: z.object({ from: at, until: at, exact: z.boolean() }).optional(), expiresAt: at }),
   z.object({ kind: z.literal('waitlist_offer'), waitlistId: id, doctorId: id, slot: at, expiresAt: at }),
   z.object({
     kind: z.literal('identity'),

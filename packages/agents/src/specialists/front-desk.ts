@@ -1,36 +1,50 @@
-import { HOUR_MS, istDayAt } from '@carecrew/core';
+import { istDateKey, toIst } from '@carecrew/core';
 import { tokenize } from '@carecrew/safety';
+import { hoursText } from '../opening-hours';
 import { formatRupees, wording } from '../wording';
+import { bestMatches, listOf, mentionsTests, quote, wordsIn } from './match';
 import type { Specialist } from './types';
 
-const MIN_TITLE_WORD = 3;
+const DOCTOR_WORDS = tokenize('doctor doctors dr डॉक्टर');
+/** When the clinic has not written about one of these, a person answers. A list of other tests would not help. */
+const CERTAIN_TESTS = tokenize('xray ultrasound sonography ecg eeg echo tmt mri ct cbc thyroid sugar lipid vitamin diabetes dengue malaria mammography vaccination vaccine urine');
+/** More doctors than this would make a message nobody reads. */
+const MAX_DOCTORS_LISTED = 5;
 
 /** Answers from the clinic's own records only. */
 export const frontDesk: Specialist = {
   id: 'front_desk',
-  intents: ['greeting', 'thanks', 'fees', 'location', 'timings', 'services', 'insurance'],
+  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'insurance'],
   asks: [],
   async handle({ text, understanding, tools, language, doctors, now }) {
-    const words = new Set(tokenize(text));
-    const isNamed = (title: string) => tokenize(title).some((word) => word.length >= MIN_TITLE_WORD && words.has(word));
-    /** The clinic's own entry, word for word. */
-    const quote = (entry: { id: string; title: string; body: string; pricePaise?: number }) => ({
-      reply: `${entry.title}${entry.pricePaise === undefined ? '' : ` (${formatRupees(entry.pricePaise)})`}: ${entry.body}`,
-      quotes: { knowledgeIds: [entry.id] },
-    });
+    const words = wordsIn(text);
     switch (understanding.intent) {
       case 'greeting':
+      case 'language':
         return { reply: wording.greeting[language]() };
       case 'thanks':
         return { reply: wording.thanks[language]() };
+      case 'noted':
+        return { reply: wording.noted[language]() };
+      case 'person':
+        return { needsStaff: 'The patient would like to talk to a person. Please call or write to them' };
+      case 'contact': {
+        const { name, phone } = await tools.use('lookupClinic', {});
+        return { reply: wording.phone[language](name, phone) };
+      }
+      case 'policy': {
+        const [entry] = bestMatches(await tools.use('lookupKnowledge', { kinds: ['policy', 'faq'] }), words);
+        return entry && quote(entry);
+      }
       case 'fees':
       case 'services': {
         const offers = await tools.use('lookupKnowledge', { kinds: ['service', 'package'] });
-        const named = offers.filter((entry) => isNamed(entry.title));
-        if (named.length === 1 && named[0] && !understanding.speciality) return quote(named[0]);
-        if (understanding.intent === 'services') {
-          if (offers.length === 0) return undefined;
-          return { reply: wording.services[language](offers.map((entry) => `${entry.title}${entry.pricePaise === undefined ? '' : `: ${formatRupees(entry.pricePaise)}`}`).join('\n')) };
+        const named = understanding.speciality ? [] : bestMatches(offers, words);
+        if (named.length === 1 && named[0]) return quote(named[0]);
+        if (understanding.intent === 'services' || named.length > 1 || (!understanding.speciality && (mentionsTests(words) || CERTAIN_TESTS.some((word) => words.has(word))))) {
+          const listed = named.length > 0 ? named : offers;
+          if (listed.length === 0 || (named.length === 0 && CERTAIN_TESTS.some((word) => words.has(word)))) return undefined;
+          return { reply: wording.services[language](listOf(listed)), quotes: { knowledgeIds: listed.map((entry) => entry.id) } };
         }
         const matching = doctors.filter((item) => (understanding.doctorId ? item.id === understanding.doctorId : !understanding.speciality || item.speciality === understanding.speciality));
         if (matching.length === 0) return undefined;
@@ -38,22 +52,34 @@ export const frontDesk: Specialist = {
       }
       case 'insurance': {
         const insurers = await tools.use('lookupKnowledge', { kinds: ['insurance'] });
-        const named = insurers.find((entry) => isNamed(entry.title));
+        const [named] = bestMatches(insurers, words);
         if (named) return quote(named);
         return insurers.length === 0 ? undefined : { reply: wording.insurers[language](insurers.map((entry) => entry.title).join('\n')) };
       }
       case 'location': {
-        const parking = (await tools.use('lookupKnowledge', { kinds: ['faq'] })).find((entry) => isNamed(entry.title));
+        const [parking] = bestMatches(await tools.use('lookupKnowledge', { kinds: ['faq'] }), words);
         if (parking) return quote(parking);
+        // Without an entry about it, the address would not answer the question.
+        if (words.has('parking')) return undefined;
         const clinic = await tools.use('lookupClinic', {});
         return { reply: wording.address[language](clinic.name, clinic.address) };
       }
       case 'timings': {
+        const day = understanding.window?.from;
+        const weekday = day && toIst(day).weekday;
+        const asked = doctors.filter((item) => (understanding.doctorId ? item.id === understanding.doctorId : understanding.speciality ? item.speciality === understanding.speciality : DOCTOR_WORDS.some((word) => words.has(word))));
+        if (asked.length > 0 && asked.length <= MAX_DOCTORS_LISTED) {
+          const none = wording.notAvailable[language]();
+          const blocks = asked.map((item) => {
+            const isAway = day !== undefined && item.leaveDays.includes(istDateKey(day));
+            const times = isAway ? [] : item.sessions.map(({ weekday: sessionDay, hours }) => ({ weekday: sessionDay, ...hours }));
+            return wording.hours[language](item.name, hoursText(times, language, now, none, weekday));
+          });
+          return { reply: blocks.join('\n\n') };
+        }
         const clinic = await tools.use('lookupClinic', {});
-        const dayName = new Intl.DateTimeFormat(language === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'long', timeZone: 'Asia/Kolkata' });
-        const todayIndex = new Date(now.getTime() + 5.5 * HOUR_MS).getUTCDay();
-        const hours = clinic.hours.map((item) => `${dayName.format(istDayAt(now, item.weekday - todayIndex, 12))}: ${item.open} - ${item.close}`);
-        return { reply: wording.hours[language](clinic.name, hours.join('\n')) };
+        const times = clinic.hours.map((item) => ({ weekday: item.weekday, start: item.open, end: item.close }));
+        return { reply: wording.hours[language](clinic.name, hoursText(times, language, now, wording.closed[language](), weekday)) };
       }
       default:
         return undefined;

@@ -31,7 +31,7 @@ export interface SendOptions {
   template?: TemplateUse;
   clinical?: boolean;
   /** Records quoted word for word. The text is read from the store here, so an agent cannot pass off its own words as a doctor's. */
-  quotes?: { knowledgeIds?: readonly string[]; carePlanIds?: readonly string[] };
+  quotes?: { knowledgeIds?: readonly string[]; carePlanIds?: readonly string[]; doctorIds?: readonly string[] };
   /** The question this message asks. It starts waiting for an answer once the message is sent. */
   asks?: Pending;
   /** A friendly line written by the AI. It is left out unless every check passes, and the fixed text never changes. */
@@ -64,6 +64,7 @@ export class Outbox {
     const [template] = useTemplate ? await store.templates.list({ where: { name: options.template?.name, language: patient.language }, limit: 1 }) : [];
     const plans = await Promise.all((options.quotes?.carePlanIds ?? []).map((id) => store.carePlans.get(id)));
     const entries = await Promise.all((options.quotes?.knowledgeIds ?? []).map((id) => store.knowledge.get(id)));
+    const doctors = await Promise.all((options.quotes?.doctorIds ?? []).map((id) => store.doctors.get(id)));
     const isTrustedPhone = plans.length > 0 && patient.phoneVerifiedAt !== undefined && now.getTime() - Date.parse(patient.phoneVerifiedAt) < PHONE_TRUST_MS;
     const outgoing: OutgoingMessage = { source: 'template', purpose: 'care', ...draft, format: useTemplate ? 'whatsapp_template' : 'free_form' };
 
@@ -79,7 +80,7 @@ export class Outbox {
       identityVerified: (conversation.identityVerifiedUntil ?? '') > now.toISOString() || isTrustedPhone,
       templateApproved: template?.approval === 'approved',
       verbatim: plans.filter((plan) => plan?.patientId === patient.id).map((plan) => plan?.text ?? ''),
-      published: [thread.clinic.consentTexts.guardian[patient.language], ...entries.map((entry) => entry?.body ?? '')],
+      published: [thread.clinic.consentTexts.guardian[patient.language], ...entries.flatMap((entry) => (entry ? [entry.body, entry.title] : [])), ...doctors.map((doctor) => doctor?.speciality ?? '')],
     };
     const verdict = checkOutgoing(outgoing, context);
     const isHeld = setting?.autonomy === 'draft_only' || (setting?.autonomy === 'auto_safe' && options.isPersonal === true);

@@ -1,13 +1,19 @@
-import { fromIst, istDayAt, toIst, type Doctor } from '@carecrew/core';
+import { fromIst, istDayAt, toIst, type Doctor, type Language } from '@carecrew/core';
 import { Concept, tokenize } from '@carecrew/safety';
 
 export const INTENTS = [
   'stop',
   'waitlist',
+  'language',
+  'person',
+  'policy',
   'cancel',
   'reschedule',
   'discount',
+  'prepare',
   'report',
+  'my_visit',
+  'contact',
   'reminder',
   'claim',
   'payment',
@@ -21,6 +27,8 @@ export const INTENTS = [
   'no',
   'thanks',
   'greeting',
+  /** "Bye", or "ok" when nothing was asked. */
+  'noted',
 ] as const;
 export type Intent = (typeof INTENTS)[number];
 
@@ -32,6 +40,8 @@ export interface Understanding {
   window?: { from: Date; until: Date; exact: boolean };
   /** The patient is booking for their own child. */
   forChild?: boolean;
+  /** The language the patient asked for. */
+  language?: Language;
   /** A bare number, such as a choice from a list or a rating. */
   choice?: number;
 }
@@ -42,23 +52,35 @@ const c = (...phrases: string[]) => new Concept(...phrases);
 const intents: readonly (readonly [Intent, Concept])[] = [
   ['stop', c('stop|unsubscribe', 'message|messages mat|band', 'स्टॉप', 'मैसेज मत|बंद')],
   ['waitlist', c('waitlist|waitinglist', 'waiting|wait list', 'वेटलिस्ट')],
-  ['cancel', c('cancel*|radd', 'nahi|nhi aa|aaunga|aaungi|paunga|paungi', 'cant|cannot come|make', 'कैंसिल|रद्द')],
+  ['language', c('in hindi|english|hinglish', 'hindi|english mein|me|please', 'हिंदी|अंग्रेजी में')],
+  ['person', c('talk|speak to', 'baat karni|karna|karo|karwa|karwao|karao|kare|karein', 'call me', 'mujhe|hame|humein call|phone karo|kare|karein|kijiye', 'receptionist|human|representative', 'बात करनी|करना|करो|कराओ|करें')],
+  ['policy', c('policy|policies|rules', 'cancel*|refund* charge|charges|fee|fees', 'cancel karne|karna par|pe')],
+  ['cancel', c('cancel|cancle|cancell|radd', 'cancelation karna|karni|chahiye|please', 'nahi|nhi aa|aaunga|aaungi|paunga|paungi', 'cant|cannot come|make', 'कैंसिल|रद्द')],
   ['reschedule', c('reschedul*|postpone|prepone', 'time|date|appointment|slot badal*|change|shift', 'change|shift appointment|time|slot|date', 'ki jagah', 'समय बदल*', 'रीशेड्यूल')],
   ['discount', c('discount*|concession|waive*|waiver|refund*|chhoot', 'fees|fee|bill|kuch kam', 'छूट')],
+  ['prepare', c('to|i|we bring|carry', 'kya|saath|documents|papers lana|laana|laye|leke|lekar', 'documents|papers chahiye|needed|required', 'visit ke liye kya|documents', 'fasting', 'khali pet', 'क्या|साथ लाना|लेकर', 'खाली पेट')],
   ['report', c('report*|result|results|रिपोर्ट')],
+  ['my_visit', c('when is|was my appointment|booking|visit|slot', 'my next appointment|visit|booking', 'my appointment|booking|visit time|date|when|timing|details|token', 'my appointment|booking|visit status|confirmed|cancelled', 'is my appointment|booking|visit', 'mera|meri|mere appointment|booking|visit|token kab|kitne|kis|kya|confirm', 'appointment|booking|visit kab|confirm|pakka hai|h|hain|tha|hua', 'token number|no|kya|kitna|kitne', 'do i have', 'मेरा|मेरी अपॉइंटमेंट कब|कितने|किस', 'अपॉइंटमेंट कब है')],
+  ['contact', c('phone|mobile|contact|telephone|helpline|reception|clinic number|no', 'number do|dijiye|please|bhejo|kya|send|batao', 'clinic|reception|doctor|hospital|lab ka|ki number|no', 'फोन|क्लिनिक|का नंबर')],
   ['reminder', c('reminder|reminders|रिमाइंडर')],
   ['claim', c('claim|क्लेम')],
   ['payment', c('payment*|pay|paid|upi|gpay|paytm|bill|invoice|receipt|due|dues|bakaya|भुगतान|पेमेंट|बिल')],
   ['fees', c('fee|fees|charge|charges|price|prices|rate|rates|cost|kharcha|फीस|रेट|कीमत|खर्चा')],
   ['insurance', c('insurance|cashless|tpa|mediclaim|बीमा|इंश्योरेंस')],
-  ['location', c('address|location|map|maps|directions|parking|kahan|kidhar|पता|कहां')],
+  ['location', c('address|location|map|maps|directions|parking|kahan|kidhar|reach|route|rasta|पता|कहां|पार्किंग|एड्रेस|लोकेशन', 'where is|are', 'how to|do come|get', 'kaise aana|aaye|aaun|jana|pahunche|pahunchu|pahunchein')],
+  // Both would otherwise look like a wish to book a time.
+  ['book', c('kaun|kaunse|konse|which|what doctor|doctors', 'kaun se doctor', 'doctor|doctors list', 'list of doctors')],
+  ['timings', c('what time do|does|is', 'kab|aaj|kal|kitne aayenge|ayenge|baithenge|milenge|khulta|khulte', 'doctor|dr aayenge|ayenge|baithenge|milenge|aate|baithte|hai|hain', 'डॉक्टर मिलेंगे|आएंगे|बैठेंगे|आते|हैं|है')],
   ['book', c('book|booking|appointment*|apointment*|appoint|slot|slots|milna|milne|dikhana|dikhane|consult', 'see dr|doctor|the|a', 'time chahiye|do|de', 'अपॉइंटमेंट|बुक|मिलना|दिखाना')],
-  ['timings', c('timing|timings|open|closed|close|khula|khulta|khuli|available|baithte|baithti|sunday|hours', 'kitne|kab baje|tak|aate|aati', 'बैठते|खुला|समय', 'कितने बजे')],
-  ['services', c('service|services|test|tests|checkup|xray|ultrasound|ecg|package|packages|vaccination|vaccine|टेस्ट|जांच')],
-  ['yes', c('yes|haan|han|haa|ji|ok|okay|confirm|theek|thik|sure|done|हां|जी|ठीक')],
+  ['timings', c('timing|timings|open|closed|close|khula|khulta|khuli|available|baithte|baithti|sunday|hours', 'kitne|kab baje|tak|aate|aati', 'बैठते|खुला|खुलता|खुलते|समय|टाइमिंग', 'कितने बजे')],
+  ['services', c('service|services|test|tests|checkup|xray|ultrasound|sonography|ecg|package|packages|vaccination|vaccine|sample|samples|collection|profile|scan|mri|टेस्ट|जांच|पैकेज|अल्ट्रासाउंड|एक्सरे|ईसीजी|सैंपल', 'check up')],
+  ['yes', c('yes|yeah|yep|haan|han|haa|ok|okay|accha|acha|confirm|theek|thik|sure|done|great|perfect|हां|ठीक|अच्छा')],
   ['no', c('no|nahi|nahin|nhi|na|नहीं')],
-  ['thanks', c('thanks|thank|shukriya|dhanyavad|धन्यवाद|शुक्रिया')],
-  ['greeting', c('hi|hello|hey|namaste|namaskar|start|नमस्ते', 'good morning|afternoon|evening')],
+  ['thanks', c('thanks|thank|thankyou|thanku|thnx|thx|ty|shukriya|dhanyavad|dhanyawad|धन्यवाद|शुक्रिया')],
+  ['greeting', c('hi|hello|hey|namaste|namaskar|start|नमस्ते|नमस्कार', 'good morning|afternoon|evening|day')],
+  ['noted', c('bye|goodbye|alvida|noted|बाय', 'good night')],
+  // Polite in "namaste ji" and "nahi ji", and a yes on its own.
+  ['yes', c('ji|जी')],
 ];
 
 const ownChild = c(
@@ -186,13 +208,21 @@ function findWindow(text: string, tokens: readonly string[], now: Date): Underst
   return { from: istDayAt(now, offset + shift, part?.[1] ?? 0), until: istDayAt(until, shift, part?.[2] ?? 0), exact: false };
 }
 
-/** Works out what a patient is asking for, using rules only. */
-export function understand(text: string, now: Date, doctors: readonly Doctor[]): Understanding {
+const languages: readonly (readonly [Language, Concept])[] = [['hi', c('hindi|हिंदी')], ['hinglish', c('hinglish')], ['en', c('english|अंग्रेजी')]];
+const [saysYes, saysNo] = (['yes', 'no'] as const).map((name) => intents.find(([intent]) => intent === name)?.[1]);
+const contains = (tokens: readonly string[], name: string) => ` ${tokens.join(' ')} `.includes(` ${tokenize(name).join(' ')} `);
+
+/** Works out what a patient is asking for, using rules only. `insurers` are the ones the clinic has written about. */
+export function understand(text: string, now: Date, doctors: readonly Doctor[], insurers: readonly string[] = []): Understanding {
   const tokens = tokenize(text);
   const doctor = doctors.find((item) => tokenize(item.name).some((word) => word.length > 2 && tokens.includes(word)));
-  const speciality = doctor?.speciality ?? specialities.find(([, concept]) => has(concept, tokens))?.[0];
+  const speciality = doctor?.speciality ?? specialities.find(([, concept]) => has(concept, tokens))?.[0] ?? doctors.find((item) => contains(tokens, item.speciality))?.speciality;
   const window = findWindow(text, tokens, now);
-  const intent = intents.find(([, concept]) => has(concept, tokens))?.[0];
+  const found = intents.find(([, concept]) => has(concept, tokens))?.[0] ?? (insurers.some((name) => contains(tokens, name)) ? 'insurance' : undefined);
+  // "Theek hai, nahi" could mean either, so a person decides.
+  const isBoth = (found === 'yes' || found === 'no') && saysYes?.isIn(tokens) && saysNo?.isIn(tokens);
+  const intent = isBoth ? undefined : found;
   const choice = tokens.length === 1 && /^\d{1,2}$/.test(tokens[0] ?? '') ? Number(tokens[0]) : undefined;
-  return { intent: intent ?? (speciality ? 'book' : undefined), doctorId: doctor?.id, speciality, window, choice, forChild: has(ownChild, tokens) || undefined };
+  const language = intent === 'language' ? languages.find(([, concept]) => has(concept, tokens))?.[0] : undefined;
+  return { language, intent: intent ?? (speciality ? 'book' : undefined), doctorId: doctor?.id, speciality, window, choice, forChild: has(ownChild, tokens) || undefined };
 }

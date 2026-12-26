@@ -38,6 +38,21 @@ const INTENT_CASES: [string, Intent][] = [
   ['nahi', 'no'],
   ['namaste', 'greeting'],
   ['thank you', 'thanks'],
+  ['nahi ji', 'no'],
+  ['namaste ji', 'greeting'],
+  ['good night', 'noted'],
+  ['when is my appointment', 'my_visit'],
+  ['token number kya hai', 'my_visit'],
+  ['doctor ka appointment kab milega', 'book'],
+  ['my appointment time change karna hai', 'reschedule'],
+  ['where is my report', 'report'],
+  ['Where is the clinic?', 'location'],
+  ['What time do you close?', 'timings'],
+  ['kaun kaun se doctor hain', 'book'],
+  ['documents kya lana hai', 'prepare'],
+  ['cancellation charges', 'policy'],
+  ['doctor se baat karni hai', 'person'],
+  ['clinic ka number', 'contact'],
 ];
 
 const WINDOW_CASES: [string, string, string][] = [
@@ -77,6 +92,10 @@ describe('understand', () => {
   it.each(TIME_CASES)('"%s" starts at %s', (text, from) => {
     const { window } = read(text);
     expect([show(window?.from), window?.exact]).toEqual([from, true]);
+  });
+
+  it.each(['theek hai, nahi', 'why was my appointment cancelled'])('does not guess what "%s" means', (text) => {
+    expect(['yes', 'no', 'cancel']).not.toContain(read(text).intent);
   });
 
   it('finds the doctor or the speciality', () => {

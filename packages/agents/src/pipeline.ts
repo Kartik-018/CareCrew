@@ -53,7 +53,9 @@ const PROGRESS: Readonly<Record<Message['status'], number>> = { received: 0, que
 const FILE_NAMES: Readonly<Record<MediaKind, string>> = { audio: 'a voice message', image: 'a photo', video: 'a video', document: 'a document', location: 'a location', contact: 'a contact', other: 'something' };
 const URGENCY = { none: 0, gentle: 1, emergency: 2 } as const;
 /** Replies to these are friendly already. */
-const FRIENDLY_REPLIES: readonly (Intent | undefined)[] = ['greeting', 'thanks', 'yes', 'no'];
+const FRIENDLY_REPLIES: readonly (Intent | undefined)[] = ['greeting', 'thanks', 'noted', 'language', 'person', 'yes', 'no'];
+/** What "yes" means after a message that the clinic started. */
+const YES_AFTER: Readonly<Record<string, Intent>> = { report_ready: 'report', care_notice: 'reminder', follow_up_due: 'book', missed_visit: 'book', visit_cancelled: 'book' };
 
 interface SpecialistOptions {
   answer?: Answer;
@@ -132,7 +134,8 @@ export class Pipeline {
       const screen = screenMessage(message.text);
       if (screen.level !== 'none' && !alert) await this.#raiseAlert(thread, message, screen.level, screen.categories, 'rules');
       if (screen.level !== 'emergency' && alert?.level !== 'emergency' && !task) {
-        const triage = triageMessage(message.text, await this.#knownNames(thread));
+        const { names, offers } = await this.#clinicWords(thread);
+        const triage = triageMessage(message.text, names, offers);
         if (triage.route === 'clinical') await this.#handOff(thread, message, 'clinical', triage, false);
         else await this.#askFrontDesk(thread, 'CareCrew was interrupted while it worked on this message. Please check whether it was answered', id);
       }
@@ -191,7 +194,8 @@ export class Pipeline {
     const reply = wording.cannotOpen[patient.language]();
     const [last] = await store.messages.list({ where: { conversationId: conversation.id, direction: 'outbound' }, orderBy: 'sentAt', descending: true, limit: 1 });
     const isAnswered = last?.text === reply && this.#services.clock.now().getTime() - Date.parse(last.sentAt) < SAME_ANSWER_MS;
-    const triage = triageMessage(message.text, await this.#knownNames(thread));
+    const { names, offers } = await this.#clinicWords(thread);
+    const triage = triageMessage(message.text, names, offers);
     if (message.text && triage.route === 'clinical') await this.#handOff(thread, message, 'clinical', triage, false);
     else if (!isAnswered) await this.#askFrontDesk(thread, `The patient sent ${FILE_NAMES[media]}, which CareCrew cannot open. Please call them if they do not write`, message.id);
     if (!isAnswered && !conversation.agentsPausedAt && !patient.optedOutAt) await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text: reply }, { input: message.text });
@@ -252,11 +256,13 @@ export class Pipeline {
   async #answer(thread: Thread, message: Message, reading: Reading | undefined): Promise<void> {
     const { text } = message;
     const doctors = (await thread.store.doctors.list()).filter((doctor) => doctor.active);
-    const byRules = understand(text, this.#services.clock.now(), doctors);
+    const { names, offers, insurers } = await this.#clinicWords(thread);
+    const byRules = understand(text, this.#services.clock.now(), doctors, insurers);
     const isUnclear = byRules.intent === undefined || byRules.intent === 'greeting';
     const understanding = { ...byRules, intent: (isUnclear ? reading?.intent : undefined) ?? byRules.intent, speciality: byRules.speciality ?? reading?.speciality };
-    const triage = triageMessage(text, await this.#knownNames(thread));
+    const triage = triageMessage(text, names, offers);
     if (reading?.medical) triage.route = 'clinical';
+    else await this.#completeAnswer(thread, understanding, triage);
 
     if (byRules.intent === 'stop' && triage.route === 'automatic') return this.#stop(thread, message);
     if (thread.patient.optedOutAt) {
@@ -265,6 +271,7 @@ export class Pipeline {
       await this.#recordCareConsent(thread, text);
     }
     if (thread.conversation.agentsPausedAt) return this.#handOff(thread, message, 'front_desk', triage, false);
+    if (understanding.language && triage.route === 'automatic') thread.patient = await thread.store.patients.update(thread.patient.id, { language: understanding.language, updatedAt: this.#now() });
 
     const answer = this.#answerIn(thread, text, triage, understanding);
     if (await this.#needsGuardian(thread, answer)) {
@@ -382,9 +389,32 @@ export class Pipeline {
     await store.consents.insert({ ...this.#stamp(patient.clinicId), patientId: patient.id, purpose: 'care', granted: true, channel: 'whatsapp', text, recordedAt: this.#now() });
   }
 
-  async #knownNames({ store, clinic, patient }: Thread): Promise<string[]> {
+  /** The names a message may contain, and the names of the clinic's departments, tests and packages. */
+  async #clinicWords({ store, clinic, patient }: Thread): Promise<{ names: string[]; offers: string[]; insurers: string[] }> {
     const [doctors, knowledge] = await Promise.all([store.doctors.list(), store.knowledge.list()]);
-    return [clinic.name, patient.name, ...doctors.map((doctor) => doctor.name), ...knowledge.filter((entry) => entry.kind === 'insurance').map((entry) => entry.title)];
+    const titles = (kinds: readonly string[]) => knowledge.filter((entry) => kinds.includes(entry.kind)).map((entry) => entry.title);
+    const insurers = titles(['insurance']);
+    return { names: [clinic.name, patient.name, ...doctors.map((doctor) => doctor.name), ...insurers], offers: [...doctors.map((doctor) => doctor.speciality), ...titles(['service', 'package'])], insurers };
+  }
+
+  /** Reads a short answer such as "ok" or "Monday evening" together with what was said before it. */
+  async #completeAnswer({ store, conversation }: Thread, understanding: Understanding, triage: Triage): Promise<void> {
+    const { pending } = conversation;
+    const isPlain = triage.topics.length === 0 && triage.unexplained.length === 0;
+    const isOpen = pending !== undefined && pending.expiresAt > this.#now();
+    if (isOpen && (pending.kind === 'slot_choice' || pending.kind === 'which_doctor') && understanding.intent === undefined && understanding.window && isPlain) {
+      understanding.intent = 'book';
+      triage.route = 'automatic';
+      return;
+    }
+    if (pending !== undefined || triage.route !== 'automatic' || (understanding.intent !== 'yes' && understanding.intent !== 'no')) return;
+    const where = { conversationId: conversation.id };
+    const [last] = await store.messages.list({ where: { ...where, direction: 'outbound' }, orderBy: 'sentAt', descending: true, limit: 1 });
+    // A person who wrote last is waiting for this answer.
+    if (last?.author.kind === 'staff') return;
+    const runs = await store.agentRuns.list({ where, descending: true });
+    const trigger = runs.find((run) => run.output !== undefined && run.decision === 'send')?.trigger ?? '';
+    understanding.intent = (understanding.intent === 'yes' ? YES_AFTER[trigger] : undefined) ?? 'noted';
   }
 
   /** Reads the message as the answer to an open question. A new request, such as a booking, is not a comment. */
@@ -504,7 +534,7 @@ export class Pipeline {
   /** The Orchestrator: an answer goes to the agent that asked, and a new request to the agent that handles it. */
   #choose({ conversation: { pending }, patient }: Thread, understanding: Understanding, answer: Answer | undefined): Specialist | undefined {
     const isSlotAnswer = understanding.choice !== undefined || understanding.window?.exact === true || understanding.intent === 'yes' || understanding.intent === 'no';
-    if (pending && (answer || ((pending.kind === 'slot_choice' || pending.kind === 'waitlist_offer') && isSlotAnswer))) return ownerOf(pending);
+    if (pending && (answer || ((pending.kind === 'slot_choice' || pending.kind === 'which_doctor' || pending.kind === 'waitlist_offer') && isSlotAnswer))) return ownerOf(pending);
     return agentFor(patient.guardian ? { ...understanding, forChild: undefined } : understanding);
   }
 

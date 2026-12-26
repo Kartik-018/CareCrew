@@ -74,6 +74,11 @@ export const demoClinics: readonly DemoClinic[] = [
     ],
     knowledge: [
       { kind: 'service', title: 'Ultrasound', body: 'Ultrasound is by appointment, Monday to Saturday.', pricePaise: 120_000 },
+      { kind: 'service', title: 'Complete blood count (CBC)', body: 'No appointment is needed. Reports are ready the same evening.', pricePaise: 35_000 },
+      { kind: 'service', title: 'Thyroid profile', body: 'No appointment is needed. Reports are ready the next day.', pricePaise: 55_000 },
+      { kind: 'service', title: 'Blood sugar test', body: 'Please come between 7 am and 10 am. Reports are ready the same day.', pricePaise: 12_000 },
+      { kind: 'service', title: 'Vitamin D test', body: 'No appointment is needed. Reports are ready the next day.', pricePaise: 110_000 },
+      { kind: 'package', title: 'Full body check-up', body: '60 tests in one visit. Please book one day before.', pricePaise: 240_000 },
       { kind: 'service', title: 'Home sample collection', body: 'Home collection is available from 7 am to 11 am. Please book one day before.', pricePaise: 10_000 },
       { kind: 'preparation', title: 'Fasting tests', body: 'Follow the instructions printed on your test request. Call us if you are unsure.' },
     ],

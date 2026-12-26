@@ -5,7 +5,7 @@ export type ClinicalTopic = 'symptom' | 'medicine' | 'result' | 'treatment';
 
 const c = (...phrases: string[]) => new Concept(...phrases);
 
-const meaning = c('mean|means|meaning|matlab|explain|samjha*|interpret*|worry|problem|chinta|मतलब|समझा*|चिंता');
+const meaning = c('mean|means|meaning|matlab|explain|samjha*|interpret*|worry|problem|chinta|मतलब|समझा*|चिंता', 'kuch|koi|sab|anything|something galat|wrong|gadbad|garbar', 'कुछ|कोई गलत|गड़बड़');
 const measurement = c(Array.from({ length: 400 }, (_, index) => String(index + 1)).join('|'));
 const measured = c('sugar|glucose|bp|hb|haemoglobin|hemoglobin|cholesterol|creatinine|tsh|hba1c|platelet*|spo2|uric|शुगर|बीपी|हीमोग्लोबिन');
 const treatment = c(
@@ -30,8 +30,10 @@ const administrative = c(
 );
 
 /** Finds medical questions that only a doctor or nurse may answer. */
-export function clinicalTopics(text: string): ClinicalTopic[] {
-  const tokens = tokenize(text);
+export const clinicalTopics = (text: string): ClinicalTopic[] => topicsIn(tokenize(text));
+
+export function topicsIn(words: readonly string[]): ClinicalTopic[] {
+  const tokens = [...words];
   for (const { start } of administrative.find(tokens)) tokens[start] = '_';
 
   const topics: ClinicalTopic[] = [];

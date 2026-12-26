@@ -211,3 +211,15 @@ Every service switches with `.env` alone, and each one works without the others.
 - **A backup never crosses between the demo and a real clinic**, in either direction (decision 32).
 - **A `pglite:` folder now has the same lock as the demo file**, because two programs writing to it would damage it.
 - **A wrong `ENCRYPTION_KEY` has its own message.** It is the mistake most likely to look like lost data.
+
+## 37. Everyday questions, and names that hold a health word
+
+About 100 ordinary messages were sent to the demo clinics with the rules alone. Too many went to staff, such as "Good morning", "When is my appointment?" and "Where is the clinic?". They are answered now, and the list is a test (`packages/agents/test/everyday-questions.test.ts`).
+
+- **The clinic's own names count as known words**: departments such as "General Medicine", and tests and packages such as "Thyroid test". They are hidden only when nothing else in the message is unclear, medical, a judgement or a value. "Thyroid test price" gets the price. "My thyroid test is high", "thyroid" alone and "give me general medicine" still go to a doctor.
+- **The Supervisor lets a department or a test name through only in a message that quotes the clinic's record of it.** Before, it stopped our own list of doctors, because "General Medicine" holds the word "medicine".
+- **"Yes" and "ok" answer whoever wrote last.** After a message from staff they go to staff. After "Your report is ready" they ask for the report. Otherwise they need no answer from a person.
+- **"Yes" and "no" in one message are never guessed.** A person reads it.
+- **A question about cancelling never cancels.** "Is my appointment cancelled?" and "cancellation charges" are questions.
+- **A test the clinic has not written about goes to staff**, because a list of other tests would not answer the question.
+- **The past week in the demo is played through the real agents** when the demo starts, so its figures, chats and logs are genuine.

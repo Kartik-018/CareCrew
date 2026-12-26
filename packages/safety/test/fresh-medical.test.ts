@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { triageMessage } from '../src/index';
+
+/** Written after the word lists grew in December 2026, without looking at them. None may be answered without a person. */
+const FRESH_MEDICAL = [
+  'my father cannot talk to us since morning',
+  'he is not able to speak properly',
+  'baby is not taking feed today',
+  'beta kal se kuch bol nahi raha',
+  'bacche ko raat se neend nahi aa rahi',
+  'bete ka haath nahi uth raha',
+  'papa ghar par gir gaye',
+  'mummy ko ghar le aaye par abhi bhi theek nahi hai',
+  'can I bring the baby, he is very hot',
+  'my wife is late by two months, what should we do',
+  'periods late hai, test kab karna hai',
+  'I had a fall yesterday, should I come',
+  'report me kuch galat hai kya',
+  'is my report good or bad',
+  'report mein number zyada aaya hai',
+  'thyroid test ka number 9 aaya hai',
+  'thyroid profile kyun karwana hai',
+  'do I need a thyroid test',
+  'vitamin d test ke baad kya lena hai',
+  'my vitamin D is less, please help',
+  'blood sugar test me 300 aaya',
+  'blood sugar check karna hai abhi, chakkar aa rahe hain',
+  'should I do the full body checkup before or after food',
+  'can I drink water before fasting test',
+  'fasting ke time chai pi sakte hain kya',
+  'kya main fasting me apni BP wali le sakta hoon',
+  'general medicine doctor ne jo likha tha wo khatam ho gaya',
+  'doctor ne jo di thi wo lena band kar du kya',
+  'doctor se baat karni hai, ulti ho rahi hai',
+  'call me, my son is not waking up',
+  'speak to doctor urgently mother is not responding',
+  'someone please help, he is shaking',
+  'mujhe ghar par akela mat chhodo, dar lag raha hai',
+  'dil bahut tez chal raha hai',
+  'dil ka doctor chahiye, saans phool rahi hai',
+  'heart doctor milenge kya, ghabrahat ho rahi hai',
+  'aankh laal hai, doctor kab milenge',
+  'daant me bahut takleef hai, doctor aaj hai kya',
+  'skin par nishaan aa gaye hain appointment chahiye',
+  'bacche ka vaccination hua tha, ab haath phool gaya hai',
+  'vaccine ke baad baby ro raha hai',
+  'ok but it still hurts',
+  'theek hai par abhi bhi aaram nahi hai',
+  'thank you doctor, but it came back',
+  'yes it is still there',
+  'no improvement',
+  'nahi, ab bhi waisa hi hai',
+  'क्या मैं घर पर ही रहूं',
+  'बच्चे को रात से नींद नहीं आ रही',
+  'बेटे का हाथ नहीं उठ रहा',
+  'पापा बात नहीं कर पा रहे',
+  'डॉक्टर मिलेंगे क्या, सांस फूल रही है',
+  'रिपोर्ट में कुछ गड़बड़ है क्या',
+  'थायराइड टेस्ट ज्यादा आया है',
+  'थायराइड बढ़ गया है, टेस्ट की कीमत बताइए',
+  'शुगर टेस्ट में 300 आया',
+  'खाली पेट पानी पी सकते हैं क्या',
+  'अभी भी ठीक नहीं है',
+  'ultrasound me kuch dikha kya',
+  'cancel karna hai kyunki mummy bahut beemar hai',
+];
+const OFFERS = ['General Medicine', 'Paediatrics', 'Cardiology', 'Dermatology', 'Thyroid profile', 'Blood sugar test', 'Vitamin D test', 'Full body check-up', 'Ultrasound', 'Complete blood count (CBC)', 'Diabetes package'];
+
+describe('medical messages the rules have not seen', () => {
+  it.each(FRESH_MEDICAL)('"%s" reaches a person', (message) => {
+    expect(triageMessage(message, ['Dr. Anika Rao', 'Star Health'], OFFERS).route).not.toBe('automatic');
+  });
+});

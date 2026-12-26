@@ -1,5 +1,6 @@
 import { DAY_MS } from '@carecrew/core';
 import { wording } from '../wording';
+import { bestMatches, quote, wordsIn } from './match';
 import { inMs, isOpen, type AgentInput, type AgentResult, type Specialist } from './types';
 
 const CHILD_DETAILS_VALID_MS = DAY_MS;
@@ -13,7 +14,7 @@ export async function askGuardian({ tools, language, clinic }: Pick<AgentInput, 
 /** Collects what is needed before a visit: the child's details, a guardian's agreement and the registration form. */
 export const preVisit: Specialist = {
   id: 'pre_visit',
-  intents: [],
+  intents: ['prepare'],
   asks: ['child_details', 'guardian_code'],
   async handle(input) {
     const { pending, answer, tools, language, now, understanding, doctors } = input;
@@ -28,6 +29,12 @@ export const preVisit: Specialist = {
       const child = await tools.use('registerChild', { name: answer.name, birthDate: answer.birthDate });
       if ('needsStaff' in child) return { needsStaff: 'The parent has their own record here. Please add the child and book for them' };
       return child.isMinor ? askGuardian(input, pending.doctorId) : { next: { intent: 'book', doctorId: pending.doctorId } };
+    }
+    if (understanding.intent === 'prepare') {
+      const words = wordsIn(input.text);
+      const entries = await tools.use('lookupKnowledge', { kinds: ['preparation'] });
+      const entry = bestMatches(entries, words)[0] ?? (words.has('fasting') || words.has('khali') ? undefined : entries.find((item) => /first visit/i.test(item.title)));
+      return entry && quote(entry);
     }
     if (!understanding.forChild) return undefined;
     const doctorId = understanding.doctorId ?? doctors.find((doctor) => doctor.speciality === (understanding.speciality ?? 'Paediatrics'))?.id;

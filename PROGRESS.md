@@ -116,6 +116,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Playwright tests for the first screens, run in CI
 - [x] Playwright tests for the phase 8 screens
 - [x] Playwright opens every page with the right role: phone, Hindi and dark, then desktop, English and light. It checks sideways scrolling, headings, WCAG 2 AA and errors (`E2E_PICTURES=folder` saves pictures)
+- [x] About 100 everyday questions get a correct answer from the rules alone (decision 37), and the demo has a busy past week
 - [x] Tasks for the front desk show in the inbox with their reason, and "Done" clears them without a message. Notes for staff are in Hindi too
 - [x] `README.md`, `SAFETY.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `.env.example`
 - [ ] Fresh-clone test

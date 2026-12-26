@@ -211,6 +211,6 @@ describe('pipeline rules', () => {
     const { say } = await openClinic();
     expect((await say('clinic ka address bhejo'))[0]).toContain('1 Example Road');
     expect((await say('dermatologist ki fees kitni hai'))[0]).toMatch(/Anika Rao.*600/);
-    expect((await say('What are your timings on Sunday?'))[0]).toContain('Sunday: 09:00 - 20:00');
+    expect((await say('What are your timings on Sunday?'))[0]).toBe('Demo Clinic timings:\nSunday: 9:00 am - 8:00 pm');
   });
 });

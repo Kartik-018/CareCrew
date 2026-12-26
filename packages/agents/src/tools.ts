@@ -158,11 +158,11 @@ export const tools = {
 
   nextAppointment: tool({
     input: none,
-    output: z.object({ appointmentId: z.string(), doctorId: z.string(), startsAt: iso }).optional(),
+    output: z.object({ appointmentId: z.string(), doctorId: z.string(), startsAt: iso, token: z.number() }).optional(),
     async run(_input, context) {
       const visits = await context.store.appointments.list({ where: { patientId: context.patientId, status: 'booked' }, orderBy: 'startsAt' });
       const next = visits.find((visit) => visit.startsAt > nowOf(context));
-      return next && { appointmentId: next.id, doctorId: next.doctorId, startsAt: next.startsAt };
+      return next && { appointmentId: next.id, doctorId: next.doctorId, startsAt: next.startsAt, token: next.token };
     },
   }),
 
@@ -222,6 +222,7 @@ export const tools = {
     output: z.object({
       name: z.string(),
       address: z.string(),
+      phone: z.string(),
       hours: z.array(z.object({ weekday: z.number(), open: z.string(), close: z.string() })),
       reviewLink: z.string().optional(),
     }),

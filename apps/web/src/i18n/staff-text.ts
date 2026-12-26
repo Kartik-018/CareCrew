@@ -22,6 +22,7 @@ const HINDI: Readonly<Record<string, string>> = {
   'This agent asks before it sends private links or payment details': 'यह एजेंट निजी लिंक या भुगतान की जानकारी भेजने से पहले पूछता है',
 
   // Tasks for the front desk
+  'The patient would like to talk to a person. Please call or write to them': 'मरीज़ किसी से बात करना चाहते हैं। कृपया उन्हें फ़ोन करें या लिखें',
   'WhatsApp could not deliver a message. This number may not be on WhatsApp. Please call the patient': 'WhatsApp मैसेज नहीं पहुँचा सका। शायद यह नंबर WhatsApp पर नहीं है। कृपया मरीज़ को फ़ोन करें',
   'WhatsApp did not send a message, because the patient has not written in the last 24 hours. Please call them': 'WhatsApp ने मैसेज नहीं भेजा, क्योंकि मरीज़ ने पिछले 24 घंटे में नहीं लिखा है। कृपया फ़ोन करें',
   'This patient does not accept messages from the clinic on WhatsApp. Please call them if it is important': 'यह मरीज़ WhatsApp पर क्लिनिक के मैसेज नहीं लेता। ज़रूरी हो तो फ़ोन करें',

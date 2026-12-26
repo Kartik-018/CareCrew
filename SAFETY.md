@@ -46,11 +46,13 @@ All of these messages now pass as permanent tests. The first-run numbers are the
 A second check, `triageMessage`, decides who answers a message that is not an emergency. **The default is a person.** A message is answered automatically only when both are true:
 
 - It asks for something the front office does, such as a booking, a price or a report status.
-- It contains no word the system does not know. An earlier version allowed one unknown word, and a test about bleeding that would not stop got through.
+- It contains no word the system does not know. The names of the clinic's own departments and tests, such as "General Medicine" or "Thyroid test", count as known only when nothing else in the message is unclear, medical, a judgement or a value (decision 37). An earlier version allowed one unknown word, and a test about bleeding that would not stop got through.
 
 This default exists because lists of medical words are not enough. On 12 fresh medical messages, such as "my knee makes a clicking sound when I climb stairs", the word lists caught none on their first run. With the default in place, all 12 reach a person. A permanent test also checks that every emergency message in the test files would still reach a person if the emergency rules had missed it.
 
-The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered automatically on the first run and 5 went to staff. The word lists have been extended since then.
+The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered automatically on the first run and 5 went to staff. The word lists have been extended since then, so that about 100 everyday questions are answered.
+
+Longer lists could let a medical message through, so 60 new ones were written afterwards. 59 reached a person on the first run. "Report me kuch galat hai kya" (is something wrong in the report?) did not, and now does. All 60 are a permanent test.
 
 ## Outgoing messages
 

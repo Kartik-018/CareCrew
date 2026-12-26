@@ -422,14 +422,15 @@ describe('bills, care plans and feedback', () => {
 
   it('lets only a doctor write a care plan, for their own patients', async () => {
     const { desk, clinic, clock } = office;
-    const [visit] = await clinic.appointments.list({ where: { doctorId: 'demo-dr-rao' } });
+    const ofDoctor = await clinic.appointments.list({ where: { doctorId: 'demo-dr-rao' } });
+    const [visit] = ofDoctor;
     const plan = { patientId: visit!.patientId, kind: 'care_reminder' as const, text: 'Apply the cream at night.', dueAt: new Date(clock.now().getTime() + HOUR_MS).toISOString() };
     await expect(desk(CareDesk, 'nurse').add(plan)).rejects.toThrow(AccessDenied);
     await desk(CareDesk, 'doctor', 'demo-dr-rao').add(plan);
     expect(JSON.stringify(await desk(CareDesk, 'receptionist').list())).not.toContain('Apply the cream');
     expect(JSON.stringify(await desk(CareDesk, 'nurse').list())).toContain('Apply the cream');
     const others = await clinic.appointments.list({ where: { doctorId: 'demo-dr-iyer' } });
-    const stranger = others.find((item) => item.patientId !== visit!.patientId)!;
+    const stranger = others.find((item) => ofDoctor.every(({ patientId }) => patientId !== item.patientId))!;
     await expect(desk(CareDesk, 'doctor', 'demo-dr-rao').add({ ...plan, patientId: stranger.patientId })).rejects.toThrow(/not yours/);
   });
 

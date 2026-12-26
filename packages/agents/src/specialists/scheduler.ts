@@ -5,6 +5,7 @@ import { inMs, isOpen, type AgentInput, type AgentResult, type Specialist } from
 const CHOICES = 3;
 const SEARCH_DAYS = 7;
 const CHOICE_VALID_MS = 2 * HOUR_MS;
+const DOCTOR_CHOICE_VALID_MS = DAY_MS;
 type SlotChoice = Extract<Pending, { kind: 'slot_choice' }>;
 
 async function offerSlots(input: AgentInput, doctor: Doctor, replacesAppointmentId?: string, prefix = ''): Promise<AgentResult> {
@@ -32,6 +33,33 @@ async function offerSlots(input: AgentInput, doctor: Doctor, replacesAppointment
   };
 }
 
+/** Lists the doctors, and remembers a day or time the patient has already asked for. */
+function askDoctor({ understanding: { window }, doctors, language, now }: AgentInput): AgentResult {
+  const doctorIds = doctors.map((doctor) => doctor.id);
+  return {
+    reply: wording.askSpeciality[language](doctors.map((doctor, index) => `${index + 1}. ${doctor.name} (${doctor.speciality})`).join('\n')),
+    quotes: { doctorIds },
+    pending: { kind: 'which_doctor', doctorIds, asked: window && { from: window.from.toISOString(), until: window.until.toISOString(), exact: window.exact }, expiresAt: inMs(now, DOCTOR_CHOICE_VALID_MS) },
+  };
+}
+
+const offerToBook = ({ language, now }: AgentInput): AgentResult => ({
+  reply: wording.noAppointment[language](),
+  pending: { kind: 'which_doctor', doctorIds: [], expiresAt: inMs(now, DOCTOR_CHOICE_VALID_MS) },
+});
+
+/** The answer to "Which doctor would you like to see?" or "Would you like to book one?" */
+async function chooseDoctor(input: AgentInput, { doctorIds, asked }: Extract<Pending, { kind: 'which_doctor' }>): Promise<AgentResult | undefined> {
+  const { understanding, doctors, language, now } = input;
+  if (understanding.intent === 'no') return { reply: wording.noted[language]() };
+  const id = understanding.choice === undefined ? understanding.doctorId : doctorIds[understanding.choice - 1];
+  const doctor = doctors.find((item) => (id ? item.id === id : item.speciality === understanding.speciality));
+  const window = understanding.window ?? (asked && asked.until > now.toISOString() ? { from: new Date(asked.from), until: new Date(asked.until), exact: asked.exact } : undefined);
+  const next = { ...input, understanding: { ...understanding, window } };
+  if (doctor) return offerSlots(next, doctor);
+  return understanding.intent === 'yes' || understanding.choice !== undefined ? askDoctor(next) : undefined;
+}
+
 async function book(input: AgentInput, doctorId: string, startsAt: string, replaces?: string): Promise<AgentResult | undefined> {
   const { tools, language, doctors } = input;
   const doctor = doctors.find((item) => item.id === doctorId);
@@ -53,8 +81,8 @@ function chosenSlot({ understanding: { intent, choice, window } }: AgentInput, p
 
 export const scheduler: Specialist = {
   id: 'scheduler',
-  intents: ['book', 'reschedule', 'cancel', 'waitlist', 'yes', 'no'],
-  asks: ['slot_choice', 'waitlist_offer'],
+  intents: ['book', 'reschedule', 'cancel', 'waitlist', 'my_visit', 'yes', 'no'],
+  asks: ['slot_choice', 'which_doctor', 'waitlist_offer'],
   async handle(input) {
     const { understanding, tools, language, doctors, now } = input;
     const { intent } = understanding;
@@ -62,6 +90,24 @@ export const scheduler: Specialist = {
     if (pending?.kind === 'slot_choice') {
       const chosen = chosenSlot(input, pending);
       if (chosen) return book(input, pending.doctorId, chosen, pending.replacesAppointmentId);
+      if (intent === 'no') return { reply: wording.otherTime[language](), pending };
+      const isSameDoctor = understanding.speciality === undefined || doctors.find((item) => item.id === pending.doctorId)?.speciality === understanding.speciality;
+      // "Monday evening" after a list of times means another search with the same doctor.
+      const asksOtherTime = (intent === undefined || intent === 'book') && understanding.window !== undefined && isSameDoctor;
+      if (asksOtherTime || understanding.choice !== undefined) {
+        const doctor = doctors.find((item) => item.id === pending.doctorId);
+        const window = understanding.window ?? (pending.asked && { from: new Date(pending.asked.from), until: new Date(pending.asked.until), exact: false });
+        if (doctor) return offerSlots({ ...input, understanding: { window } }, doctor, pending.replacesAppointmentId);
+      }
+    }
+    if (pending?.kind === 'which_doctor' && (intent === 'yes' || intent === 'no' || intent === 'book' || understanding.choice !== undefined)) {
+      const result = await chooseDoctor(input, pending);
+      if (result) return result;
+    }
+    const late = input.pending?.kind === 'slot_choice' && !pending && (intent === 'yes' || understanding.choice !== undefined) ? input.pending : undefined;
+    if (late) {
+      const doctor = doctors.find((item) => item.id === late.doctorId);
+      return doctor && offerSlots({ ...input, understanding: {} }, doctor, late.replacesAppointmentId, `${wording.offerExpired[language]()}\n\n`);
     }
     if (pending?.kind === 'waitlist_offer' && (intent === 'yes' || intent === 'book' || intent === 'no')) {
       const accepted = intent !== 'no';
@@ -81,7 +127,11 @@ export const scheduler: Specialist = {
     }
 
     const current = intent === 'book' ? undefined : await tools.use('nextAppointment', {});
-    if (intent !== 'book' && !current) return { reply: wording.noAppointment[language]() };
+    if (intent !== 'book' && !current) return offerToBook(input);
+    if (intent === 'my_visit' && current) {
+      const name = doctors.find((item) => item.id === current.doctorId)?.name ?? '';
+      return { reply: wording.booked[language](name, formatTime(current.startsAt, language), String(current.token)) };
+    }
     if (intent === 'cancel' && current) {
       const cancelled = await tools.use('cancelAppointment', { appointmentId: current.appointmentId });
       const name = doctors.find((item) => item.id === cancelled.doctorId)?.name ?? '';
@@ -89,8 +139,9 @@ export const scheduler: Specialist = {
     }
     const named = current?.doctorId ?? understanding.doctorId;
     const doctorId = named ?? (understanding.speciality ? undefined : await tools.use('lastDoctor', {}));
-    const doctor = doctors.find((item) => (doctorId ? item.id === doctorId : item.speciality === understanding.speciality));
-    if (!doctor) return { reply: wording.askSpeciality[language](doctors.map((item) => `${item.name} (${item.speciality})`).join(', ')) };
+    const [only] = doctors.length === 1 && !understanding.speciality ? doctors : [];
+    const doctor = only ?? doctors.find((item) => (doctorId ? item.id === doctorId : item.speciality === understanding.speciality));
+    if (!doctor) return askDoctor(input);
     return offerSlots(input, doctor, current?.appointmentId);
   },
 };
