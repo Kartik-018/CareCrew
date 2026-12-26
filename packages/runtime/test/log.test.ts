@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logError, NotReadyError } from '../src/index';
+import { printErrorsShort } from '../src/log';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -16,6 +17,21 @@ describe('the error log', () => {
     logError('chest pain');
     expect(JSON.stringify(lines())).not.toMatch(/Ravi|1000900001|chest/);
     expect(lines()).toMatchObject([{ level: 'error', type: 'TypeError', place: expect.stringContaining('packages/runtime/test/log.test.ts') as string }, { type: 'unknown' }]);
+  });
+
+  it('shortens errors that other packages print, with the values of a failed query', () => {
+    const [error, warn] = [console.error, console.warn];
+    const print = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failed = new Error('Failed query: insert into patients\nparams: Ravi Demo,+911000900001', { cause: Object.assign(new Error('Key (phone)=(+911000900001) already exists'), { code: '23505' }) });
+    printErrorsShort();
+    console.error('⨯', failed);
+    console.warn(failed);
+    console.error('Ready');
+    [console.error, console.warn] = [error, warn];
+    const printed = print.mock.calls.map(([line]) => line as string);
+    expect(printed.join()).not.toMatch(/Ravi|1000900001/);
+    expect(printed).toEqual([expect.stringContaining('"code":"23505"'), expect.stringContaining('"code":"23505"'), 'Ready']);
   });
 
   it('keeps the text that tells the operator what to do', () => {

@@ -200,7 +200,7 @@ Every service switches with `.env` alone, and each one works without the others.
 - **`CLIENT_ADDRESS_HEADER` says where the visitor's address is.** On DigitalOcean the usual header holds the host's own address. With it, all visitors would share one limit, and one person's wrong passwords would lock everyone out.
 - **The health check says "late" when planned work is more than 10 minutes behind.** That is how a stopped worker is noticed. It does not count as a failure, because restarting the web app would not help.
 - **Wrong settings stop the app when it starts**, with a list of what to fix. The first patient never sees them.
-- **The log and the error reports never repeat an error's own text**, because it can contain what a patient wrote. They say what kind of error it was and where in the code. The exceptions are a few messages written for the person who runs CareCrew.
+- **The log and the error reports never repeat an error's own text**, because it can contain what a patient wrote. They say what kind of error it was and where in the code. The exceptions are a few messages written for the person who runs CareCrew. Next.js prints whole errors itself, and the error of a failed query holds the values that were being saved, so the web app shortens those too. The code of the database or network error is kept.
 - **WhatsApp is asked to keep messages in India.** `pnpm whatsapp:connect` does this before it registers the clinic's number, because WhatsApp does not allow it afterwards.
 
 ## 36. Set-up, doctor and moving a clinic

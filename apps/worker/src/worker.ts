@@ -31,6 +31,12 @@ async function main(): Promise<void> {
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void stop(signal).catch(logError));
 }
 
+// Node.js would print the whole error, which can hold patient data. The pause leaves time to tell the team's chat.
+process.on('uncaughtException', (error) => {
+  logError(error);
+  setTimeout(() => process.exit(1), 5_000);
+});
+
 main().catch((error: unknown) => {
   logError(error);
   process.exitCode = 1;
