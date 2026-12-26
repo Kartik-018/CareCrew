@@ -11,8 +11,8 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Next steps
 
-1. `README.md`, `PRIVACY.md`, and `SAFETY.md` and `ARCHITECTURE.md` brought up to date.
-2. Look at the error pages, then motion, accessibility, speed and more browser tests.
+1. Look at every screen once more, including the error pages.
+2. Motion, accessibility, speed and more browser tests.
 3. Fresh-clone test.
 
 Form actions for the staff screens are in `apps/web/src/server/desk-actions.ts` (daily work) and `setup-actions.ts` (agents, settings, privacy).
@@ -116,7 +116,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Playwright tests for the first screens, run in CI
 - [x] Playwright tests for the phase 8 screens
 - [ ] Playwright tests for every screen added later
-- [ ] `README.md`, `SAFETY.md`, `PRIVACY.md`, `.env.example`
+- [x] `README.md`, `SAFETY.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `.env.example`
 - [ ] Fresh-clone test
 
 ## Known issues and open questions
@@ -163,6 +163,6 @@ Run `corepack enable` once, then:
 
 To sign in to the demo, choose a role on the first page. The accounts are also `receptionist@demo-clinic.example` (or `nurse`, `doctor`, `billing`, `manager`, `admin`) with the password `neem-tree-demo`.
 
-To reset the demo, open Settings, then Data and backup, and choose "Start again". Data from an older version is set aside by itself (decision 34).
+To reset the demo, open Settings, then Data, and choose "Start again". Data from an older version is set aside by itself (decision 34).
 
 Do not run `pnpm setup` or `pnpm doctor` without `run`: those are pnpm's own commands. See decision 8.

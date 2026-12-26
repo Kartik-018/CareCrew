@@ -2,6 +2,21 @@
 
 CareCrew does administrative and communication work only. It gives no medical advice, and these boundaries cannot be switched off in settings.
 
+## The boundaries, and what holds them
+
+| Boundary | Held by | Tested in |
+| --- | --- | --- |
+| An emergency comes before everything else | `screenMessage` runs on every message before any agent, also after STOP and for children. The answer is fixed text with 112 | `packages/safety/test/red-flags*.test.ts`, `emergency-reply.test.ts`, scenarios 3 and 4 |
+| No medical advice, medicine, dose, diagnosis or reading of results | `checkOutgoing`, the Supervisor, checks every message before it goes out, whoever wrote it except staff | `packages/safety/test/supervisor.test.ts` |
+| Medical questions go to people | `triageMessage`. Anything not clearly recognised as office work also goes to a person | `clinical-question.test.ts`, scenario 2 |
+| A doctor's words are repeated exactly | Agents pass the number of the record, never the text. The Supervisor compares word for word | `supervisor.test.ts`, "follow-ups and care reminders" |
+| Nothing about health before the identity check | The tool that makes a report link refuses without it, for any agent | Scenario 5 |
+| No message without consent, or to a child before a guardian agrees | The Supervisor, for every message except emergency guidance | Scenarios 6 and 11 |
+| Discounts are decided by people | The Supervisor holds the message, also on "Full auto" | Scenario 8 |
+| No setting can weaken this | Safety and Supervisor have no settings. The record format refuses them | `packages/agents/test/agent-settings.test.ts` |
+
+The scenarios are in `packages/agents/test`. They run the whole system with a clock that is moved forward.
+
 ## Emergency detection
 
 Every incoming message is screened first by `screenMessage` in `packages/safety`. It uses rules only, in English, Hindi and Hinglish. It looks for ideas that appear close together, such as "chest" near "pain", and absorbs common spelling differences.
@@ -55,8 +70,6 @@ These are required behaviours of the message pipeline:
 2. When a real AI provider is on, it gives a second opinion on every message. It can raise an alert or send a message to the clinical inbox. It can never lower or cancel an alert. If it does not answer, the rules decide alone and the log says so.
 3. Every missed phrase found in use is added to `packages/safety/test/red-flags-variants.test.ts` before the rules are changed.
 
-`PROGRESS.md` shows which of these are built.
-
-The second opinion has been tested with scripted answers only, because no API key was available. `pnpm check:llm` tries it on invented messages with the real service. How many missed emergencies it catches has not been measured.
+All three are in place. The second opinion has been tested with scripted answers only, because no API key was available. `pnpm check:llm` tries it on invented messages with the real service. How many missed emergencies it catches has not been measured.
 
 Before use with real patients, a doctor should review the detector, its test messages and the emergency texts.

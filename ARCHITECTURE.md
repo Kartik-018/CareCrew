@@ -2,7 +2,7 @@
 
 CareCrew is a TypeScript monorepo. A small set of framework-free packages holds the rules, the agents and the safety checks. The web app and the worker are thin shells around them.
 
-This document describes the target design. `PROGRESS.md` says which parts exist today.
+`DECISIONS.md` explains the reasons behind this design.
 
 ## System overview
 
@@ -10,6 +10,8 @@ This document describes the target design. `PROGRESS.md` says which parts exist 
 flowchart LR
   Patient([Patient on WhatsApp]) <--> Channel[packages/channels]
   Staff([Clinic staff]) <--> Web[apps/web]
+  Web --> Office[packages/office: what staff may do]
+  Office --> Store
   Web --> Runtime[packages/runtime: agents and planned work]
   Channel --> Runtime
   Worker[apps/worker] --> Runtime
@@ -37,9 +39,11 @@ flowchart LR
 | `packages/store` | Repository interfaces; in-memory, encrypted JSON and Postgres stores | core, security, config |
 | `packages/auth` | Staff sign-in, sessions, password links. What a role may do is in `packages/security` | core, security, store, notify, config |
 | `packages/agents` | Orchestrator, agents, tools, job queue, shared memory | every package above except auth |
+| `packages/office` | Everything staff and private links can do, with the role check and the activity record; backups; new clinics | core, security, safety, agents, store |
+| `packages/demo` | Two invented clinics with about 40 patients | core, agents, store, llm, channels, notify |
 | `apps/web` | Next.js screens, route handlers, server actions, simulator | all packages |
 | `packages/runtime` | Builds the running system from `.env`: store, services, sign-in, pipeline, demo data and the job loop | every package above |
-| `apps/worker` | Runs due jobs apart from the web app, and the database commands | runtime, store, config |
+| `apps/worker` | Runs due jobs apart from the web app, and holds the commands (`pnpm db:migrate`, `clinic:create`, `data:export` and others) | runtime, office, store, channels, notify, security, config |
 
 `core`, `safety` and `agents` never import a web framework, so they can be tested without a browser or a server.
 
@@ -113,7 +117,27 @@ sequenceDiagram
 | `STORE_PROVIDER` | `json` | `postgres` |
 | `LLM_PROVIDER` | `mock` | `anthropic` |
 | `CHANNEL_PROVIDER` | `simulated` | `whatsapp` |
-| `EMAIL_PROVIDER` | `mock` | one real adapter |
-| `SMS_PROVIDER` | `mock` | one real adapter |
+| `EMAIL_PROVIDER` | `mock` | `smtp` |
+| `SMS_PROVIDER` | `mock` | `msg91` |
+| `JOB_RUNNER` | `web` | `worker` |
 
-Environment validation runs at start-up and stops with a clear message when a real service is selected without its keys.
+The settings are checked when a program starts. It stops with a clear list when a real service is selected without its keys.
+
+## On the internet
+
+```mermaid
+flowchart LR
+  Browser([Browser]) --> Proxy["src/proxy.ts: limits, security headers, sign-in redirect"]
+  Meta([WhatsApp]) --> Hook["/api/whatsapp: signature check, save, then answer"]
+  Proxy --> App[apps/web]
+  Hook --> App
+  Host([Host]) --> Health["/api/health"]
+  Health --> App
+  App --> DB[(PostgreSQL)]
+  Worker[apps/worker] --> DB
+```
+
+- One Docker image holds the web app, the worker and the commands. `docker-compose.yml` starts all of it on one computer, and `.do/app.yaml` on DigitalOcean. The tables are updated by a separate step before a new version starts.
+- `/api/health` fails when the data cannot be reached, and says "late" when nothing runs the planned work.
+- Errors are logged as one line of JSON with the kind of error and the place in the code, never the text of a message. With `ERROR_WEBHOOK_URL` a short note goes to a chat.
+- GitHub checks types, lint, tests, the build, the store on a real PostgreSQL server, the browser tests and the Docker image on every push.

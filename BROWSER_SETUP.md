@@ -185,5 +185,5 @@ There is nothing to do yet. In the demo, payments are pretended. A real clinic's
 - [ ] The set-up guide in CareCrew shows every step as done, with the right emergency numbers.
 - [ ] You wrote "chest pain" from your own phone. The answer with 112 came at once, and staff saw the red alert.
 - [ ] Everyone who works at the front desk knows what to do when the red alert appears.
-- [ ] You downloaded a backup under **Settings**, **Data and backup**, and restored it once.
+- [ ] You downloaded a backup under **Settings**, **Data**, and restored it once.
 - [ ] `ENCRYPTION_KEY` is in a password manager that two people can open.
