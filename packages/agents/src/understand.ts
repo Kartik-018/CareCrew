@@ -24,6 +24,10 @@ export const INTENTS = [
   'claim',
   'payment',
   'book',
+  /** A test, a package or a sample collection. There is no doctor to choose, so staff agree a time. */
+  'book_test',
+  /** The patient would like to see a woman or a man. */
+  'doctor_gender',
   'fees',
   'insurance',
   /** Which ways to pay the clinic accepts. */
@@ -64,7 +68,7 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['waitlist', c('waitlist|waitinglist', 'waiting|wait list', 'वेटलिस्ट')],
   ['language', c('in hindi|english|hinglish', 'hindi|english mein|me|please', 'हिंदी|अंग्रेजी में')],
   ['person', c('talk|speak to', 'baat karni|karna|karo|karwa|karwao|karao|kare|karein', 'call me', 'mujhe|hame|humein call|phone karo|kare|karein|kijiye', 'receptionist|human|representative', 'बात करनी|करना|करो|कराओ|करें')],
-  ['policy', c('policy|policies|rules', 'cancel*|refund* charge|charges|fee|fees', 'cancel karne|karna par|pe')],
+  ['policy', c('policy|policies|rules', 'cancel*|refund* charge|charges|fee|fees', 'cancel karne|karna par|pe', 'cancel karne|karna|karwane ka|ke|ki|mein|me charge|charges|fee|fees|paisa|paise|kitna')],
   [
     'link_problem',
     c(
@@ -158,16 +162,29 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['reminder', c('reminder|reminders|रिमाइंडर')],
   ['claim', c('claim|क्लेम')],
   ['payment', c('payment*|pay|paid|upi|gpay|paytm|bill|invoice|receipt|due|dues|bakaya|भुगतान|पेमेंट|बिल')],
+  ['doctor_gender', c('female|lady|ladies|male|gents|mahila doctor|doctors|dr|specialist', 'महिला|लेडी डॉक्टर')],
   ['fees', c('fee|fees|charge|charges|price|prices|rate|rates|cost|kharcha|फीस|रेट|कीमत|खर्चा')],
   ['insurance', c('insurance|cashless|tpa|mediclaim|बीमा|इंश्योरेंस')],
   ['location', c('address|location|map|maps|directions|parking|kahan|kidhar|reach|route|rasta|पता|कहां|पार्किंग|एड्रेस|लोकेशन', 'where is|are', 'how to|do come|get', 'kaise aana|aaye|aaun|jana|pahunche|pahunchu|pahunchein')],
   // Both would otherwise look like a wish to book a time.
   ['book', c('kaun|kaunse|konse|which|what doctor|doctors', 'kaun se doctor', 'doctor|doctors list', 'list of doctors')],
+  // "Is an ECG available?" is about the ECG and not about opening hours.
+  [
+    'services',
+    c(
+      'test|tests|xray|ecg|ultrasound|sonography|vaccination|vaccine available|hota|hoti|karte|milta|milti',
+      'xray|ecg|ultrasound|sonography|vaccination|mri|scan timing|timings|time',
+      'xray|ecg|ultrasound|sonography|vaccination|mri|scan ki|ka|ke timing|timings|time',
+      'available for test|tests|xray|ecg|ultrasound|sonography|vaccination',
+      'collection|sampling available|hota|hoti|karte|milta|hai|h',
+      'home visit|visits|service',
+    ),
+  ],
   ['timings', c('nahi|nhi|nahin aayenge|ayenge|aaenge|aate|baithenge|milenge', 'doctor|dr|sahab nahi|nhi|leave|chutti|absent', 'leave|chutti par|pe', 'on leave|holiday', 'aaj|kal|parso|clinic|lab|hospital|centre|center band', 'aap|ap|log band', 'डॉक्टर|कल|आज नहीं आएंगे|बैठेंगे|मिलेंगे', 'नहीं आएंगे|बैठेंगे|मिलेंगे', 'आज|कल|क्लिनिक|लैब बंद')],
   ['timings', c('what time do|does|is', 'kab|aaj|kal|kitne aayenge|ayenge|baithenge|milenge|khulta|khulte', 'doctor|dr aayenge|ayenge|baithenge|milenge|aate|baithte|hai|hain', 'डॉक्टर मिलेंगे|आएंगे|बैठेंगे|आते|हैं|है')],
   ['book', c('book|booking|appointment*|apointment*|appoint|slot|slots|milna|milne|dikhana|dikhane|consult', 'see dr|doctor|the|a', 'time chahiye|do|de', 'अपॉइंटमेंट|बुक|मिलना|दिखाना')],
   ['timings', c('timing|timings|open|closed|close|khula|khulta|khuli|available|baithte|baithti|sunday|hours', 'kitne|kab baje|tak|aate|aati', 'बैठते|खुला|खुलता|खुलते|समय|टाइमिंग', 'कितने बजे')],
-  ['services', c('service|services|test|tests|checkup|xray|ultrasound|sonography|ecg|package|packages|vaccination|vaccine|sample|samples|collection|profile|scan|mri|टेस्ट|जांच|पैकेज|अल्ट्रासाउंड|एक्सरे|ईसीजी|सैंपल', 'check up')],
+  ['services', c('service|services|test|tests|checkup|xray|ultrasound|sonography|ecg|package|packages|vaccination|vaccine|sample|samples|collection|profile|scan|mri|टेस्ट|जांच|पैकेज|अल्ट्रासाउंड|एक्सरे|ईसीजी|सैंपल', 'cbc|thyroid|lipid|hba1c|vitamin|echo|tmt|eeg', 'karwana|karwani|karana|karani', 'check up')],
   ['yes', c('yes|yeah|yep|haan|han|haa|ok|okay|accha|acha|confirm|theek|thik|sure|done|great|perfect|हां|ठीक|अच्छा')],
   ['no', c('no|none|nahi|nahin|nhi|na|नहीं')],
   ['thanks', c('thanks|thank|thankyou|thanku|thnx|thx|ty|shukriya|dhanyavad|dhanyawad|धन्यवाद|शुक्रिया')],
@@ -182,8 +199,8 @@ const complaint = c('kyun|kyu|kaise|why|how|galat|wrong|incorrect|extra|zyada|jy
 const isBillQuestion = (tokens: readonly string[]) => findNear(tokens, 4, [bill, complaint]).length > 0;
 
 const ownChild = c(
-  'beta|beti|bete|son|daughter|baby ke|ki|ka liye|appointment|booking',
-  'bachcha|bachche|bacche|bachchi ke|ki|ka liye|appointment|booking',
+  'beta|beti|bete|son|daughter|baby ke|ki|ka liye|appointment|booking|vaccination|vaccine|ultrasound|test|checkup',
+  'bachcha|bachche|bacche|bachchi ke|ki|ka liye|appointment|booking|vaccination|vaccine|ultrasound|test|checkup',
   'my son|daughter|child|kid|baby|boy|girl',
   'mere|mera|meri|apne|apni bete|beta|beti|baby',
   'mere|mera|meri|apne|apni bachche|bacche|bachcha|bachchi',
@@ -324,6 +341,31 @@ function findChoice(tokens: readonly string[]): number | undefined {
 }
 
 const otherTimes = c('koi aur|or', 'aur koi|time|slot|slots|times|options|option', 'other|another|different|more time|times|slot|slots|option|options|day', 'any other', 'dusra|doosra|dusre time|slot|din', 'और कोई|समय', 'कोई और|दूसरा');
+
+const imaging = c('ultrasound|sonography|usg|अल्ट्रासाउंड|सोनोग्राफी');
+const vaccine = c('vaccination|vaccinations|vaccine|vaccines|tika|teeka|टीका');
+const test = c('test|tests|xray|ecg|eeg|echo|tmt|cbc', 'scan|mri|mammography|lipid|hba1c|package|packages|checkups', 'home|sample|samples collection|sample|samples|sampling', 'sample|samples lena|lene|le|dena|dene|de|collect', 'full body', 'health|family|wellness checkup', 'टेस्ट|जांच|पैकेज|एक्सरे|ईसीजी|सैंपल');
+const haveItDone = c('karwana|karwani|karana|karani|करवाना|करवानी|कराना|करानी');
+const anyDoctor = c('doctor|doctors|dr|specialist|डॉक्टर');
+const IMAGING_DOCTOR = /radiolog|sonolog|ultrasound|imaging/i;
+
+/**
+ * Tells a visit for a test, a package or a sample collection from a visit to a doctor. Offering a doctor's times for a
+ * blood test would be wrong, so staff agree a time. An ultrasound is done by a doctor, so its times can be offered.
+ */
+export function forTest(message: string, understanding: Understanding, doctors: readonly Doctor[]): Understanding {
+  const tokens = tokenize(message);
+  const { intent, speciality, window, forChild } = understanding;
+  const isImaging = has(imaging, tokens);
+  // Children get their vaccines from the children's doctor.
+  const isTest = isImaging || has(test, tokens) || (!forChild && has(vaccine, tokens));
+  // "Heart checkup karwana hai" is a visit to that doctor.
+  if (intent === 'services' && !isTest && speciality !== undefined && has(haveItDone, tokens)) return { ...understanding, intent: 'book' };
+  const wantsIt = intent === 'book' || (intent === 'services' && has(haveItDone, tokens) && (isImaging || window !== undefined));
+  if (!isTest || !wantsIt || speciality !== undefined || has(anyDoctor, tokens)) return understanding;
+  const doctor = isImaging ? doctors.find((item) => IMAGING_DOCTOR.test(item.speciality)) : undefined;
+  return doctor ? { ...understanding, intent: 'book', speciality: doctor.speciality } : { ...understanding, intent: 'book_test' };
+}
 
 const languages: readonly (readonly [Language, Concept])[] = [['hi', c('hindi|हिंदी')], ['hinglish', c('hinglish')], ['en', c('english|अंग्रेजी')]];
 const [saysYes, saysNo] = (['yes', 'no'] as const).map((name) => intents.find(([intent]) => intent === name)?.[1]);

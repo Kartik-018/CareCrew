@@ -246,6 +246,74 @@ describe('short answers', () => {
     expect(await clinic.store.handoffs.list()).toMatchObject([{ queue: 'front_desk', blockedReason: expect.stringContaining('talk to a person') as string }]);
   });
 
+  describe('a visit for a test', () => {
+    const reasons = async () => (await clinic.store.handoffs.list({ where: { status: 'open' } })).map((item) => item.blockedReason);
+
+    it.each(['full body checkup book karna hai', 'full body checkup karwana hai kal', 'I want to book a full body checkup'])('"%s" gets the clinic\'s own words, and staff agree a time', async (message) => {
+      const [reply] = await clinic.say(message);
+      expect(reply).toContain('Full body checkup (₹2,500): Please come between 7 am and 11 am.');
+      expect(reply).toMatch(/team/);
+      expect(reply).not.toContain('Dr.');
+      expect(await reasons()).toEqual([expect.stringContaining('book a test')]);
+    });
+
+    it.each(['ecg ke liye appointment chahiye', 'home collection book karna hai', 'beti ka blood test book karna hai'])('"%s" never gets a doctor\'s times', async (message) => {
+      expect((await clinic.say(message)).join()).not.toContain('Dr.');
+      expect(await reasons()).toEqual([expect.stringContaining('book a test')]);
+    });
+
+    it.each(['ultrasound book karna hai', 'parso ultrasound karwana hai', 'I want to book an ultrasound'])('"%s" gets times with the doctor who does it', async (message) => {
+      expect((await clinic.say(message))[0]).toMatch(/Dr. Ritu Bose[\s\S]*1\./);
+      expect(await reasons()).toEqual([]);
+    });
+
+    it('goes to staff when nobody at the clinic does an ultrasound', async () => {
+      await clinic.store.doctors.update('d4', { active: false });
+      expect((await clinic.say('ultrasound book karna hai')).join()).not.toContain('Dr.');
+      expect(await reasons()).toEqual([expect.stringContaining('book a test')]);
+    });
+
+    it('"heart checkup karwana hai" is a visit to that doctor', async () => {
+      expect((await clinic.say('heart checkup karwana hai'))[0]).toContain('Kulkarni');
+    });
+
+    it('asks for the child\'s details before a vaccination', async () => {
+      expect((await clinic.say('bachche ka vaccination book karna hai'))[0]).toContain('date of birth');
+    });
+  });
+
+  it.each([['thyroid test aur vitamin d ka price', ['Thyroid test: ₹400', 'Vitamin D test: ₹900']], ['thyroid ka rate', ['Thyroid test (₹400)']]])('answers every test in "%s"', async (question, answers) => {
+    const [reply] = await clinic.say(question);
+    for (const answer of answers) expect(reply).toContain(answer);
+    expect(reply).not.toContain('Diabetes');
+  });
+
+  it.each(['fees kitni hai', 'address bhejo', 'thank you', 'female doctor hai kya'])('"%s" while choosing a time leaves the choice open', async (question) => {
+    await clinic.say('skin doctor ka appointment chahiye');
+    await clinic.say(question);
+    expect((await clinic.say('1')).join()).toContain('confirm');
+    expect(await clinic.store.appointments.list()).toMatchObject([{ doctorId: 'd1', status: 'booked' }]);
+  });
+
+  it.each(['time change karna hai', 'can I change the time', 'date badalni hai', 'समय बदलना है'])('"%s" offers new times for the visit', async (message) => {
+    await clinic.say('skin doctor ka appointment chahiye');
+    await clinic.say('1');
+    expect((await clinic.say(message))[0]).toMatch(/Rao[\s\S]*1\./);
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('gives the fee of the doctor the patient is choosing a time with', async () => {
+    await clinic.say('skin doctor ka appointment chahiye');
+    const [reply] = await clinic.say('fees kitni hai');
+    expect(reply).toContain('Dr. Anika Rao');
+    expect(reply).not.toContain('Kulkarni');
+  });
+
+  it('gives a wish for a woman or a man to staff', async () => {
+    await clinic.say('lady doctor chahiye');
+    expect(await clinic.store.handoffs.list()).toMatchObject([{ queue: 'front_desk', blockedReason: expect.stringContaining('a woman or a man') as string }]);
+  });
+
   it('asks a clinic with one doctor nothing', async () => {
     for (const id of ['d2', 'd3', 'd4']) await clinic.store.doctors.update(id, { active: false });
     expect((await clinic.say('appointment chahiye'))[0]).toMatch(/Dr\. Anika Rao[\s\S]*1\./);

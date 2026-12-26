@@ -13,7 +13,7 @@ import { agentFor, ownerOf, type AgentResult, type Specialist } from './speciali
 import { askGuardian } from './specialists/pre-visit';
 import { CLINICAL_COMMENT } from './specialists/feedback';
 import { ToolRunner } from './tools';
-import { understand, type Intent, type Understanding } from './understand';
+import { forTest, understand, type Intent, type Understanding } from './understand';
 import { detectLanguage, wording } from './wording';
 
 /** Who wrote. WhatsApp always gives at least one of the two, because people can hide their number. */
@@ -261,7 +261,7 @@ export class Pipeline {
     const { names, offers, insurers } = await this.#clinicWords(thread);
     const byRules = understand(text, this.#services.clock.now(), doctors, insurers);
     const isUnclear = byRules.intent === undefined || byRules.intent === 'greeting';
-    const understanding = { ...byRules, intent: (isUnclear ? reading?.intent : undefined) ?? byRules.intent, speciality: byRules.speciality ?? reading?.speciality };
+    const understanding = forTest(text, { ...byRules, intent: (isUnclear ? reading?.intent : undefined) ?? byRules.intent, speciality: byRules.speciality ?? reading?.speciality }, doctors);
     const triage = triageMessage(text, names, offers);
     if (reading?.medical) triage.route = 'clinical';
     else await this.#completeAnswer(thread, understanding, triage);
@@ -587,13 +587,16 @@ export class Pipeline {
     // A tool may have changed the patient, for example by confirming who they are.
     thread.patient = (await thread.store.patients.get(thread.patient.id)) ?? thread.patient;
     const status = result.status ?? (thread.conversation.status === 'new' ? 'open' : undefined);
-    await this.#outbox.update(thread, { pending: result.pending, ...(status ? { status } : {}) });
+    // "What are the fees?" while choosing a time leaves the choice open, so "1" still books it.
+    const asked = thread.conversation.pending;
+    const pending = result.pending ?? (asked && ownerOf(asked)?.id !== agent ? asked : undefined);
+    await this.#outbox.update(thread, { pending, ...(status ? { status } : {}) });
     const input = this.#loggable(message, answer);
     if (result.needsStaff) {
       await this.#outbox.log(thread, { agent, trigger: 'message', input, decision: 'to_front_desk', tools: tools.calls });
       await this.#askFrontDesk(thread, result.needsStaff, message.id);
-      const text = wording.sharedWithStaff[thread.patient.language]();
-      await this.#outbox.send(thread, { kind: 'agent', agent }, { text }, { input });
+      const text = [result.reply, wording.sharedWithStaff[thread.patient.language]()].filter((part) => part !== undefined).join('\n\n');
+      await this.#outbox.send(thread, { kind: 'agent', agent }, { text }, { input, quotes: result.quotes });
     } else if (result.reply !== undefined) {
       const author = { kind: 'agent', agent } as const;
       const verdict = await this.#outbox.send(thread, author, { text: result.reply, asksGuardian: result.asksGuardian }, { input, tools: tools.calls, quotes: result.quotes, isPersonal: result.isPersonal, opening });

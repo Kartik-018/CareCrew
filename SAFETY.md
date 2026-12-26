@@ -59,6 +59,8 @@ The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered
 
 Longer lists could let a medical message through, so 60 new ones were written afterwards. 59 reached a person on the first run. "Report me kuch galat hai kya" (is something wrong in the report?) did not, and now does. All 60 are a permanent test. A last set of 72 used only everyday words, such as "bahut din ho gaye theek nahi hua". 66 reached a person on the first run. The worst of the other six was "please make it stop", which ended all messages to somebody who may be in pain. All 72 now reach a person with the advice about 112, and STOP counts only when it is about our messages.
 
+Which test somebody needs, and why or when, is a doctor's decision too. Until the last check, questions such as "kaunsa test karwana chahiye" and "ultrasound kyun karwana hai" got the clinic's price list. Now they go to a person, and 34 of them are a permanent test, next to 35 office questions about tests that must not count as medical (decision 42).
+
 ## Outgoing messages
 
 `checkOutgoing` checks every message except the fixed emergency guidance.

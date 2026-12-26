@@ -3,11 +3,11 @@ import { tokenize } from '@carecrew/safety';
 import { hoursText } from '../opening-hours';
 import { formatRupees, wording } from '../wording';
 import { bestMatches, listOf, mentionsTests, quote, wordsIn } from './match';
-import type { Specialist } from './types';
+import { isOpen, type Specialist } from './types';
 
 const DOCTOR_WORDS = tokenize('doctor doctors dr डॉक्टर');
 /** When the clinic has not written about one of these, a person answers. A list of other tests would not help. */
-const CERTAIN_TESTS = tokenize('xray ultrasound sonography ecg eeg echo tmt mri ct cbc thyroid sugar lipid vitamin diabetes dengue malaria mammography vaccination vaccine urine');
+const CERTAIN_TESTS = tokenize('xray ultrasound sonography ecg eeg echo tmt mri ct cbc thyroid sugar lipid vitamin diabetes dengue malaria mammography vaccination vaccine urine home collection');
 const PAYMENT_WORDS = wordsIn('payment pay upi card cash');
 /** More doctors than this would make a message nobody reads. */
 const MAX_DOCTORS_LISTED = 5;
@@ -15,9 +15,9 @@ const MAX_DOCTORS_LISTED = 5;
 /** Answers from the clinic's own records only. */
 export const frontDesk: Specialist = {
   id: 'front_desk',
-  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'link_problem', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'insurance', 'pay_how'],
+  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'link_problem', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'book_test', 'doctor_gender', 'insurance', 'pay_how'],
   asks: [],
-  async handle({ text, understanding, tools, language, doctors, now }) {
+  async handle({ text, understanding, tools, language, doctors, now, pending }) {
     const words = wordsIn(text);
     switch (understanding.intent) {
       case 'greeting':
@@ -49,10 +49,19 @@ export const frontDesk: Specialist = {
           if (listed.length === 0 || (named.length === 0 && CERTAIN_TESTS.some((word) => words.has(word)))) return undefined;
           return { reply: wording.services[language](listOf(listed)), quotes: { knowledgeIds: listed.map((entry) => entry.id) } };
         }
-        const matching = doctors.filter((item) => (understanding.doctorId ? item.id === understanding.doctorId : !understanding.speciality || item.speciality === understanding.speciality));
+        // While the patient chooses a time, "fees?" is about that doctor.
+        const chosen = pending?.kind === 'slot_choice' && isOpen(pending, now) && !understanding.speciality ? pending.doctorId : understanding.doctorId;
+        const matching = doctors.filter((item) => (chosen ? item.id === chosen : !understanding.speciality || item.speciality === understanding.speciality));
         if (matching.length === 0) return undefined;
         return { reply: matching.map((item) => wording.fee[language](item.name, formatRupees(item.feePaise))).join('\n') };
       }
+      case 'book_test': {
+        const [offer, another] = bestMatches(await tools.use('lookupKnowledge', { kinds: ['service', 'package'] }), words);
+        const needsStaff = 'The patient would like to book a test, a package or a sample collection. Please agree a time with them';
+        return offer && !another ? { ...quote(offer), needsStaff } : { needsStaff };
+      }
+      case 'doctor_gender':
+        return { needsStaff: 'The patient would like to see a woman or a man. Please help them choose a doctor' };
       case 'insurance': {
         const insurers = await tools.use('lookupKnowledge', { kinds: ['insurance'] });
         const [named] = bestMatches(insurers, words);

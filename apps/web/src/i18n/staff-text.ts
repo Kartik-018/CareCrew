@@ -26,6 +26,8 @@ const HINDI: Readonly<Record<string, string>> = {
   'The patient has a question about a bill, or needs a receipt or a copy. Please answer them': 'मरीज़ को बिल के बारे में कुछ पूछना है, या रसीद या कॉपी चाहिए। कृपया उन्हें जवाब दें',
   'The patient says they have paid, but a bill is still open. Please check the payment': 'मरीज़ कहते हैं कि भुगतान हो चुका है, पर बिल अभी बाकी दिख रहा है। कृपया भुगतान जाँचें',
   'A link, a form or a code does not work for the patient. Please help them': 'मरीज़ के लिए कोई लिंक, फ़ॉर्म या कोड काम नहीं कर रहा। कृपया उनकी मदद करें',
+  'The patient would like to book a test, a package or a sample collection. Please agree a time with them': 'मरीज़ कोई टेस्ट, पैकेज या सैंपल कलेक्शन बुक करना चाहते हैं। कृपया उनके साथ समय तय करें',
+  'The patient would like to see a woman or a man. Please help them choose a doctor': 'मरीज़ महिला या पुरुष डॉक्टर से मिलना चाहते हैं। कृपया डॉक्टर चुनने में उनकी मदद करें',
   'WhatsApp could not deliver a message. This number may not be on WhatsApp. Please call the patient': 'WhatsApp मैसेज नहीं पहुँचा सका। शायद यह नंबर WhatsApp पर नहीं है। कृपया मरीज़ को फ़ोन करें',
   'WhatsApp did not send a message, because the patient has not written in the last 24 hours. Please call them': 'WhatsApp ने मैसेज नहीं भेजा, क्योंकि मरीज़ ने पिछले 24 घंटे में नहीं लिखा है। कृपया फ़ोन करें',
   'This patient does not accept messages from the clinic on WhatsApp. Please call them if it is important': 'यह मरीज़ WhatsApp पर क्लिनिक के मैसेज नहीं लेता। ज़रूरी हो तो फ़ोन करें',

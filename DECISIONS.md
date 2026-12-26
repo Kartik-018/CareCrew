@@ -258,3 +258,13 @@ About 800 messages that nobody had tried before were sent through the rules at t
 - **A message of emoji only is read as words**: 👍 is "ok" and 🙏 is "thanks", so they make no work for staff. A crying face goes to a person.
 - **"Do you take UPI?" is answered from the clinic's own entry about payment.** Without one, staff answer.
 - **"I have paid" never gets a payment link.** If a bill is still open, staff check it. Broken links, receipts and questions about a bill go to staff with the reason.
+
+## 42. Tests, packages and home collection
+
+The demo diagnostic centre was tried with everyday questions too. This changed these things:
+
+- **A test, a package or a sample collection is not a visit to a doctor.** "Home collection book karna hai" used to offer the ultrasound doctor's times, and "ECG ke liye appointment" asked which doctor. Now the patient gets the clinic's own words about it, and staff get a task to agree a time. An ultrasound does have a doctor, so its times are still offered.
+- **Which test somebody needs is a doctor's decision.** "Kaunsa test karwana chahiye", "do I need this scan" and "ultrasound kyun karwana hai" got a price list. They now go to the clinical inbox. "Do I need an appointment for a test?" is still answered.
+- **A question in between does not lose the choice.** After "fees kitni hai" or "address bhejo", "1" still books the time that was offered, and "fees?" gives the fee of that doctor only.
+- **A price question can name several tests**, and "thyroid ka rate" needs no word "test". Every test it names is in the answer.
+- **"Is there a lady doctor?" goes to staff**, because CareCrew does not record whether a doctor is a woman or a man.

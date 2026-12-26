@@ -31,6 +31,27 @@ const treatment = c(
   'usko|unko|isko kitna|kitni|kitne|kab|kaise dena|de|du|dun|khilana|pilana',
   'क्या करूं|करूँ|करना|खाऊं|खाएं|लेना',
 );
+const test = c('test|tests|scan|xray|ecg|mri|ultrasound|sonography', 'package|packages|profile|checkup|biopsy|cbc|echo|tmt', 'टेस्ट|जांच|पैकेज|स्कैन|एक्सरे|अल्ट्रासाउंड');
+/** Which test somebody needs, and why or when, is a doctor's decision. "Do I need an appointment for a test?" is not. */
+export const needOfTest = c(
+  'karwana|karwani|karwane|karana|karani|karane chahiye|zaroori|zaruri|jaruri|padega|padegi|padenge',
+  'kyun|kyu|kyon|kab|kitni|kitne karwana|karwani|karana|karani',
+  'kitni|kitne baar|din',
+  'karwau|karwaun|karwaoon|karwayen|karwaye|karau|karaun',
+  'kaunsa|konsa|kaunse|konse|which test|tests|scan|package|checkup|profile lena|le|lu|loon|karna|karu|karun|should',
+  'should i|we|he|she get|do|have|take|undergo|repeat',
+  'i|we|he|she should get|do|have|take|undergo|repeat',
+  'what|which test|tests|scan|scans do|does|should i|we|he|she need|get|do|take',
+  'is|are this|the|that|these test|tests|scan|xray|ecg|mri|ultrasound|package necessary|needed|required',
+  'why do|should|does i|we|he|she need|get|do|have|take|undergo',
+  'do|does i|we|he|she really|actually need',
+  'do|does i|we|he|she need a|an|this|the|these|that test|tests|scan|xray|ecg|mri|ultrasound',
+  'how often',
+  'test|tests|scan|xray|ecg|mri|ultrasound|sonography necessary|zaroori|zaruri|jaruri|kyun|kyu',
+  'करवाना|करवानी|कराना|करानी चाहिए|जरूरी|ज़रूरी',
+  'क्यों|कब करवाना|कराना|करवानी|करानी',
+  'कौनसा|कौन सा टेस्ट|पैकेज',
+);
 /** Requests about paperwork, prices or times that contain a clinical word but ask nothing medical. */
 const administrative = c(
   'report|reports|result|results ready|kab|kahan|email|whatsapp|bhej*|download|collect', 'report|reports|result|results milegi|milega|copy|print|link',
@@ -54,6 +75,6 @@ export function topicsIn(words: readonly string[]): ClinicalTopic[] {
   ) {
     topics.push('result');
   }
-  if (treatment.isIn(tokens)) topics.push('treatment');
+  if (treatment.isIn(tokens) || findNear(tokens, 6, [test, needOfTest]).length > 0) topics.push('treatment');
   return topics;
 }

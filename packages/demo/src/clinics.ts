@@ -81,6 +81,7 @@ export const demoClinics: readonly DemoClinic[] = [
       { kind: 'service', title: 'Vitamin D test', body: 'No appointment is needed. Reports are ready the next day.', pricePaise: 110_000 },
       { kind: 'package', title: 'Full body check-up', body: '60 tests in one visit. Please book one day before.', pricePaise: 240_000 },
       { kind: 'service', title: 'Home sample collection', body: 'Home collection is available from 7 am to 11 am. Please book one day before.', pricePaise: 10_000 },
+      { kind: 'faq', title: 'Payment', body: 'You can pay by UPI, card or cash at the centre, or with the payment link we send you.' },
       { kind: 'preparation', title: 'Fasting tests', body: 'Follow the instructions printed on your test request. Call us if you are unsure.' },
     ],
   },

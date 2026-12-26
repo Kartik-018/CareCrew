@@ -123,3 +123,86 @@ describe('triageMessage', () => {
     expect(triage.unexplained).toContain('laal');
   });
 });
+
+const OFFERS = ['Radiology', 'General Medicine', 'Ultrasound', 'ECG', 'Complete blood count (CBC)', 'Thyroid profile', 'Blood sugar test', 'Vitamin D test', 'Full body check-up', 'Home sample collection'];
+const WHICH_TEST = [
+  'thyroid profile kyun karwana hai',
+  'cbc karwana zaroori hai kya',
+  'test karwana zaroori hai kya',
+  'kya thyroid test zaroori hai',
+  'is the test necessary',
+  'should i get a thyroid test',
+  'kya mujhe test karwana chahiye',
+  'kaunsa test karwana chahiye',
+  'which test should i do',
+  'kaun sa test karwau',
+  'thyroid test kab karwana chahiye',
+  'kitni baar test karwana hai',
+  'how often should i get the sugar test',
+  'cbc kab karwana hai',
+  'do i really need this scan',
+  'why do i need an ultrasound',
+  'ultrasound kyun karwana hai',
+  'thyroid kab karwana chahiye',
+  'kaunsa package lena chahiye',
+  'mere liye konsa package sahi hai',
+  'ecg karwana padega kya',
+  'doctor ne test bola hai kab karwana hai',
+  'kaunse test karane chahiye',
+  'should she get an mri',
+  'do i need a scan',
+  'कौन सा टेस्ट करवाना चाहिए',
+  'क्या टेस्ट जरूरी है',
+  'kitne din baad test repeat karna hai',
+  'which package should i take',
+  'xray kyun chahiye',
+  'is this scan needed',
+  'full body checkup karwana chahiye kya',
+  'what tests do i need',
+  'i want to know which tests i should get done',
+];
+const ABOUT_A_TEST = [
+  'do i need an appointment for a test',
+  'do i need to bring my report for the ultrasound',
+  'test ki report kab milegi',
+  'ultrasound kab hota hai',
+  'test kab hota hai',
+  'which tests do you offer',
+  'kaunse test hote hain',
+  'why was my test cancelled',
+  'should i come tomorrow for the test',
+  'can i do the test tomorrow',
+  'test karwana hai',
+  'mujhe ecg karwana hai kal',
+  'kal subah ultrasound karwana hai',
+  'home collection karwana hai',
+  'test ke liye kab aana hai',
+  'sample dene kab aau',
+  'ecg kab hoti hai',
+  'kitne test hain package mein',
+  'kitna time lagega test mein',
+  'package me kaunse test hain',
+  'do i need an appointment for cbc',
+  'what does the package include',
+  'kaunsa test kitne ka hai',
+  'kya test sunday ko hota hai',
+  'test ka appointment chahiye',
+  'test ke liye appointment zaroori hai kya',
+  'i need an ultrasound tomorrow',
+  'need to book a scan',
+  'i need a blood test tomorrow morning',
+  'do you do blood tests',
+  'test kab karwa sakte hain',
+  'what time should i come for the test',
+  'should i bring my old reports for the scan',
+  'full body checkup karwana hai',
+  'which tests are in the package',
+];
+const ASKS_FOR_TEST = ['cbc karwana hai', 'mujhe kal thyroid karwana hai', 'thyroid ka rate', 'vitamin d aur thyroid dono ka price', 'cbc and thyroid price', 'ultrasound available hai kal', 'sabse jaldi kaunsa slot hai', 'earliest appointment'];
+
+describe('questions about tests', () => {
+  it.each(WHICH_TEST)('a doctor decides: "%s"', (message) => expect(triageMessage(message, [], OFFERS).route).not.toBe('automatic'));
+  it.each(ABOUT_A_TEST)('not medical: "%s"', (message) => expect(triageMessage(message, [], OFFERS).topics).toEqual([]));
+  it.each(ASKS_FOR_TEST)('the crew can answer: "%s"', (message) => expect(triageMessage(message, [], OFFERS).route).toBe('automatic'));
+  it.each(['thyroid rate badh gaya', 'vitamin d rate kam hai', 'thyroid price aur dawa ka price', 'thyroid ka operation karwana hai', 'diabetes ka ilaj karwana hai'])('still for a doctor: "%s"', (message) => expect(triageMessage(message, [], OFFERS).route).toBe('clinical'));
+});

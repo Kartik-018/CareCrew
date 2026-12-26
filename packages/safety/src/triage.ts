@@ -1,4 +1,4 @@
-import { topicsIn, type ClinicalTopic } from './clinical-question';
+import { needOfTest, topicsIn, type ClinicalTopic } from './clinical-question';
 import { Concept, NOT, readEmoji, tokenize, typedWords } from './text';
 import { disease, inEnglish, judgement, labValue, medicineWord, symptom } from './vocabulary';
 
@@ -24,11 +24,19 @@ const request = c(
   'report|reports|result|results|sample|vaccination|vaccine|registration|form|consent|documents|ultrasound|sonography|xray|mri|ecg|scan|test|tests|checkup',
   'ki jagah|bajay|bajaye',
   'time|samay de|do|dijiye|chahiye|milega|badal',
+  'time|samay|date|timing change|shift|badal*',
+  'change|shift time|date|timing',
+  'change|shift the|my|our time|date|timing',
+  'समय|टाइम|तारीख बदल*',
   'lift|building|floor|toilet|washroom|entrance|maps',
   'opening time|times|timing|timings|hours',
   'open|closed|close|khula|khuli|khulta|band|holiday|sunday|hours',
   'confirm*|waitlist|reminder|reminders',
   'waiting list',
+  'sabse jaldi|pehle|pehla|pehli ka|wala|wali|kaunsa|konsa|kab|slot|appointment',
+  'earliest|soonest slot|slots|appointment|time|available',
+  'female|lady|ladies|male|gents|mahila doctor|doctors|dr|specialist',
+  'महिला|लेडी डॉक्टर',
   'skin|eye|heart|child|bone|ent|teeth|bachchon wale|wala|waale doctor',
   'dil|haddi|aankh|daant|skin wale|wala|waale specialist',
   'link|links|otp|code|website|page|app',
@@ -119,8 +127,8 @@ const everyday = c(
   'baat|karu|karun|karoon|zaroori|zaruri|jaruri|paisa|paise|katega|katenge|lana|laana|laye|lekar|leke|likh|likho|likhna|likhein|collect|samples|ghar|bete|bacche|bacchi|bachchi|bacha|bachi|bachon|khulte|baithenge|ayenge|aenge|milenge|pahunche|pahunchu|pahunchein|aaun|kaun|kyun|apko|unse|karao|karwao|karwa|haan',
   'today|tomorrow|yesterday|morning|afternoon|evening|night|day|days|week|weeks|month|months|hour|hours|minute|minutes|am|pm|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|jan*|feb*|march|april|june|july|aug*|sep*|oct*|nov*|dec*',
   'main|mai|mujhe|mujhko|mera|meri|mere|hum|humein|hame|hamara|hamari|aap|ap|aapka|aapki|aapke|apka|apki|apni|apna|apne|uska|uski|unka|unki|yeh|ye|woh|wo|vo|yahan|wahan|ka|ki|ke|ko|se|me|mein|par|pe|tak|aur|ya|bhi|hi|to|toh|na|mat|kya|kaise|kaunsa|kaunsi|kaunse|konsa|konsi|jagah|google|extra|car|bike|credit|debit|aate|aati|kis|kisi|koi|kuch|sab|liye|wala|wali|wale|saath|baad|pehle|abhi|phir|sirf|bas',
-  'hai|hain|h|hoon|hun|hu|ho|hoga|hogi|honge|tha|thi|the|raha|rahi|rahe|rha|rhi|kar|karo|karna|karni|karne|karwana|karwani|karwane|karta|karti|karte|karein|kare|kijiye|kiya|kardo|do|de|dena|dijiye|dedo|lena|leni|lene|lo|lu|chahiye|chaiye|sakta|sakti|sakte|jana|jaana|jaun|jaunga|aana|aunga|aaunga|aa|aaye|aayi|aaya|aayega|aayenge|paunga|paungi|bata|batao|bataiye|bhej|bhejo|bhejna|bhejiye|mil|mile|milega|milegi|milenge|milta|badal|badalna|badlo|baithte|baithti|bulaya|chalega|hota|hoti|rehta|rehti|rehte|chal|lagega|lagegi|lagta|sahab|saab',
-  'aaj|kal|parso|subah|dopahar|shaam|sham|raat|baje|bje|din|hafte|mahine|somvar|mangalvar|budhvar|guruvar|shukravar|shanivar|ravivar|itvaar|naam|name|age|umar|umra|saal|years|year|male|female|mother|father|mom|dad|mummy|papa|wife|husband|son|daughter|baby|bachcha|bachche|beta|beti|saas|patient|family|clinic|lab|hospital|staff|link|time|galat|wrong|spelling|copy|print|download|milna|ready|tayar|taiyar|good|afternoon',
+  'hai|hain|h|hoon|hun|hu|ho|hoga|hogi|honge|tha|thi|the|raha|rahi|rahe|rha|rhi|kar|karo|karna|karni|karne|karwana|karwani|karwane|karta|karti|karte|karein|kare|kijiye|kiya|kardo|karana|karani|dono|both|do|de|dena|dijiye|dedo|lena|leni|lene|lo|lu|chahiye|chaiye|sakta|sakti|sakte|jana|jaana|jaun|jaunga|aana|aunga|aaunga|aa|aaye|aayi|aaya|aayega|aayenge|paunga|paungi|bata|batao|bataiye|bhej|bhejo|bhejna|bhejiye|mil|mile|milega|milegi|milenge|milta|badal|badalna|badlo|baithte|baithti|bulaya|chalega|hota|hoti|rehta|rehti|rehte|chal|lagega|lagegi|lagta|sahab|saab',
+  'aaj|kal|parso|subah|dopahar|shaam|sham|raat|baje|bje|din|hafte|mahine|somvar|mangalvar|budhvar|guruvar|shukravar|shanivar|ravivar|itvaar|naam|name|age|umar|umra|saal|years|year|male|female|complete|mother|father|mom|dad|mummy|papa|wife|husband|son|daughter|baby|bachcha|bachche|beta|beti|saas|patient|family|clinic|lab|hospital|staff|link|time|galat|wrong|spelling|copy|print|download|milna|ready|tayar|taiyar|good|afternoon',
   'मैं|मुझे|मेरा|मेरी|मेरे|हम|हमें|आप|आपका|आपकी|आपके|यह|ये|वह|वो|का|की|के|को|से|में|पर|तक|और|या|भी|ही|तो|क्या|कैसे|कौन|कौनसा|कोई|कुछ|लिए|साथ|बाद|पहले|है|हैं|हूं|हो|होगा|था|थी|थे|रहा|रही|रहे|कर|करना|करनी|दो|दीजिए|दें|लेना|चाहिए|सकता|सकती|सकते|आज|कल|परसों|सुबह|दोपहर|शाम|रात|बजे|दिन|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|नाम|उम्र|क्लिनिक|लिंक|भेज|भेजो|भेजिए|मिल|मिलेगी|मिलेगा|सकता|बैठते|तैयार|जांच|व्हाट्सएप|मिलेंगे|आएंगे|आते|बैठेंगे|खुलता|खुलते|खुली|घर|लिस्ट|ऑनलाइन|बात|करें|करो|कराओ|लाना|लेकर|हिंदी|अंग्रेजी|बेटे|बेटी|बच्चे|बच्ची|कहां|कैसे|आना|हमारा|हमारी|जाना',
 );
 /** Words such as "blood" are ordinary only as part of a test name, never on their own. */
@@ -135,19 +143,29 @@ const testName = c(
 const OFFER = '_';
 const joiner = c('ka|ki|ke|का|की|के');
 const testWord = c('test|tests|profile|package|packages|scan|checkup|panel|screening');
+/** "Thyroid price" and "thyroid karwana hai" are about the test, even without the word "test". */
+const haveItDone = c('karwana|karwani|karana|karani|करवाना|करवानी');
+/** All that a wish such as "mujhe kal CBC karwana hai" may hold. "Kyun" or "zaroori" would make it a medical question. */
+const wishWord = c('karwana|karwani|karana|karani|mujhe|mujhko|hume|humein|hame|main|ka|ki|ke|aur|and|dono|both|today|tomorrow|aaj|kal|parso|subah|shaam|sham|dopahar|करवाना|करवानी|मुझे|हमें|का|की|और|आज|कल');
+const price = c('price|prices|rate|rates|cost|charge|charges|fees', 'कीमत|रेट|खर्चा');
+const both = c('dono|both|दोनों');
+const and = c('aur|and|ya|or|plus|और|या');
 const isHealthWord = (token: string) => [symptom, disease, medicineWord, labValue].some((concept) => concept.isIn([token]));
 /** "Complete blood count (CBC)" has two names. */
 const namesIn = (title: string) => title.split(/[(),/;]/).map(tokenize).filter((words) => words.length > 0);
 
 /**
  * Hides the clinic's own names for what it offers, because they can hold a health word: "General Medicine", "Thyroid test".
- * "Thyroid" alone is never hidden. It needs the word "test", "profile" or similar next to it.
+ * "Thyroid" alone is never hidden. It needs the word "test", "price" or similar next to it, or another test: "thyroid and CBC price".
  */
 function hideOffers(message: readonly string[], offers: readonly string[]): string[] {
   const tokens = inEnglish(message);
   const hidden = [...message];
-  const isJoiner = (index: number) => joiner.isIn([tokens[index] ?? '']);
-  for (const words of offers.flatMap(namesIn)) {
+  const isAt = (concept: Concept, index: number) => concept.isIn([tokens[index] ?? '']);
+  const isJoiner = (index: number) => isAt(joiner, index);
+  const names = offers.flatMap(namesIn);
+  // The second time, "thyroid" in "thyroid and CBC price" is next to a name that is known by now.
+  for (const words of [...names, ...names]) {
     const own = words.filter((word) => !testWord.isIn([word]));
     if (own.length === 0) continue;
     const needsTestWord = own.some(isHealthWord) && (words.length === 1 || own.length < words.length);
@@ -158,9 +176,11 @@ function hideOffers(message: readonly string[], offers: readonly string[]): stri
         return tokens[next++] === word;
       });
       if (!isNamed) continue;
-      const after = isJoiner(next) ? next + 1 : next;
-      const hasTestWord = testWord.isIn([tokens[after] ?? '']);
-      if (needsTestWord && !hasTestWord) continue;
+      let after = next;
+      while (isJoiner(after) || isAt(both, after)) after++;
+      const hasTestWord = isAt(testWord, after);
+      const isTest = hasTestWord || isAt(price, after) || isAt(haveItDone, after) || (isAt(and, next) && hidden[next + 1] === OFFER);
+      if (needsTestWord && !isTest) continue;
       hidden.fill(OFFER, start, hasTestWord ? after + 1 : next);
     }
   }
@@ -182,6 +202,7 @@ export function triageMessage(message: string, knownNames: readonly string[] = [
   if (plain.topics.some((topic) => topic === 'result' || topic === 'treatment') || (plain.topics.length > 0 && tokens.some((token) => /\d/.test(token)))) return plain;
   const hidden = hideOffers(tokens, offers);
   if (!hidden.includes(OFFER) || judgement.isIn(hidden)) return plain;
+  if (needOfTest.isIn(hidden)) return { ...plain, route: 'clinical', topics: [...plain.topics, 'treatment'] };
   const known = triageWords(text, hidden, knownNames);
   return known.route === 'automatic' ? known : plain;
 }
@@ -199,8 +220,9 @@ function triageWords(text: string, tokens: readonly string[], knownNames: readon
   });
   const polite = new Set([...shortReply.find(tokens), ...replyFiller.find(tokens)].flatMap(({ start, end }) => Array.from({ length: end - start + 1 }, (_, offset) => start + offset)));
   const isReply = tokens.length <= MAX_SHORT_REPLY_WORDS && ((shortReply.isIn(tokens) && polite.size === tokens.length) || (tokens.length === 1 && onlyNumber.test(tokens[0] ?? '')));
-  /** Only the name of a department or a test, such as the answer to "Which doctor would you like to see?" */
-  const isOffer = tokens.includes(OFFER) && tokens.every((token, index) => token === OFFER || polite.has(index));
+  const wantsIt = haveItDone.isIn(tokens);
+  /** Only the name of a department or a test, such as the answer to "Which doctor would you like to see?", or "CBC karwana hai". */
+  const isOffer = tokens.includes(OFFER) && tokens.every((token, index) => token === OFFER || polite.has(index) || (wantsIt && wishWord.isIn([token])));
   const administrative = isReply || isOffer || wantsNoMessages || request.isIn(tokens) || isAboutVisit(tokens);
   const topics = topicsIn(tokens);
   // "Stop messaging me, you people" is a clear wish, whatever else it says.

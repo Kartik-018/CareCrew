@@ -4,7 +4,7 @@ To continue in a new session: read `PROJECT_BRIEF.md` and this file, then carry 
 
 ## Now
 
-- **Working on:** all 12 phases are built. A last check of the brief against the app is under way.
+- **Working on:** nothing. All 12 phases are built and Section 16 of the brief is checked, except for the real accounts, which need the steps in `BROWSER_SETUP.md`.
 - **Branch:** `main`, remote `origin` = https://github.com/Kartik-018/CareCrew.git
 - **Last pushed commit:** run `git log origin/main -1`. The commit that updates this file cannot contain its own hash.
 - **Commit rule:** commits carry Kartik's git identity only, with no co-author or tool attribution lines.
@@ -122,6 +122,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] `README.md`, `SAFETY.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `.env.example`
 - [x] Pages stay fast with a year of data (decision 40)
 - [x] About 800 new messages and whole conversations sent through the rules: many more emergencies recognised, a visit is cancelled only on a clear request, choices and emoji understood (decision 41)
+- [x] The diagnostic centre tried with everyday questions: tests, packages and home collection are booked through staff, which test somebody needs goes to a doctor, and a question in between no longer loses a choice (decision 42)
 - [x] Fresh-clone test on 2026-12-26: a new clone was set up, passed `pnpm run verify` and played the guided demo to the end
 
 ## Known issues and open questions
