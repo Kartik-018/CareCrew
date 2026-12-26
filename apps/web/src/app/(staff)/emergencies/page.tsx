@@ -27,7 +27,7 @@ export default async function EmergenciesPage() {
               </div>
               {alert.level === 'gentle' && <p className="text-sm font-medium">{t('emergencies.gentle')}</p>}
               {alert.byAi && <p className="text-muted text-sm">{t('emergencies.byAi')}</p>}
-              <blockquote className="my-3 text-lg">{alert.text}</blockquote>
+              <blockquote className="my-3 text-lg wrap-anywhere">{alert.text}</blockquote>
               <div className="mb-4 flex flex-wrap gap-2">
                 <CallLink phone={alert.patient.phone} className="button-primary" />
                 {alert.status === 'active' ? <ActionButton label={t('emergencies.acknowledge')} run={acknowledgeAction.bind(null, alert.id)} /> : <p className="self-center text-sm">{t('emergencies.acknowledged')}</p>}
@@ -45,7 +45,7 @@ export default async function EmergenciesPage() {
           {closed.map((alert) => (
             <li key={alert.id} className="px-4 py-3">
               <p className="font-medium">{alert.patient.name}</p>
-              <p className="text-sm">{alert.closingNote}</p>
+              <p className="text-sm wrap-anywhere">{alert.closingNote}</p>
               <Time at={alert.at} />
             </li>
           ))}

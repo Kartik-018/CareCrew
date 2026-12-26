@@ -4,9 +4,10 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { enterAs, expect, test } from './helpers';
 
-/** Each page, opened by a role that may use it. A link pattern opens the first record in that list. */
-const PAGES: Readonly<Record<string, readonly (string | { in: string; link: RegExp })[]>> = {
-  Receptionist: ['/home', '/inbox', { in: '/inbox', link: /^\/inbox\/./ }, '/approvals', '/emergencies', '/calendar', '/patients', { in: '/patients', link: /^\/patients\/./ }, '/reports', '/simulator', '/account', '/demo-inbox', '/no-such-page'],
+/** Each page, opened by a role that may use it. A link pattern opens the first record in that list, or the one of a person. */
+const PAGES: Readonly<Record<string, readonly (string | { in: string; link: RegExp; of?: string })[]>> = {
+  // The chat of Diya Sample holds a long private link.
+  Receptionist: ['/home', '/inbox', { in: '/inbox', link: /^\/inbox\/./ }, { in: '/inbox', link: /^\/inbox\/./, of: 'Diya Sample' }, '/approvals', '/emergencies', '/calendar', '/patients', { in: '/patients', link: /^\/patients\/./ }, '/reports', '/simulator', '/account', '/demo-inbox', '/no-such-page'],
   Nurse: ['/home', '/clinical', '/care', '/reports', { in: '/patients', link: /^\/patients\/./ }, { in: '/inbox', link: /^\/inbox\/./ }],
   Doctor: ['/home', '/clinical', '/care', '/calendar', '/patients'],
   Billing: ['/home', '/bills', '/patients'],
@@ -51,7 +52,8 @@ for (const { name, viewport, colorScheme, isHindi } of SCREENS) {
         where = typeof target === 'string' ? target : `${target.in}/...`;
         await page.goto(typeof target === 'string' ? target : target.in);
         if (typeof target !== 'string') {
-          const links = await page.getByRole('main').getByRole('link').evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? ''));
+          const all = page.getByRole('main').getByRole('link');
+          const links = await (target.of ? all.filter({ hasText: target.of }) : all).evaluateAll((found) => found.map((link) => link.getAttribute('href') ?? ''));
           const first = links.find((link) => target.link.test(link));
           if (first === undefined) {
             found.push(`${target.in} has no link to a record`);

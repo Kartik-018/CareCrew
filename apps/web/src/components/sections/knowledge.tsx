@@ -83,7 +83,7 @@ export async function KnowledgeSection() {
                       <h3 className="font-semibold">{entry.title}</h3>
                       {entry.pricePaise !== undefined && <span className="font-serif text-lg font-semibold">{formatRupees(entry.pricePaise)}</span>}
                     </div>
-                    <p className="mt-1 whitespace-pre-line">{entry.body}</p>
+                    <p className="mt-1 wrap-anywhere whitespace-pre-line">{entry.body}</p>
                     <details className="mt-1">
                       <summary className="text-link min-h-11 cursor-pointer py-3 text-sm">
                         {t('knowledge.edit')} <span className="sr-only">{entry.title}</span>

@@ -61,7 +61,7 @@ export default async function FeedbackPage() {
                             <Star key={star} aria-hidden className={`size-5 ${star <= opinion.rating ? 'fill-current' : 'opacity-40'}`} />
                           ))}
                         </p>
-                        {opinion.comment && <p className="mt-2">{opinion.comment === CLINICAL_COMMENT ? staffText(locale, opinion.comment) : opinion.comment}</p>}
+                        {opinion.comment && <p className="mt-2 wrap-anywhere">{opinion.comment === CLINICAL_COMMENT ? staffText(locale, opinion.comment) : opinion.comment}</p>}
                         {opinion.resolutionNote && (
                           <p className="border-success mt-2 border-l-4 pl-3 text-sm">
                             {t('feedback.whatWeDid')}: {opinion.resolutionNote}

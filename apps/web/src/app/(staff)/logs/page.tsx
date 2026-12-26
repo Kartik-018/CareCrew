@@ -96,7 +96,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
                           ))}
                         </ul>
                       )}
-                      <dl className="text-muted mt-2 space-y-1 break-words">
+                      <dl className="text-muted mt-2 space-y-1 wrap-anywhere">
                         {run.input && (
                           <div>
                             <dt className="inline font-medium">{t('logs.input')}:</dt> <dd className="inline">{say(`actions.${run.input}`, run.input)}</dd>

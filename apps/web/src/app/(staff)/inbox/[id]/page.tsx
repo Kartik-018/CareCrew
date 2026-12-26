@@ -60,7 +60,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
                       <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${message.from === 'patient' ? 'border-border border' : 'bg-bubble'}`}>
                         <p className="text-xs font-semibold">{message.from === 'patient' ? t('staff.patient') : message.from === 'staff' ? t('staff.staffMember') : t(`agents.${message.agent}` as Parameters<typeof t>[0])}</p>
                         {message.media && <p className="text-muted italic">{t(`staff.file_${message.media}`)}</p>}
-                        {message.text !== '' && <p className={`break-words whitespace-pre-wrap ${message.text === undefined ? 'text-muted italic' : ''}`}>{message.text ?? t('staff.hidden')}</p>}
+                        {message.text !== '' && <p className={`wrap-anywhere whitespace-pre-wrap ${message.text === undefined ? 'text-muted italic' : ''}`}>{message.text ?? t('staff.hidden')}</p>}
                         <Time at={message.at} />
                         {(message.status === 'delivered' || message.status === 'read') && <span className="text-muted text-xs"> · {t(`staff.message_${message.status}`)}</span>}
                         {message.status === 'failed' && <p className="text-xs font-semibold">{t('staff.message_failed')}</p>}
