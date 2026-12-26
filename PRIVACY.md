@@ -85,7 +85,7 @@ The three years follow the medical council's rule for hospital records. The one-
 | Doctor | Only their own | Only their own | Only their own | No | Clinical inbox, follow-ups |
 | Billing | Yes | No | No | Yes | |
 | Manager | Names and numbers hidden | No | No | No | Numbers, approvals, feedback, agents |
-| Admin | Names and numbers hidden | No | No | No | Staff, settings, privacy, logs, backups |
+| Admin | Names and numbers hidden | Only in the agent log, without names and numbers | No | No | Staff, settings, privacy, logs, backups |
 
 - **An emergency is the exception.** Every role can see an open alert and call the patient, because whoever sees it first must act. After it is closed, only doctors and nurses can read the message.
 - An administrator can download a patient's data for a request, and a backup of the whole clinic. Both are recorded.

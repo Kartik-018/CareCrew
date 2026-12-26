@@ -49,6 +49,7 @@ describe('masking', () => {
     const masked = maskText(text, ['Rohan Shah']);
     expect(masked).toBe('[name] here, dob [date], call [number] or [email], link [link]');
     expect(maskText('born 15 aug 1990 or 3rd March, 2001')).toBe('born [date] or [date]');
+    expect(maskText('Sat, 26 Dec, 10:00 am or 27 dec 11 am, born 15 aug 90')).toBe('Sat, 26 Dec, 10:00 am or 27 dec 11 am, born [date]');
   });
 
   it('keeps times, prices and tokens readable', () => {

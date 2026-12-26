@@ -27,8 +27,10 @@ const config: NextConfig = {
   // PGlite loads its own files at run time, so it cannot be bundled.
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   poweredByHeader: false,
+  // `next dev` would add its own notes for AI tools to this folder.
+  agentRules: false,
   // Patients can add 5 earlier reports of 10 MB each. The files are checked again in `packages/office`.
-  experimental: { serverActions: { bodySizeLimit: '52mb' } },
+  experimental: { serverActions: { bodySizeLimit: '52mb' }, agentUpgrade: false },
 };
 
 export default createNextIntlPlugin('./src/i18n/request.ts')(config);

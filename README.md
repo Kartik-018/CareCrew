@@ -42,7 +42,7 @@ Then sign in as **Receptionist** and open the **Simulator**. The phone on the le
 | No-show and waitlist | A cancelled time goes to the next person waiting. |
 | Payment due, Unhappy patient, Parent books for a child, Self-harm, STOP | One rule each: polite, private, and safe. |
 
-Finish as **Manager** on the **Command centre**: reply time, no-shows, hours saved, dues collected, and zero unsafe messages.
+Finish as **Manager** on the **Command centre**: reply time, no-shows, hours saved, dues collected, and what the Supervisor stopped before it reached a patient.
 
 The app is in English and Hindi, light and dark, on a phone and on a desktop. The buttons are at the top of the page.
 
