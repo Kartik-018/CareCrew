@@ -1,5 +1,5 @@
 import { findLink, type Pipeline, type Services } from '@carecrew/agents';
-import { ageOn, istDateKey, newId, type ClinicRecordStamp, type Clinic, type Invoice, type Patient } from '@carecrew/core';
+import { ageOn, istDateKey, newId, type ClinicRecordStamp, type Clinic, type Invoice, type Patient, type SecureLink } from '@carecrew/core';
 import { z } from 'zod';
 import { OfficeProblem } from './desk';
 import type { PaymentProvider } from './payments';
@@ -31,6 +31,13 @@ export class PublicLinks {
     this.#services = services;
     this.#pipeline = pipeline;
     this.#payments = payments;
+  }
+
+  /** The language its page opens in. Hinglish is written in English letters, so those patients get the English page. */
+  async language(token: string, purpose: SecureLink['purpose']): Promise<'en' | 'hi' | undefined> {
+    const found = await findLink(this.#services, token, purpose);
+    const patient = found && (await found.store.patients.get(found.link.patientId));
+    return patient && (patient.language === 'hi' ? 'hi' : 'en');
   }
 
   async report(token: string): Promise<{ clinic: string; expiresAt: string } | undefined> {

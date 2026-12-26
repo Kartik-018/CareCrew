@@ -302,6 +302,12 @@ describe('reports and private links', () => {
     const { links, clinic, clock } = office;
     const { token, patient } = await shared();
     expect(await links.report(token)).toMatchObject({ clinic: 'Neem Tree Clinic' });
+    for (const [spoken, page] of [['hi', 'hi'], ['hinglish', 'en'], ['en', 'en']] as const) {
+      await clinic.patients.update(patient.id, { language: spoken });
+      expect(await links.language(token, 'report')).toBe(page);
+    }
+    // The wrong kind of link, or one that has ended, says nothing about the patient.
+    expect(await links.language(token, 'payment')).toBeUndefined();
     const [report] = await clinic.reports.list({ where: { patientId: patient.id } });
     expect(report?.status).toBe('shared');
     expect((await links.reportFile(token))?.type).toBe('application/pdf');
@@ -309,6 +315,7 @@ describe('reports and private links', () => {
     expect(await clinic.auditLog.list({ where: { patientId: patient.id, entity: 'reports', action: 'view' } })).not.toEqual([]);
     clock.advanceBy(24 * HOUR_MS);
     expect(await links.reportFile(token)).toBeUndefined();
+    expect(await links.language(token, 'report')).toBeUndefined();
     expect(await links.report('demo-clinic.nonsense')).toBeUndefined();
   });
 

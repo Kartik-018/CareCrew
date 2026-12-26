@@ -1,8 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
 import { enterAs, expect, test } from './helpers';
+import { keepPicture, problemsOn, SCREENS } from './screens';
 
 /** Each page, opened by a role that may use it. A link pattern opens the first record in that list, or the one of a person. */
 const PAGES: Readonly<Record<string, readonly (string | { in: string; link: RegExp; of?: string })[]>> = {
@@ -14,24 +11,6 @@ const PAGES: Readonly<Record<string, readonly (string | { in: string; link: RegE
   Manager: ['/home', '/approvals', '/calendar', '/feedback', '/agents', '/agents/safety', '/agents/scheduler', '/knowledge', '/templates', '/settings', '/settings/doctors'],
   Admin: ['/home', '/settings/staff', '/settings/connections', '/settings/data', '/privacy', '/privacy/consent', '/privacy/log', '/privacy/breach', '/logs', '/logs/jobs', '/onboarding'],
 };
-const SCREENS = [
-  { name: 'phone, Hindi, dark', viewport: { width: 360, height: 740 }, colorScheme: 'dark', isHindi: true },
-  { name: 'desktop, English, light', viewport: { width: 1366, height: 768 }, colorScheme: 'light', isHindi: false },
-] as const;
-/** Set this to a folder to keep a picture of every page. */
-const pictures = process.env['E2E_PICTURES'];
-
-/** What is wrong with the page that is open now: too wide, no heading, or a problem for people who use assistive tools. */
-async function problemsOn(page: Page): Promise<string[]> {
-  const problems: string[] = [];
-  const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  if (extra > 0) problems.push(`is ${extra} px wider than the screen`);
-  const headings = await page.getByRole('heading', { level: 1 }).count();
-  if (headings !== 1) problems.push(`has ${headings} main headings`);
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-  for (const { id, nodes } of violations) problems.push(`${id}: ${nodes.slice(0, 3).map((node) => node.html.slice(0, 160)).join(' | ')}`);
-  return problems;
-}
 
 for (const { name, viewport, colorScheme, isHindi } of SCREENS) {
   for (const [role, pages] of Object.entries(PAGES)) {
@@ -65,10 +44,7 @@ for (const { name, viewport, colorScheme, isHindi } of SCREENS) {
         for (const problem of await problemsOn(page)) found.push(`${where} ${problem}`);
         // A page that the role may not open would pass every check above without being looked at.
         if (await page.getByText(isHindi ? 'आपकी भूमिका में' : 'Your role does not include this page.').count()) found.push(`${where} is closed to this role`);
-        if (pictures) {
-          mkdirSync(pictures, { recursive: true });
-          await page.screenshot({ path: join(pictures, `${isHindi ? 'phone' : 'desktop'}-${role}${where.replaceAll('/', '_')}.png`), fullPage: true });
-        }
+        await keepPicture(page, `${isHindi ? 'phone' : 'desktop'}-${role}${where}`);
       }
       await context.close();
       expect(found).toEqual([]);

@@ -7,7 +7,6 @@ import { submitRegistration, type FormResult } from '@/server/patient-actions';
 
 const ADULT_AGE = 18;
 
-
 function isMinor(birthDate: string): boolean {
   if (!birthDate) return false;
   const adultOn = new Date(birthDate);

@@ -223,3 +223,9 @@ About 100 ordinary messages were sent to the demo clinics with the rules alone. 
 - **A question about cancelling never cancels.** "Is my appointment cancelled?" and "cancellation charges" are questions.
 - **A test the clinic has not written about goes to staff**, because a list of other tests would not answer the question.
 - **The past week in the demo is played through the real agents** when the demo starts, so its figures, chats and logs are genuine.
+
+## 38. Private links open in the patient's language
+
+- The report, form and payment pages open in Hindi for a patient who writes in Hindi, because agreeing to a consent text you cannot read is not consent. Hinglish uses English letters, so those patients get the English page.
+- The order is: the language chosen at the top of the page, then the patient's language, then the browser's.
+- A link that has ended does not use the patient's language, so it says nothing about anybody.

@@ -68,6 +68,8 @@ export function proxy(request: NextRequest): NextResponse {
     // Next.js puts the number from here on its own scripts, and the layout on the others.
     headers.set('content-security-policy', policy);
     headers.set('x-nonce', nonce);
+    // A private link opens in the language of its patient.
+    headers.set('x-page', pathname);
     response = NextResponse.next({ request: { headers } });
     response.headers.set('content-security-policy', policy);
   }
