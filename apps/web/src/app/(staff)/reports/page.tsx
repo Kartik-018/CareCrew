@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { ReportDesk } from '@carecrew/office';
 import { ActionButton, ActionForm } from '@/components/actions';
-import { Allowed, Empty, Field, Fold, PageTitle } from '@/components/page-parts';
+import { Allowed, Empty, Field, Fold, LatestOnly, PageTitle } from '@/components/page-parts';
 import { PatientPicker } from '@/components/patient-picker';
 import { Time } from '@/components/time';
 import { addReport, finishReport, remindReport } from '@/server/desk-actions';
@@ -81,6 +81,7 @@ export default async function ReportsPage() {
                   </section>
                 );
               })}
+              <LatestOnly shown={reports.filter((report) => report.status === 'shared' || report.status === 'viewed').length} />
             </>
           );
         }}

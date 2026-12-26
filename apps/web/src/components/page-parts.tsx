@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { LATEST } from '@carecrew/office';
 import type { Permission } from '@carecrew/security';
 import { getOffice } from '@/server/staff';
 
@@ -15,6 +16,12 @@ export function PageTitle({ title, intro }: { title: string; intro?: string }) {
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="card text-muted py-10 text-center">{children}</p>;
+}
+
+/** Below a list that holds only the latest finished records, so nobody thinks that an older one is lost. */
+export async function LatestOnly({ shown }: { shown: number }) {
+  const t = await getTranslations('staff');
+  return shown < LATEST ? null : <p className="text-muted mt-3 text-sm">{t('latestOnly', { count: LATEST })}</p>;
 }
 
 /** Shows a plain message instead of the page when the role does not include it. */

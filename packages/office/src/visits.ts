@@ -1,4 +1,5 @@
 import { freeSlots, istDayAt, type Appointment, type Doctor } from '@carecrew/core';
+import { bookedAround } from '@carecrew/agents';
 import type { Verdict } from '@carecrew/safety';
 import { ConflictError } from '@carecrew/store';
 import { Desk, OfficeProblem, type PatientSummary } from './desk';
@@ -35,7 +36,8 @@ export class VisitDesk extends Desk {
   async day(date: Date): Promise<DoctorDay[]> {
     await this.require('appointments.view', 'appointments');
     const [from, until] = [istDayAt(date, 0), istDayAt(date, 1)];
-    const [doctors, visits, patients] = await Promise.all([this.store.doctors.list({ orderBy: 'name' }), this.store.appointments.list({ orderBy: 'startsAt' }), this.allPatients()]);
+    const [doctors, visits] = await Promise.all([this.store.doctors.list({ orderBy: 'name' }), this.store.appointments.list({ from: { startsAt: from.toISOString() }, until: { startsAt: until.toISOString() }, orderBy: 'startsAt' })]);
+    const patients = await this.patientsWith(visits.map((visit) => visit.patientId));
     await this.audit('view', 'appointments');
     return doctors
       .filter((doctor) => doctor.active && (this.staff.role !== 'doctor' || doctor.id === this.staff.doctorId))
@@ -44,7 +46,7 @@ export class VisitDesk extends Desk {
         name: doctor.name,
         speciality: doctor.speciality,
         visits: visits
-          .filter((visit) => visit.doctorId === doctor.id && visit.startsAt >= from.toISOString() && visit.startsAt < until.toISOString() && visit.status !== 'cancelled')
+          .filter((visit) => visit.doctorId === doctor.id && visit.status !== 'cancelled')
           .flatMap((visit) => {
             const patient = patients.get(visit.patientId);
             return patient ? [{ id: visit.id, patient: this.summary(patient), startsAt: visit.startsAt, endsAt: visit.endsAt, token: visit.token, status: visit.status, visitType: visit.visitType }] : [];
@@ -55,15 +57,14 @@ export class VisitDesk extends Desk {
 
   async waitlist(): Promise<WaitingPatient[]> {
     await this.require('appointments.manage', 'waitlist');
-    const [entries, doctors, patients] = await Promise.all([this.store.waitlist.list(), this.store.doctors.list(), this.allPatients()]);
+    const [entries, doctors] = await Promise.all([this.store.waitlist.list({ oneOf: { status: ['waiting', 'offered'] }, from: { until: this.now() } }), this.store.doctors.list()]);
+    const patients = await this.patientsWith(entries.map((entry) => entry.patientId));
     await this.audit('view', 'waitlist');
-    return entries
-      .filter((entry) => (entry.status === 'waiting' || entry.status === 'offered') && entry.until > this.now())
-      .flatMap((entry) => {
-        const patient = patients.get(entry.patientId);
-        const doctor = doctors.find((item) => item.id === entry.doctorId);
-        return patient && doctor ? [{ id: entry.id, patient: this.summary(patient), doctorName: doctor.name, from: entry.from, until: entry.until, offered: entry.status === 'offered' }] : [];
-      });
+    return entries.flatMap((entry) => {
+      const patient = patients.get(entry.patientId);
+      const doctor = doctors.find((item) => item.id === entry.doctorId);
+      return patient && doctor ? [{ id: entry.id, patient: this.summary(patient), doctorName: doctor.name, from: entry.from, until: entry.until, offered: entry.status === 'offered' }] : [];
+    });
   }
 
   /** Books a visit for a patient who called or walked in. */
@@ -132,8 +133,8 @@ export class VisitDesk extends Desk {
   async #freeTime(doctorId: string, startsAt: string, ignoreVisitId?: string): Promise<{ doctor: Doctor; endsAt?: string }> {
     const doctor = await this.store.doctors.get(doctorId);
     if (!doctor?.active) throw new OfficeProblem('doctor_away');
-    const booked = (await this.store.appointments.list({ where: { doctorId, status: 'booked' } })).filter((visit) => visit.id !== ignoreVisitId);
     const start = new Date(startsAt);
+    const booked = (await bookedAround(this.store, doctorId, start)).filter((visit) => visit.id !== ignoreVisitId);
     const [slot] = freeSlots(doctor, booked, start, new Date(start.getTime() + 1), this.clock.now());
     return { doctor, endsAt: slot?.endsAt.toISOString() };
   }

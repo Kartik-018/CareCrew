@@ -1,6 +1,6 @@
 import type { Invoice } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
-import { Desk, OfficeProblem, type PatientSummary } from './desk';
+import { Desk, LATEST, OfficeProblem, type PatientSummary } from './desk';
 
 export interface BillCard {
   id: string;
@@ -21,9 +21,17 @@ export interface PriceRow {
 
 /** Dues, payments and insurance claims. */
 export class BillDesk extends Desk {
+  /** Every bill that is due or waits for an insurer, and the latest settled ones. */
   async list(): Promise<BillCard[]> {
     await this.require('billing.manage', 'invoices');
-    const [bills, patients] = await Promise.all([this.store.invoices.list({ orderBy: 'dueAt', descending: true }), this.visiblePatients()]);
+    const newestFirst = { orderBy: 'dueAt', descending: true } as const;
+    const [due, settled, claimed] = await Promise.all([
+      this.store.invoices.list({ where: { status: 'due' }, ...newestFirst }),
+      this.store.invoices.list({ oneOf: { status: ['paid', 'cancelled'] }, ...newestFirst, limit: LATEST }),
+      this.store.invoices.list({ where: { claimStatus: 'submitted' }, ...newestFirst }),
+    ]);
+    const bills = [...new Map([...due, ...settled, ...claimed].map((bill) => [bill.id, bill])).values()];
+    const patients = await this.visiblePatients(bills.map((bill) => bill.patientId));
     await this.audit('view', 'invoices');
     return bills.flatMap((bill) => {
       const patient = patients.get(bill.patientId);

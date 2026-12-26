@@ -63,12 +63,15 @@ const DEFAULTS: AgentChoices = { enabled: true, autonomy: 'auto_safe', tone: 'wa
 export class SetupDesk extends Desk {
   async agents(): Promise<AgentCard[]> {
     await this.require('agents.manage', 'agentSettings');
-    const [settings, runs] = await Promise.all([this.store.agentSettings.list(), this.store.agentRuns.list({ descending: true })]);
     const since = new Date(this.clock.now().getTime() - RECENT_DAYS * DAY_MS).toISOString();
-    return AGENT_IDS.map((agent) => {
+    const [settings, runs, latest] = await Promise.all([
+      this.store.agentSettings.list(),
+      this.store.agentRuns.list({ from: { createdAt: since } }),
+      Promise.all(AGENT_IDS.map((agent) => this.store.agentRuns.list({ ...(agent === 'supervisor' ? { oneOf: { decision: CHECKED } } : { where: { agent } }), descending: true, limit: RECENT_STEPS }))),
+    ]);
+    return AGENT_IDS.map((agent, index) => {
       const saved = settings.find((setting) => setting.agent === agent) ?? DEFAULTS;
-      const own = runs.filter((run) => (agent === 'supervisor' ? CHECKED.includes(run.decision) : run.agent === agent));
-      const recent = own.filter((run) => run.createdAt >= since);
+      const recent = runs.filter((run) => (agent === 'supervisor' ? CHECKED.includes(run.decision) : run.agent === agent));
       return {
         agent,
         isAlwaysOn: ALWAYS_ON.includes(agent),
@@ -78,7 +81,7 @@ export class SetupDesk extends Desk {
         hours: saved.hours,
         languages: saved.languages,
         templates: (Object.keys(TEMPLATES) as TemplateName[]).filter((name) => TEMPLATES[name].agent === agent),
-        recent: own.slice(0, RECENT_STEPS).map(crewStep),
+        recent: (latest[index] ?? []).map(crewStep),
         runs: recent.length,
         stopped: recent.filter((run) => run.decision === 'block').length,
         failed: recent.filter((run) => run.decision.startsWith('failed')).length,
@@ -222,7 +225,7 @@ export class SetupDesk extends Desk {
       return { visitsOnLeave: 0 };
     }
     if (!(await this.store.doctors.get(id))) throw new OfficeProblem('handled');
-    const visits = (await this.store.appointments.list({ where: { doctorId: id, status: 'booked' } })).filter((visit) => visit.startsAt > this.now());
+    const visits = await this.store.appointments.list({ where: { doctorId: id, status: 'booked' }, from: { startsAt: this.now() } });
     if (!active && visits.length > 0) throw new OfficeProblem('has_visits');
     await this.store.doctors.update(id, { ...fields, updatedAt: this.now() });
     await this.audit('update', 'doctors', id, undefined, fields.name);

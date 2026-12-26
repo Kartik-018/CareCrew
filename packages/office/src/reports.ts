@@ -1,6 +1,6 @@
 import type { Report } from '@carecrew/core';
 import type { Verdict } from '@carecrew/safety';
-import { Desk, OfficeProblem, type PatientSummary } from './desk';
+import { Desk, LATEST, OfficeProblem, type PatientSummary } from './desk';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const SIGNATURES = [
@@ -34,9 +34,16 @@ export interface ReportCard {
 
 /** Lab and test reports. The Reports agent delivers them after an identity check. */
 export class ReportDesk extends Desk {
+  /** Every report that waits for the clinic or the patient, and the latest delivered ones. */
   async list(): Promise<ReportCard[]> {
     await this.require('reports.view_status', 'reports');
-    const [reports, patients] = await Promise.all([this.store.reports.list({ orderBy: 'updatedAt', descending: true }), this.visiblePatients()]);
+    const newestFirst = { orderBy: 'updatedAt', descending: true } as const;
+    const [open, delivered] = await Promise.all([
+      this.store.reports.list({ oneOf: { status: ['processing', 'ready'] }, ...newestFirst }),
+      this.store.reports.list({ oneOf: { status: ['shared', 'viewed'] }, ...newestFirst, limit: LATEST }),
+    ]);
+    const reports = [...open, ...delivered];
+    const patients = await this.visiblePatients(reports.map((report) => report.patientId));
     await this.audit('view', 'reports');
     return reports.flatMap((report) => {
       const patient = patients.get(report.patientId);

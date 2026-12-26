@@ -70,9 +70,14 @@ export async function announceFreeSlot(queue: JobQueue, { clinicId, doctorId, st
 
 /** The next token for a doctor on one day. Cancelled visits keep their number, so no two patients ever share one. */
 export async function nextToken(store: ClinicStore, doctorId: string, start: Date): Promise<number> {
-  const day = [istDayAt(start, 0).toISOString(), istDayAt(start, 1).toISOString()] as const;
-  const visits = await store.appointments.list({ where: { doctorId } });
-  return Math.max(0, ...visits.filter((visit) => visit.startsAt >= day[0] && visit.startsAt < day[1]).map((visit) => visit.token)) + 1;
+  const visits = await store.appointments.list({ where: { doctorId }, from: { startsAt: istDayAt(start, 0).toISOString() }, until: { startsAt: istDayAt(start, 1).toISOString() } });
+  return Math.max(0, ...visits.map((visit) => visit.token)) + 1;
+}
+
+/** The booked visits that can overlap with a time in this range. No visit is as long as a day. */
+export function bookedAround(store: ClinicStore, doctorId: string, from: Date, until: Date = from): Promise<Appointment[]> {
+  const [first, last] = [new Date(from.getTime() - DAY_MS), new Date(until.getTime() + DAY_MS)];
+  return store.appointments.list({ where: { doctorId, status: 'booked' }, from: { startsAt: first.toISOString() }, until: { startsAt: last.toISOString() } });
 }
 
 async function ownAppointment(appointmentId: string, { store, patientId }: ToolContext): Promise<Appointment> {
@@ -116,7 +121,7 @@ export const tools = {
     output: z.array(iso),
     async run({ doctorId, from, until, limit }, { store, services }) {
       const doctor = await doctorById(store, doctorId);
-      const booked = await store.appointments.list({ where: { doctorId, status: 'booked' } });
+      const booked = await bookedAround(store, doctorId, new Date(from), new Date(until));
       return freeSlots(doctor, booked, new Date(from), new Date(until), services.clock.now())
         .slice(0, limit)
         .map((slot) => slot.startsAt.toISOString());
@@ -131,7 +136,7 @@ export const tools = {
       const { patientId, store, services, queue } = context;
       const doctor = await doctorById(store, doctorId);
       const start = new Date(startsAt);
-      const booked = await store.appointments.list({ where: { doctorId, status: 'booked' } });
+      const booked = await bookedAround(store, doctorId, start);
       const [free] = freeSlots(doctor, booked, start, new Date(start.getTime() + 1), services.clock.now());
       if (!free) return { taken: true as const };
       const earlier = await store.appointments.list({ where: { patientId, status: 'completed' }, limit: 1 });

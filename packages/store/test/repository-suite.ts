@@ -45,6 +45,29 @@ export function repositorySuite(name: string, open: () => Promise<Store>): void 
       expect(await patients.get('p1')).toBeUndefined();
     });
 
+    it('finds records by a list of values and by a range', async () => {
+      const { appointments, patients, reports } = store.forClinic('c1');
+      for (const [id, hour, status] of [['a1', '09', 'completed'], ['a2', '10', 'booked'], ['a3', '11', 'booked'], ['a4', '12', 'no_show']] as const) {
+        await appointments.insert(appointment(id, { patientId: `p${id}`, startsAt: `2026-12-26T${hour}:00:00.000Z`, endsAt: `2026-12-26T${hour}:15:00.000Z`, status }));
+      }
+      await store.forClinic('c2').appointments.insert({ ...appointment('other'), clinicId: 'c2' });
+      const ids = async (options: Parameters<typeof appointments.list>[0]) => (await appointments.list({ orderBy: 'startsAt', ...options })).map((row) => row.id);
+      expect(await ids({ oneOf: { status: ['completed', 'no_show'] } })).toEqual(['a1', 'a4']);
+      expect(await ids({ oneOf: { patientId: ['pa2', 'pa4', 'nobody'] }, where: { status: 'booked' } })).toEqual(['a2']);
+      expect(await ids({ oneOf: { id: [] } })).toEqual([]);
+      expect(await ids({ oneOf: { id: ['a1', 'other'] } })).toEqual(['a1']);
+      // The first time is part of the range, the last is not.
+      expect(await ids({ from: { startsAt: '2026-12-26T10:00:00.000Z' }, until: { startsAt: '2026-12-26T12:00:00.000Z' } })).toEqual(['a2', 'a3']);
+      expect(await ids({ until: { startsAt: '2026-12-26T12:00:00.000Z' }, descending: true, limit: 2 })).toEqual(['a3', 'a2']);
+      // A field without a value is in no range.
+      await reports.insert({ ...base('r1'), patientId: 'p1', title: 'Demo', status: 'ready' });
+      await reports.insert({ ...base('r2'), patientId: 'p1', title: 'Demo', status: 'shared', sharedAt: time });
+      expect((await reports.list({ from: { sharedAt: '1970-01-01T00:00:00.000Z' } })).map((row) => row.id)).toEqual(['r2']);
+      expect((await reports.list({ until: { sharedAt: '2030-01-01T00:00:00.000Z' } })).map((row) => row.id)).toEqual(['r2']);
+      await patients.insert(patient('p1'));
+      expect((await patients.list({ oneOf: { id: ['p1', 'p2'] } })).map((row) => row.name)).toEqual(['Demo p1']);
+    });
+
     it('replaces one clinic in a single step, or not at all', async () => {
       const own = store.forClinic('c1');
       const empty = Object.fromEntries(Object.keys(entitySchemas).map((name) => [name, []])) as unknown as ClinicRecords;

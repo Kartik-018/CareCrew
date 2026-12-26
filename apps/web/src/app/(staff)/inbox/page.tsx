@@ -6,17 +6,22 @@ import { Time } from '@/components/time';
 import { staffText } from '@/i18n/staff-text';
 import { getOffice } from '@/server/staff';
 
+/** A busy clinic has thousands of chats, and this page refreshes itself, so it shows a part of them. */
+const PAGE = 50;
+const MOST = 500;
 const FILTERS: readonly ConversationFilter[] = ['all', 'needs_staff', 'new', 'booked', 'emergency'];
 
-export default async function InboxPage({ searchParams }: { searchParams: Promise<{ show?: string | string[] }> }) {
-  const [{ show }, t, locale] = await Promise.all([searchParams, getTranslations(), getLocale()]);
+export default async function InboxPage({ searchParams }: { searchParams: Promise<{ show?: string | string[]; count?: string | string[] }> }) {
+  const [{ show, count }, t, locale] = await Promise.all([searchParams, getTranslations(), getLocale()]);
   const filter = FILTERS.find((item) => item === show) ?? 'all';
+  const size = Math.min(MOST, Math.max(PAGE, Math.trunc(Number(count)) || PAGE));
   return (
     <>
       <PageTitle title={t('nav.inbox')} />
       <Allowed permission="patients.view">
         {async () => {
-          const conversations = await (await getOffice()).conversations(filter);
+          const found = await (await getOffice()).conversations(filter, size + 1);
+          const conversations = found.slice(0, size);
           return (
             <>
               <nav aria-label={t('staff.status')} className="mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -44,6 +49,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                     </li>
                   ))}
                 </ul>
+              )}
+              {found.length > size && size < MOST && (
+                <Link href={`/inbox?show=${filter}&count=${size + PAGE}`} scroll={false} className="button-quiet mt-4">
+                  {t('staff.older')}
+                </Link>
               )}
             </>
           );

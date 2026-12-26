@@ -1,5 +1,5 @@
 import type { CarePlan } from '@carecrew/core';
-import { Desk, OfficeProblem, type PatientSummary } from './desk';
+import { Desk, LATEST, OfficeProblem, type PatientSummary } from './desk';
 
 export interface CareCard {
   id: string;
@@ -24,10 +24,17 @@ export interface NewCarePlan {
 
 /** Follow-ups, vaccinations and care reminders. Only a doctor can write them, and agents repeat them word for word. */
 export class CareDesk extends Desk {
+  /** Everything planned, the next one first, and then the latest finished ones. */
   async list(): Promise<CareCard[]> {
     // Billing staff see patients but not who needs a follow-up or a vaccination.
     await this.require('appointments.view', 'carePlans');
-    const [plans, patients, doctors] = await Promise.all([this.store.carePlans.list({ orderBy: 'dueAt' }), this.visiblePatients(), this.store.doctors.list()]);
+    const [planned, finished, doctors] = await Promise.all([
+      this.store.carePlans.list({ where: { status: 'scheduled' }, orderBy: 'dueAt' }),
+      this.store.carePlans.list({ oneOf: { status: ['sent', 'done', 'stopped'] }, orderBy: 'dueAt', descending: true, limit: LATEST }),
+      this.store.doctors.list(),
+    ]);
+    const plans = [...planned, ...finished];
+    const patients = await this.visiblePatients(plans.map((plan) => plan.patientId));
     await this.audit('view', 'carePlans');
     return plans.flatMap((plan) => {
       const patient = patients.get(plan.patientId);

@@ -120,6 +120,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] About 100 everyday questions get a correct answer from the rules alone (decision 37), and the demo has a busy past week
 - [x] Tasks for the front desk show in the inbox with their reason, and "Done" clears them without a message. Notes for staff are in Hindi too
 - [x] `README.md`, `SAFETY.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `.env.example`
+- [x] Pages stay fast with a year of data (decision 40)
 - [ ] Fresh-clone test
 
 ## Known issues and open questions

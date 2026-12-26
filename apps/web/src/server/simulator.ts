@@ -1,5 +1,6 @@
 'use server';
 
+import { bookedAround } from '@carecrew/agents';
 import { DAY_MS, freeSlots, HOUR_MS, inDaytime, istDayAt, MINUTE_MS, newId } from '@carecrew/core';
 import { DEMO_CLINIC_ID, sampleReport } from '@carecrew/demo';
 import { crewStep, VisitDesk, type CrewStep } from '@carecrew/office';
@@ -106,8 +107,8 @@ export async function clinicEvent(phone: string, event: StaffEvent): Promise<Sim
     if (!waiting || !doctor) throw new Error('This patient is not on the waitlist');
     // Offers go out in the daytime only, so the clock moves to the morning if it is night.
     await pipeline.queue.fastForward(clock, inDaytime(clock.now()));
-    const booked = await clinic.appointments.list({ where: { doctorId: doctor.id, status: 'booked' } });
-    const slot = freeSlots(doctor, booked, new Date(clock.now().getTime() + HOUR_MS), new Date(waiting.until), clock.now())[0];
+    const [from, until] = [new Date(clock.now().getTime() + HOUR_MS), new Date(waiting.until)];
+    const [slot] = freeSlots(doctor, await bookedAround(clinic, doctor.id, from, until), from, until, clock.now());
     if (!slot) throw new Error('No time is free');
     await pipeline.outreach.timeFreed({ clinicId: DEMO_CLINIC_ID, doctorId: doctor.id, startsAt: slot.startsAt.toISOString() });
     await pipeline.queue.runDue();

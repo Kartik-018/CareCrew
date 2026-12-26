@@ -1,4 +1,5 @@
 import { entitySchemas, type EntityName } from '@carecrew/core';
+import type { ListOptions } from './types';
 
 export const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];
 
@@ -6,6 +7,16 @@ export const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];
 export type AnyRecord = { id: string; clinicId: string; createdAt: string; updatedAt: string };
 
 export const fieldOf = (value: AnyRecord, key: string): unknown => (value as unknown as Record<string, unknown>)[key];
+
+/** Whether a record fits the ranges and lists of a query. */
+export function fits(value: AnyRecord, { oneOf = {}, from = {}, until = {} }: Pick<ListOptions<AnyRecord>, 'oneOf' | 'from' | 'until'>): boolean {
+  const every = (rules: object, isRight: (own: unknown, rule: unknown) => boolean) => Object.entries(rules).every(([key, rule]) => rule === undefined || isRight(fieldOf(value, key), rule));
+  return (
+    every(oneOf, (own, allowed) => (allowed as unknown[]).includes(own)) &&
+    every(from, (own, first) => own !== undefined && compare(own, first) >= 0) &&
+    every(until, (own, end) => own !== undefined && compare(own, end) < 0)
+  );
+}
 
 function compare(a: unknown, b: unknown): number {
   if (a === b) return 0;

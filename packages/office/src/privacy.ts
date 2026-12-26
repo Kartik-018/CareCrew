@@ -65,7 +65,8 @@ export class PrivacyDesk extends Desk {
 
   async requests(): Promise<RequestRow[]> {
     await this.require('privacy.manage', 'privacyRequests');
-    const [requests, patients] = await Promise.all([this.store.privacyRequests.list({ descending: true }), this.allPatients()]);
+    const requests = await this.store.privacyRequests.list({ descending: true });
+    const patients = await this.patientsWith(requests.map((request) => request.patientId));
     await this.audit('view', 'privacyRequests');
     return requests.flatMap((request) => {
       const patient = patients.get(request.patientId);
@@ -186,14 +187,16 @@ export class PrivacyDesk extends Desk {
 
   async auditLog({ action, staffId, before }: AuditFilter = {}): Promise<{ rows: AuditRow[]; staff: { id: string; name: string }[]; next?: string }> {
     await this.require('privacy.manage', 'auditLog');
-    const [entries, staff, patients] = await Promise.all([this.store.auditLog.list({ where: action ? { action } : {}, descending: true }), this.store.staff.list({ orderBy: 'name' }), this.allPatients()]);
-    const found = entries.filter((entry) => (before === undefined || entry.createdAt < before) && (staffId === undefined || (entry.actor.kind === 'staff' && entry.actor.staffId === staffId)));
-    const page = found.slice(0, PAGE);
+    const [{ rows, next }, staff] = await Promise.all([
+      this.newest(this.store.auditLog, PAGE, { where: action ? { action } : {}, before, matches: ({ actor }) => staffId === undefined || (actor.kind === 'staff' && actor.staffId === staffId) }),
+      this.store.staff.list({ orderBy: 'name' }),
+    ]);
+    const patients = await this.patientsWith(rows.flatMap((entry) => entry.patientId ?? []));
     await this.audit('view', 'auditLog');
     return {
       staff: staff.map(({ id, name }) => ({ id, name })),
-      next: found.length > PAGE ? page.at(-1)?.createdAt : undefined,
-      rows: page.map((entry) => {
+      next,
+      rows: rows.map((entry) => {
         const { actor } = entry;
         const patient = entry.patientId === undefined ? undefined : patients.get(entry.patientId);
         return {

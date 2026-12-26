@@ -3,6 +3,12 @@ import type { Entities, EntityName, JobStore } from '@carecrew/core';
 export interface ListOptions<T> {
   /** Fields that must be equal. */
   where?: Partial<T>;
+  /** Fields that must be one of these values. Like the two below, only for ids, statuses and times, because the database cannot compare what is encrypted. */
+  oneOf?: { readonly [Key in keyof T]?: readonly T[Key][] };
+  /** Fields that must have this value or a later one. A field without a value never fits. */
+  from?: Partial<T>;
+  /** Fields that must come before this value. */
+  until?: Partial<T>;
   orderBy?: keyof T & string;
   descending?: boolean;
   limit?: number;

@@ -44,18 +44,20 @@ const MAX_RESULTS = 50;
 export class PatientDesk extends Desk {
   async search(query = '', limit = MAX_RESULTS): Promise<PatientRow[]> {
     await this.require('patients.view', 'patients');
-    const [patients, visits] = await Promise.all([this.visiblePatients(), this.store.appointments.list({ where: { status: 'booked' }, orderBy: 'startsAt' })]);
+    // Names are encrypted, so they are compared here and not in the database.
+    const patients = await this.visiblePatients();
     const wanted = query.trim().toLocaleLowerCase();
     const digits = wanted.replace(/\D/g, '');
     const found = [...patients.values()]
       .filter((patient) => !wanted || patient.name.toLocaleLowerCase().includes(wanted) || (digits.length >= 3 && patient.phone?.includes(digits)))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, limit);
+    const visits = await this.store.appointments.list({ where: { status: 'booked' }, oneOf: { patientId: found.map((patient) => patient.id) }, from: { startsAt: this.now() }, orderBy: 'startsAt' });
     await this.audit('view', 'patients', undefined, undefined, wanted ? 'Searched' : 'Opened the list');
     return found.map((patient) => ({
       ...this.summary(patient),
       age: patient.dateOfBirth === undefined ? undefined : ageOn(patient.dateOfBirth, this.clock.now()),
-      nextVisit: visits.find((visit) => visit.patientId === patient.id && visit.startsAt > this.now())?.startsAt,
+      nextVisit: visits.find((visit) => visit.patientId === patient.id)?.startsAt,
       optedOut: patient.optedOutAt !== undefined,
     }));
   }

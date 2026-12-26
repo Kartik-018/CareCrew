@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { ActionButton, TextAction } from '@/components/actions';
 import { CallLink } from '@/components/call-link';
-import { Empty, PageTitle } from '@/components/page-parts';
+import { Empty, LatestOnly, PageTitle } from '@/components/page-parts';
 import { Time } from '@/components/time';
 import { getOffice } from '@/server/staff';
 import { acknowledgeAction, closeEmergencyAction } from '@/server/staff-actions';
@@ -51,6 +51,7 @@ export default async function EmergenciesPage() {
           ))}
         </ul>
       )}
+      <LatestOnly shown={closed.length} />
     </>
   );
 }

@@ -23,7 +23,7 @@ import type { Services, Thread } from './services';
 import { languageFor } from './settings';
 import { TemplateSync } from './template-sync';
 import { fillTemplate } from './templates';
-import { announceFreeSlot, cancelReminders, FORM_LINK_MS, nextToken, scheduleReminders } from './tools';
+import { announceFreeSlot, bookedAround, cancelReminders, FORM_LINK_MS, nextToken, scheduleReminders } from './tools';
 import { formatDay, formatRupees, formatTime, TEMPLATES, templateText, wording, type TemplateName } from './wording';
 
 const FEEDBACK_AFTER_MS = 3 * HOUR_MS;
@@ -321,7 +321,7 @@ export class Outreach {
     const slot = String(job.payload['slot']);
     const doctor = await this.#doctor(store, doctorId);
     if (!doctor || Date.parse(slot) - now.getTime() < MIN_NOTICE_MS) return;
-    const booked = await store.appointments.list({ where: { doctorId, status: 'booked' } });
+    const booked = await bookedAround(store, doctorId, new Date(slot));
     if (freeSlots(doctor, booked, new Date(slot), new Date(Date.parse(slot) + 1), now).length === 0) return;
     const waiting = await store.waitlist.list({ where: { doctorId, status: 'waiting' } });
     for (const entry of waiting.filter((item) => item.from <= slot && slot < item.until)) {

@@ -4,7 +4,7 @@ import { formatRupees } from '@carecrew/agents';
 import { istDateKey } from '@carecrew/core';
 import { BillDesk } from '@carecrew/office';
 import { ActionButton, ActionForm, ConfirmButton } from '@/components/actions';
-import { Allowed, Badge, Empty, Field, Fold, PageTitle } from '@/components/page-parts';
+import { Allowed, Badge, Empty, Field, Fold, LatestOnly, PageTitle } from '@/components/page-parts';
 import { PatientPicker } from '@/components/patient-picker';
 import { Time } from '@/components/time';
 import { addBill, payBill, remindBill, setClaim } from '@/server/desk-actions';
@@ -117,6 +117,7 @@ export default async function BillsPage() {
                         );
                       })}
                     </ul>
+                    {group.items === settled && <LatestOnly shown={settled.length} />}
                   </section>
                 ))}
             </>

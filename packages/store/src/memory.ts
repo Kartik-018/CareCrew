@@ -1,6 +1,6 @@
 import { entitySchemas, type EntityName, type Job, type JobStore } from '@carecrew/core';
 import { MemoryFileStore } from './files';
-import { byField, ENTITY_NAMES, fieldOf, type AnyRecord } from './records';
+import { byField, ENTITY_NAMES, fieldOf, fits, type AnyRecord } from './records';
 import { Turns } from './turns';
 import { ConflictError, NotFoundError, uniqueKeys, type AccountRows, type AccountStorage, type ClinicRecords, type ClinicStore, type FileStore, type ListOptions, type Repository, type Store } from './types';
 
@@ -132,10 +132,10 @@ export class InMemoryStore implements Store {
     };
     return {
       get: (id) => Promise.resolve(structuredClone(find(id))),
-      list: ({ where = {}, orderBy = 'createdAt', descending = false, limit }: ListOptions<AnyRecord> = {}) => {
+      list: ({ where = {}, orderBy = 'createdAt', descending = false, limit, ...ranges }: ListOptions<AnyRecord> = {}) => {
         const wanted = Object.entries(where).filter(([, value]) => value !== undefined);
         const found = [...table.values()]
-          .filter((value) => value.clinicId === clinicId && wanted.every(([key, expected]) => fieldOf(value, key) === expected))
+          .filter((value) => value.clinicId === clinicId && wanted.every(([key, expected]) => fieldOf(value, key) === expected) && fits(value, ranges))
           .sort(byField(orderBy, descending));
         return Promise.resolve(structuredClone(limit === undefined ? found : found.slice(0, limit)));
       },

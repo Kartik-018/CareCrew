@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { entitySchemas, type EntityName, type Job, type JobStore } from '@carecrew/core';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Cipher } from '@carecrew/security';
 import { byField, ENTITY_NAMES, fieldOf, type AnyRecord } from '../records';
 import { Turns } from '../turns';
@@ -156,8 +157,18 @@ export class PostgresStore implements Store {
           const [row] = await tx.select().from(table).where(byId(id));
           return row && codec.fromRow(row);
         }),
-      list: async ({ where = {}, orderBy = 'createdAt', descending = false, limit }: ListOptions<AnyRecord> = {}) => {
+      list: async ({ where = {}, oneOf = {}, from = {}, until = {}, orderBy = 'createdAt', descending = false, limit }: ListOptions<AnyRecord> = {}) => {
         const conditions: SQL[] = [eq(clinicColumn, clinicId)];
+        const compare = <T>(rules: object, condition: (column: PgColumn, rule: T) => SQL) => {
+          for (const [field, rule] of Object.entries(rules) as [string, T | undefined][]) {
+            if (rule === undefined) continue;
+            if (!codec.isPlain(field)) throw new Error(`The database cannot compare ${name}.${field}, because it is encrypted`);
+            conditions.push(condition(codec.column(field), rule));
+          }
+        };
+        compare<unknown[]>(oneOf, (column, values) => inArray(column, values));
+        compare(from, gte);
+        compare(until, lt);
         // What the database cannot compare, because it is encrypted, is compared here.
         const left: [string, unknown][] = [];
         for (const [field, value] of Object.entries(where)) {

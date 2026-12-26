@@ -39,14 +39,11 @@ const isFailed = ({ decision, tools }: AgentRun) => decision.startsWith('failed'
 export class LogDesk extends Desk {
   async runs({ filter = 'all', agent, before }: { filter?: RunFilter; agent?: AgentId; before?: string } = {}): Promise<{ rows: RunRow[]; next?: string }> {
     await this.require('logs.view', 'agentRuns');
-    const found = (await this.store.agentRuns.list({ where: agent ? { agent } : {}, descending: true })).filter(
-      (run) => (before === undefined || run.createdAt < before) && (filter === 'all' || (filter === 'stopped' ? isStopped(run) : isFailed(run))),
-    );
-    const page = found.slice(0, PAGE);
+    const { rows, next } = await this.newest(this.store.agentRuns, PAGE, { where: agent ? { agent } : {}, before, matches: { all: undefined, stopped: isStopped, failed: isFailed }[filter] });
     await this.audit('view', 'agentRuns');
     return {
-      next: found.length > PAGE ? page.at(-1)?.createdAt : undefined,
-      rows: page.map((run) => ({
+      next,
+      rows: rows.map((run) => ({
         id: run.id,
         at: run.createdAt,
         agent: run.agent,
@@ -88,12 +85,11 @@ export class LogDesk extends Desk {
     await this.require('logs.view', 'agentRuns');
     const now = this.clock.now();
     const since = istDayAt(now, 1 - toIst(now).day).toISOString();
-    const [[clinic], runs, messages] = await Promise.all([this.store.clinics.list({ limit: 1 }), this.store.agentRuns.list(), this.store.messages.list({ where: { direction: 'outbound' } })]);
+    const [[clinic], runs, messages] = await Promise.all([this.store.clinics.list({ limit: 1 }), this.store.agentRuns.list({ from: { createdAt: since } }), this.store.messages.list({ where: { direction: 'outbound' }, from: { sentAt: since } })]);
     const rates = clinic?.rates ?? DEFAULT_RATES;
-    const read = runs.filter((run) => run.createdAt >= since && run.costPaise > 0);
-    const sent = messages.filter((message) => message.sentAt >= since);
-    const templateMessages = sent.filter((message) => message.templateId !== undefined).length;
-    const replyMessages = sent.length - templateMessages;
+    const read = runs.filter((run) => run.costPaise > 0);
+    const templateMessages = messages.filter((message) => message.templateId !== undefined).length;
+    const replyMessages = messages.length - templateMessages;
     return {
       ai: read.reduce((sum, run) => sum + run.costPaise, 0),
       aiReads: read.length,

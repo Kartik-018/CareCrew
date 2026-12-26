@@ -1,10 +1,10 @@
 import { Star } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { CLINICAL_COMMENT } from '@carecrew/agents';
-import { FeedbackDesk } from '@carecrew/office';
+import { FeedbackDesk, LATEST } from '@carecrew/office';
 import { TextAction } from '@/components/actions';
 import { CallLink } from '@/components/call-link';
-import { Allowed, Badge, Empty, PageTitle } from '@/components/page-parts';
+import { Allowed, Badge, Empty, LatestOnly, PageTitle } from '@/components/page-parts';
 import { Time } from '@/components/time';
 import { staffText } from '@/i18n/staff-text';
 import { resolveFeedback } from '@/server/desk-actions';
@@ -21,7 +21,9 @@ export default async function FeedbackPage() {
         {async () => {
           const opinions = await (await getDesk(FeedbackDesk)).list();
           if (opinions.length === 0) return <Empty>{t('feedback.none')}</Empty>;
-          const average = opinions.reduce((sum, opinion) => sum + opinion.rating, 0) / opinions.length;
+          // Older complaints that are still open come after these, and would make the average look worse than it is.
+          const latest = opinions.slice(0, LATEST);
+          const average = latest.reduce((sum, opinion) => sum + opinion.rating, 0) / latest.length;
           const open = opinions.filter((opinion) => opinion.state === 'open');
           const groups = [
             { title: t('feedback.open'), items: open },
@@ -31,7 +33,7 @@ export default async function FeedbackPage() {
             <>
               <dl className="mb-6 grid gap-3 sm:grid-cols-3">
                 {[
-                  { label: t('feedback.average', { count: opinions.length }), value: t('feedback.outOf', { rating: average.toFixed(1) }) },
+                  { label: t('feedback.average', { count: latest.length }), value: t('feedback.outOf', { rating: average.toFixed(1) }) },
                   { label: t('feedback.open'), value: open.length },
                   { label: t('feedback.reviews'), value: opinions.filter((opinion) => opinion.state === 'review_requested').length },
                 ].map((item) => (
@@ -78,6 +80,7 @@ export default async function FeedbackPage() {
                   </ul>
                 </section>
               ))}
+              <LatestOnly shown={opinions.length} />
             </>
           );
         }}

@@ -1,5 +1,5 @@
 import { istDayAt, toIst } from '@carecrew/core';
-import type { PatientSummary } from './desk';
+import { EVER, type PatientSummary } from './desk';
 import { Office } from './office';
 
 export type TaskName = 'emergencies' | 'clinical' | 'front_desk' | 'approvals' | 'to_mark' | 'unhappy' | 'not_sent' | 'reports_to_add' | 'overdue_bills';
@@ -40,17 +40,17 @@ export class StaffAssistant extends Office {
     if (!this.allows('appointments.view')) return undefined;
     const now = this.clock.now();
     const [from, until] = [istDayAt(now, 0).toISOString(), istDayAt(now, 1).toISOString()];
-    const [all, patients] = await Promise.all([this.store.appointments.list({ orderBy: 'startsAt' }), this.allPatients()]);
-    const today = all.filter((visit) => visit.startsAt >= from && visit.startsAt < until && visit.status !== 'cancelled' && (this.staff.role !== 'doctor' || visit.doctorId === this.staff.doctorId));
+    const all = await this.store.appointments.list({ from: { startsAt: from }, until: { startsAt: until }, orderBy: 'startsAt' });
+    const today = all.filter((visit) => visit.status !== 'cancelled' && (this.staff.role !== 'doctor' || visit.doctorId === this.staff.doctorId));
     const ahead = today.filter((visit) => visit.status === 'booked' && visit.startsAt > this.now());
-    const missed = today.filter((visit) => visit.status === 'no_show').flatMap((visit) => patients.get(visit.patientId) ?? []);
+    const missed = await this.patientsWith(today.filter((visit) => visit.status === 'no_show').map((visit) => visit.patientId));
     return {
       total: today.length,
       left: ahead.length,
       newPatients: today.filter((visit) => visit.visitType === 'new').length,
       done: today.filter((visit) => visit.status === 'completed').length,
       toMark: today.filter((visit) => visit.status === 'booked' && visit.endsAt <= this.now()).length,
-      missed: missed.map((patient) => this.summary(patient)),
+      missed: [...missed.values()].map((patient) => this.summary(patient)),
       nextAt: ahead[0]?.startsAt,
     };
   }
@@ -58,16 +58,18 @@ export class StaffAssistant extends Office {
   async #otherTasks(): Promise<DayBrief['tasks']> {
     const count = async (isMine: boolean, work: () => Promise<number>) => (isMine ? work() : 0);
     const [unhappy, notSent, reports, bills] = await Promise.all([
-      count(this.allows('feedback.view'), async () => (await this.store.feedback.list()).filter((entry) => entry.escalatedAt !== undefined && entry.resolvedAt === undefined).length),
+      count(this.allows('feedback.view'), async () => (await this.store.feedback.list({ from: { escalatedAt: EVER } })).filter((entry) => entry.resolvedAt === undefined).length),
       count(this.allows('patients.view') && this.allows('appointments.view'), async () => {
-        const [plans, patients] = await Promise.all([this.store.carePlans.list({ where: { status: 'scheduled' } }), this.visiblePatients()]);
-        return plans.filter((plan) => plan.dueAt < this.now() && patients.has(plan.patientId)).length;
+        const plans = await this.store.carePlans.list({ where: { status: 'scheduled' }, until: { dueAt: this.now() } });
+        const patients = await this.visiblePatients(plans.map((plan) => plan.patientId));
+        return plans.filter((plan) => patients.has(plan.patientId)).length;
       }),
       count(this.allows('reports.upload'), async () => {
-        const [waiting, patients] = await Promise.all([this.store.reports.list({ where: { status: 'processing' } }), this.visiblePatients()]);
+        const waiting = await this.store.reports.list({ where: { status: 'processing' } });
+        const patients = await this.visiblePatients(waiting.map((report) => report.patientId));
         return waiting.filter((report) => patients.has(report.patientId)).length;
       }),
-      count(this.allows('billing.manage'), async () => (await this.store.invoices.list({ where: { status: 'due' } })).filter((bill) => bill.dueAt < this.now()).length),
+      count(this.allows('billing.manage'), async () => (await this.store.invoices.list({ where: { status: 'due' }, until: { dueAt: this.now() } })).length),
     ]);
     return [
       { name: 'unhappy', count: unhappy },
@@ -80,9 +82,8 @@ export class StaffAssistant extends Office {
   async #money(): Promise<DayBrief['money']> {
     if (!this.allows('billing.manage') && !this.allows('metrics.view')) return undefined;
     const today = istDayAt(this.clock.now(), 0).toISOString();
-    const bills = await this.store.invoices.list();
-    const due = bills.filter((bill) => bill.status === 'due');
-    const sum = (list: typeof bills) => list.reduce((total, bill) => total + bill.amountPaise, 0);
-    return { collectedPaise: sum(bills.filter((bill) => bill.status === 'paid' && (bill.paidAt ?? '') >= today)), duePaise: sum(due), dueCount: due.length };
+    const [due, paid] = await Promise.all([this.store.invoices.list({ where: { status: 'due' } }), this.store.invoices.list({ where: { status: 'paid' }, from: { paidAt: today } })]);
+    const sum = (list: typeof due) => list.reduce((total, bill) => total + bill.amountPaise, 0);
+    return { collectedPaise: sum(paid), duePaise: sum(due), dueCount: due.length };
   }
 }

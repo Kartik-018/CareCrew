@@ -1,4 +1,4 @@
-import { Desk, type PatientSummary } from './desk';
+import { Desk, EVER, LATEST, type PatientSummary } from './desk';
 
 export interface OpinionCard {
   id: string;
@@ -13,9 +13,16 @@ export interface OpinionCard {
 
 /** Feedback from patients. Poor ratings wait here for a manager. */
 export class FeedbackDesk extends Desk {
+  /** The latest ratings first, then older ones that still wait for a manager. */
   async list(): Promise<OpinionCard[]> {
     await this.require('feedback.view', 'feedback');
-    const [entries, patients, visits, doctors] = await Promise.all([this.store.feedback.list({ descending: true }), this.allPatients(), this.store.appointments.list(), this.store.doctors.list()]);
+    const [latest, escalated] = await Promise.all([this.store.feedback.list({ descending: true, limit: LATEST }), this.store.feedback.list({ from: { escalatedAt: EVER }, descending: true })]);
+    const entries = [...latest, ...escalated.filter((entry) => entry.resolvedAt === undefined && !latest.some((other) => other.id === entry.id))];
+    const [patients, visits, doctors] = await Promise.all([
+      this.patientsWith(entries.map((entry) => entry.patientId)),
+      this.store.appointments.list({ oneOf: { id: entries.map((entry) => entry.appointmentId) } }),
+      this.store.doctors.list(),
+    ]);
     await this.audit('view', 'feedback');
     return entries.flatMap((entry) => {
       const patient = patients.get(entry.patientId);

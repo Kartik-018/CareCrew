@@ -2,7 +2,7 @@ export * from './assistant';
 export * from './backups';
 export * from './bills';
 export * from './care';
-export { OfficeProblem, type DeskOptions, type PatientSummary, type Problem } from './desk';
+export { LATEST, OfficeProblem, type DeskOptions, type PatientSummary, type Problem } from './desk';
 export * from './logs';
 export * from './new-clinic';
 export * from './office';

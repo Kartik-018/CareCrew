@@ -236,3 +236,12 @@ About 100 ordinary messages were sent to the demo clinics with the rules alone. 
 - **Movement is plain CSS, without Framer Motion.** The brief asks for subtle motion only. New messages and agent steps slide in, a menu icon pulses while its page loads, and nothing moves for people who asked their device for less motion. This saves phones a library.
 - **Our fonts arrive late on a slow connection, so the device's own fonts are shown first, in the same size.** Before this, text moved when they arrived.
 - **Measured on 2026-12-26** for 12 pages, on a phone screen with a processor 4 times slower than the test computer, 4G at 1.6 Mbit/s and nothing saved from before: the main content shows after 0.9 to 1.2 seconds (good is below 2.5), and nothing on the page moves (good is below 0.1).
+
+## 40. A clinic with years of data
+
+Screens refresh every few seconds, so they must not read everything each time. With a year of invented data (3,000 patients, 36,000 messages, 11,600 visits, 42,000 audit entries) on PostgreSQL, the inbox was 4.7 MB and pages took up to 1.4 seconds on a fast computer. Now the inbox is 0.14 MB and no page takes more than about 0.2 seconds.
+
+- **The store can ask for a list of ids and for a range of times**, but only on fields that are not encrypted. A test runs the same questions on every kind of storage.
+- **Work that waits for a person is always shown in full**: open tasks, emergencies, unpaid bills, claims at the insurer, reports to add, and complaints. Of finished records, a list shows the latest 100 and says so. The inbox shows 50 chats and has "Show older".
+- **Finding a patient by name still reads every patient**, because names are encrypted. It takes about 0.1 seconds for 3,000 patients.
+- **The no-show figure covers the last 30 days**, not all time, so that a manager can see whether it gets better.

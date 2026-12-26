@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { DAY_MS, istDateKey } from '@carecrew/core';
 import { CareDesk } from '@carecrew/office';
 import { ActionForm, ConfirmButton } from '@/components/actions';
-import { Allowed, Badge, Empty, Field, Fold, PageTitle } from '@/components/page-parts';
+import { Allowed, Badge, Empty, Field, Fold, LatestOnly, PageTitle } from '@/components/page-parts';
 import { PatientPicker } from '@/components/patient-picker';
 import { Time } from '@/components/time';
 import { addCarePlan, stopCarePlan } from '@/server/desk-actions';
@@ -86,6 +86,7 @@ export default async function CarePage() {
                       </li>
                     ))}
                   </ul>
+                  {group.name === 'finished' && <LatestOnly shown={group.plans.length} />}
                 </section>
               ))}
             </>
