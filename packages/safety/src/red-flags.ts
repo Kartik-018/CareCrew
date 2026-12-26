@@ -419,6 +419,7 @@ const sunkenEyes = c('aankhe|aankhen|aankhein|eyes dhas*|dhans*|sunken', 'sunken
 const darkLimb = c('kaala|kala|kaale|kaali|neela|nila|neele|black|blue|काला|नीला', 'gangrene');
 const noUrine = c('not|hasnt|no|havent peed|urinated|urine|urinating', 'not|hasnt|havent passed urine','peshab|peshaab|urine|susu bilkul|band|ruk*|nahi|stopped|blocked', 'cant|cannot|not|unable|to pass|passing urine', 'पेशाब बंद|रुक*|नहीं|बिल्कुल');
 const heatStroke = c('heatstroke|sunstroke', 'loo|lu lag gayi|gai|gaya|gyi', 'लू लग*');
+const somethingHappened = c('ko kuch|kya ho gaya|gayi|raha|rahi|gya', 'something happened|wrong to|with', 'something is wrong with', 'usko|unko|unhe kuch|kya ho gaya|gayi|raha');
 const callsForHelp = c('emergency|emergancy|emergncy|emergeny|emergenc*|ambulance|ambulence|ambulanc*|इमरजेंसी|इमर्जेंसी|आपातकाल*|एम्बुलेंस|एंबुलेंस', 'jaan ka|ko khatra');
 const condition = c('condition|haalat|halat|tabiyat|tabiyet|tabyat|हालत|तबीयत');
 const critical = c('critical|gambhir|gambheer|nazuk|naazuk|गंभीर|नाजुक', 'bahut|very|zyada|jyada|achanak|bohot|really|बहुत kharab|serious|bigad*|bad|khrab|critical|खराब|सीरियस', 'is serious|critical');
@@ -600,6 +601,7 @@ const RULES: readonly Rule[] = [
   any('other_urgent', noUrine),
   any('other_urgent', heatStroke),
   near('other_urgent', 4, condition, critical),
+  near('other_urgent', 3, person, somethingHappened),
   any('other_urgent', verySerious),
 ];
 

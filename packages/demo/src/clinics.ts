@@ -49,6 +49,7 @@ export const demoClinics: readonly DemoClinic[] = [
       { kind: 'insurance', title: 'Star Health', body: 'Cashless consultation is not offered. We give the papers you need to claim.' },
       { kind: 'preparation', title: 'First visit', body: 'Please bring a photo ID and any earlier reports. Arrive 10 minutes before your time.' },
       { kind: 'faq', title: 'Parking', body: 'Parking for cars and two-wheelers is behind the building.' },
+      { kind: 'faq', title: 'Payment', body: 'You can pay by UPI, card or cash at the front desk, or with the payment link we send you.' },
       { kind: 'policy', title: 'Cancellation', body: 'You can cancel or change your visit free of charge up to 2 hours before.' },
     ],
   },

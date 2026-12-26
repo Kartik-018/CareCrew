@@ -1,5 +1,5 @@
 import { fromIst, istDayAt, toIst, type Doctor, type Language } from '@carecrew/core';
-import { Concept, findNear, NOT, tokenize } from '@carecrew/safety';
+import { Concept, findNear, isStopRequest, NOT, readEmoji, tokenize } from '@carecrew/safety';
 
 export const INTENTS = [
   'stop',
@@ -26,6 +26,8 @@ export const INTENTS = [
   'book',
   'fees',
   'insurance',
+  /** Which ways to pay the clinic accepts. */
+  'pay_how',
   'location',
   'timings',
   'services',
@@ -43,20 +45,22 @@ export interface Understanding {
   doctorId?: string;
   speciality?: string;
   /** The time range the patient asked for. */
-  window?: { from: Date; until: Date; exact: boolean };
+  window?: { from: Date; until: Date; exact: boolean; /** Only a time was named, such as "7 pm". */ anyDay?: boolean };
   /** The patient is booking for their own child. */
   forChild?: boolean;
   /** The language the patient asked for. */
   language?: Language;
-  /** A bare number, such as a choice from a list or a rating. */
+  /** A choice from a list or a rating: "2", "first one", "2 wala". */
   choice?: number;
+  /** The patient would like to see more times than the ones in the list. */
+  otherTimes?: boolean;
 }
 
 const c = (...phrases: string[]) => new Concept(...phrases);
 
 /** Checked in this order, so "cancel my booking" is a cancellation and not a booking. */
 const intents: readonly (readonly [Intent, Concept])[] = [
-  ['stop', c('stop|unsubscribe', 'message|messages mat|band', 'स्टॉप', 'मैसेज मत|बंद')],
+  ['stop', c('message|messages mat|band', 'मैसेज मत|बंद')],
   ['waitlist', c('waitlist|waitinglist', 'waiting|wait list', 'वेटलिस्ट')],
   ['language', c('in hindi|english|hinglish', 'hindi|english mein|me|please', 'हिंदी|अंग्रेजी में')],
   ['person', c('talk|speak to', 'baat karni|karna|karo|karwa|karwao|karao|kare|karein', 'call me', 'mujhe|hame|humein call|phone karo|kare|karein|kijiye', 'receptionist|human|representative', 'बात करनी|करना|करो|कराओ|करें')],
@@ -101,7 +105,7 @@ const intents: readonly (readonly [Intent, Concept])[] = [
     ),
   ],
   // "Don't cancel, change the time" and "is it cancelled?" must never cancel a visit, so both come before "cancel".
-  ['reschedule', c('reschedul*|postpone|prepone', 'time|date|appointment|slot badal*|change|shift', 'change|shift appointment|time|slot|date', 'ki jagah', 'missed my|the|an appointment|visit|slot|booking', 'appointment|visit|booking miss ho|kar', 'समय बदल*', 'रीशेड्यूल')],
+  ['reschedule', c('reschedul*|postpone|prepone', 'time|date|appointment|slot badal*|change|shift', 'change|shift|move appointment|time|slot|date', 'change|shift|move it|this|to|my|the', 'actually|please|pls|rather|you make it', 'ki jagah', 'missed my|the|an appointment|visit|slot|booking', 'appointment|visit|booking miss ho|kar', 'समय|अपॉइंटमेंट|तारीख बदल*', 'रीशेड्यूल')],
   [
     'my_visit',
     c(
@@ -138,6 +142,19 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['report', c('report*|result|results|रिपोर्ट')],
   ['my_visit', c('when is|was my appointment|booking|visit|slot', 'my next appointment|visit|booking', 'my appointment|booking|visit time|date|when|timing|details|token', 'my appointment|booking|visit status|confirmed|cancelled', 'is my appointment|booking|visit', 'mera|meri|mere appointment|booking|visit|token kab|kitne|kis|kya|confirm', 'appointment|booking|visit kab|confirm|pakka hai|h|hain|tha|hua', 'appointment|booking ho gaya|gayi|gya|gai|hua', 'appointment|booking|visit kal|aaj|parso|today|tomorrow hai|h|hain|na|right|correct', 'appointment|booking|visit hai|h na', 'time kya tha', 'mera|meri time|token|number kab|kya|kitna', 'अपॉइंटमेंट|बुकिंग कल|आज|परसों है', 'अपॉइंटमेंट|बुकिंग हो|हुआ|हुई', 'token number|no|kya|kitna|kitne', 'do i have', 'मेरा|मेरी अपॉइंटमेंट कब|कितने|किस', 'अपॉइंटमेंट कब है')],
   ['contact', c('phone|mobile|contact|telephone|helpline|reception|clinic number|no', 'number do|dijiye|please|bhejo|kya|send|batao', 'clinic|reception|doctor|hospital|lab ka|ki number|no', 'फोन|क्लिनिक|का नंबर')],
+  ['insurance', c('insurance|mediclaim|health|cashless|tpa card')],
+  [
+    'pay_how',
+    c(
+      'upi|gpay|paytm|phonepe|card|cards|cash|pay chalega|chalta|accept|accepted|lete|allowed',
+      'accept|take upi|gpay|paytm|phonepe|card|cards|cash',
+      'credit|debit card',
+      'upi|gpay|paytm|phonepe|card|cash se|by|with payment|pay',
+      'pay|payment by|with|through|via upi|gpay|paytm|phonepe|card|cash',
+      'payment|pay mode|modes|method|methods|options',
+      'यूपीआई|कार्ड|कैश चलेगा|लेते',
+    ),
+  ],
   ['reminder', c('reminder|reminders|रिमाइंडर')],
   ['claim', c('claim|क्लेम')],
   ['payment', c('payment*|pay|paid|upi|gpay|paytm|bill|invoice|receipt|due|dues|bakaya|भुगतान|पेमेंट|बिल')],
@@ -152,10 +169,10 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['timings', c('timing|timings|open|closed|close|khula|khulta|khuli|available|baithte|baithti|sunday|hours', 'kitne|kab baje|tak|aate|aati', 'बैठते|खुला|खुलता|खुलते|समय|टाइमिंग', 'कितने बजे')],
   ['services', c('service|services|test|tests|checkup|xray|ultrasound|sonography|ecg|package|packages|vaccination|vaccine|sample|samples|collection|profile|scan|mri|टेस्ट|जांच|पैकेज|अल्ट्रासाउंड|एक्सरे|ईसीजी|सैंपल', 'check up')],
   ['yes', c('yes|yeah|yep|haan|han|haa|ok|okay|accha|acha|confirm|theek|thik|sure|done|great|perfect|हां|ठीक|अच्छा')],
-  ['no', c('no|nahi|nahin|nhi|na|नहीं')],
+  ['no', c('no|none|nahi|nahin|nhi|na|नहीं')],
   ['thanks', c('thanks|thank|thankyou|thanku|thnx|thx|ty|shukriya|dhanyavad|dhanyawad|धन्यवाद|शुक्रिया')],
-  ['greeting', c('hi|hello|hey|namaste|namaskar|start|नमस्ते|नमस्कार', 'good morning|afternoon|evening|day')],
-  ['noted', c('bye|goodbye|alvida|noted|बाय', 'good night')],
+  ['greeting', c('hi|hello|hey|namaste|namaskar|start|नमस्ते|नमस्कार', 'good morning|afternoon|evening|day', 'koi hai|h', 'anyone|anybody there|here')],
+  ['noted', c('bye|goodbye|alvida|noted|hmm|hm|k|okie|बाय', 'good night')],
   // Polite in "namaste ji" and "nahi ji", and a yes on its own.
   ['yes', c('ji|जी')],
 ];
@@ -282,29 +299,49 @@ function findWindow(text: string, tokens: readonly string[], now: Date): Underst
     const from = istDayAt(now, offset, time.hour, time.minute);
     // "5 baje" after 5 pm, with no day given, means tomorrow.
     const start = day === undefined && from <= now ? istDayAt(now, 1, time.hour, time.minute) : from;
-    return { from: start, until: istDayAt(start, 1), exact: true };
+    return { from: start, until: istDayAt(start, 1), exact: true, ...(day === undefined && { anyDay: true }) };
   }
   const until = part ? istDayAt(now, offset, part[2]) : istDayAt(now, offset + 1);
   const shift = day === undefined && until <= now ? 1 : 0;
   return { from: istDayAt(now, offset + shift, part?.[1] ?? 0), until: istDayAt(until, shift, part?.[2] ?? 0), exact: false };
 }
 
+const CHOICES: readonly (readonly [Concept, number])[] = [
+  [c('first|1st|pehla|pehli|pahla|pahli|पहला|पहली'), 1],
+  [c('second|2nd|dusra|dusri|doosra|doosri|दूसरा|दूसरी'), 2],
+  [c('third|3rd|teesra|teesri|tisra|tisri|तीसरा|तीसरी'), 3],
+];
+/** Words around a choice that change nothing. "2 baje" is a time, so "baje" is not one of them. */
+const aroundChoice = c('option|number|no|wala|wali|vala|one|please|pls|ok|okay|yes|haan|han|ji|the|book|kar|karo|do|dijiye|theek|thik|hai|sir|madam|i|want|slot|time|chalega|fine|वाला|वाली|नंबर|कर|दो|जी|हां|बुक');
+const MAX_WORDS_WITH_CHOICE = 6;
+
+function findChoice(tokens: readonly string[]): number | undefined {
+  if (tokens.length > MAX_WORDS_WITH_CHOICE) return undefined;
+  const others = tokens.filter((token) => !has(aroundChoice, [token]));
+  const [word] = others;
+  if (word === undefined || others.length > 1) return undefined;
+  return /^\d{1,2}$/.test(word) ? Number(word) : CHOICES.find(([concept]) => has(concept, [word]))?.[1];
+}
+
+const otherTimes = c('koi aur|or', 'aur koi|time|slot|slots|times|options|option', 'other|another|different|more time|times|slot|slots|option|options|day', 'any other', 'dusra|doosra|dusre time|slot|din', 'और कोई|समय', 'कोई और|दूसरा');
+
 const languages: readonly (readonly [Language, Concept])[] = [['hi', c('hindi|हिंदी')], ['hinglish', c('hinglish')], ['en', c('english|अंग्रेजी')]];
 const [saysYes, saysNo] = (['yes', 'no'] as const).map((name) => intents.find(([intent]) => intent === name)?.[1]);
 const contains = (tokens: readonly string[], name: string) => ` ${tokens.join(' ')} `.includes(` ${tokenize(name).join(' ')} `);
 
 /** Works out what a patient is asking for, using rules only. `insurers` are the ones the clinic has written about. */
-export function understand(text: string, now: Date, doctors: readonly Doctor[], insurers: readonly string[] = []): Understanding {
+export function understand(message: string, now: Date, doctors: readonly Doctor[], insurers: readonly string[] = []): Understanding {
+  const text = readEmoji(message);
   const tokens = tokenize(text);
   const doctor = doctors.find((item) => tokenize(item.name).some((word) => word.length > 2 && tokens.includes(word)));
   const speciality = doctor?.speciality ?? specialities.find(([, concept]) => has(concept, tokens))?.[0] ?? doctors.find((item) => contains(tokens, item.speciality))?.speciality;
   const window = findWindow(text, tokens, now);
-  const first = intents.find(([, concept]) => has(concept, tokens))?.[0];
+  const first = isStopRequest(text) ? 'stop' : intents.find(([, concept]) => has(concept, tokens))?.[0];
   const found = (first === 'payment' && isBillQuestion(tokens) ? 'bill_question' : first) ?? (insurers.some((name) => contains(tokens, name)) ? 'insurance' : undefined);
   // "Theek hai, nahi" could mean either, so a person decides.
   const isBoth = (found === 'yes' || found === 'no') && saysYes?.isIn(tokens) && saysNo?.isIn(tokens);
   const intent = isBoth ? undefined : found;
-  const choice = tokens.length === 1 && /^\d{1,2}$/.test(tokens[0] ?? '') ? Number(tokens[0]) : undefined;
+  const choice = findChoice(tokens);
   const language = intent === 'language' ? languages.find(([, concept]) => has(concept, tokens))?.[0] : undefined;
-  return { language, intent: intent ?? (speciality ? 'book' : undefined), doctorId: doctor?.id, speciality, window, choice, forChild: has(ownChild, tokens) || undefined };
+  return { language, intent: intent ?? (speciality ? 'book' : undefined), doctorId: doctor?.id, speciality, window, choice, otherTimes: has(otherTimes, tokens) || undefined, forChild: has(ownChild, tokens) || undefined };
 }

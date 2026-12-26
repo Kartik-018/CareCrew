@@ -8,13 +8,14 @@ import type { Specialist } from './types';
 const DOCTOR_WORDS = tokenize('doctor doctors dr डॉक्टर');
 /** When the clinic has not written about one of these, a person answers. A list of other tests would not help. */
 const CERTAIN_TESTS = tokenize('xray ultrasound sonography ecg eeg echo tmt mri ct cbc thyroid sugar lipid vitamin diabetes dengue malaria mammography vaccination vaccine urine');
+const PAYMENT_WORDS = wordsIn('payment pay upi card cash');
 /** More doctors than this would make a message nobody reads. */
 const MAX_DOCTORS_LISTED = 5;
 
 /** Answers from the clinic's own records only. */
 export const frontDesk: Specialist = {
   id: 'front_desk',
-  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'link_problem', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'insurance'],
+  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'link_problem', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'insurance', 'pay_how'],
   asks: [],
   async handle({ text, understanding, tools, language, doctors, now }) {
     const words = wordsIn(text);
@@ -57,6 +58,10 @@ export const frontDesk: Specialist = {
         const [named] = bestMatches(insurers, words);
         if (named) return quote(named);
         return insurers.length === 0 ? undefined : { reply: wording.insurers[language](insurers.map((entry) => entry.title).join('\n')) };
+      }
+      case 'pay_how': {
+        const [entry] = bestMatches(await tools.use('lookupKnowledge', { kinds: ['faq', 'policy'] }), PAYMENT_WORDS);
+        return entry && quote(entry);
       }
       case 'location': {
         const [parking] = bestMatches(await tools.use('lookupKnowledge', { kinds: ['faq'] }), words);

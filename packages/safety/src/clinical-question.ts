@@ -21,6 +21,14 @@ const treatment = c(
   'kya le|lu|lun|loon|lena|dena|du|dun chahiye|sakte|sakta|sakti',
   'is it safe|serious|dangerous|contagious|curable|normal',
   'safe|khatarnak|serious hai|h',
+  'theek|thik|sahi|better|normal ho jaunga|jaungi|jayega|jayegi|jaenge|paunga|paungi',
+  'will i|he|she|it|we be|get|feel better|fine|normal|cured',
+  'need to see a|the doctor|dr',
+  'doctor|dr ko dikhana chahiye|padega|zaroori|zaruri',
+  'how much|many|long|often should|do|can|must i|he|she|we take|give|use|continue',
+  'how much|many|often to take|give|use',
+  'bachche|bacche|bete|beti|baby|papa|mummy|kids ko kitna|kitni|kitne|kya|kab|kaise|dena',
+  'usko|unko|isko kitna|kitni|kitne|kab|kaise dena|de|du|dun|khilana|pilana',
   'क्या करूं|करूँ|करना|खाऊं|खाएं|लेना',
 );
 /** Requests about paperwork, prices or times that contain a clinical word but ask nothing medical. */

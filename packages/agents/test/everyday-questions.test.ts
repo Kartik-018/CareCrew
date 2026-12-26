@@ -81,6 +81,47 @@ describe('short answers', () => {
     expect(await waiting()).toEqual([]);
   });
 
+  it.each([['first one', 'Sat, 26 Dec, 5:00 pm'], ['2 wala', 'Sat, 26 Dec, 5:15 pm'], ['doosra', 'Sat, 26 Dec, 5:15 pm'], ['option 3 please', 'Sat, 26 Dec, 5:30 pm'], ['तीसरा', '26 दिस॰, 5:30 pm'], ['kal 5:30 baje', 'Sat, 26 Dec, 5:30 pm']])('understands "%s" as a choice', async (answer, time) => {
+    await clinic.say(answer === 'तीसरा' ? 'त्वचा के डॉक्टर से कल मिलना है' : 'skin doctor ka appointment kal');
+    expect((await clinic.say(answer))[0]).toContain(time);
+    expect(await clinic.store.appointments.list()).toMatchObject([{ status: 'booked' }]);
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('shows more times, and shows them again after a plain "yes"', async () => {
+    await clinic.say('skin doctor ka appointment kal');
+    expect((await clinic.say('koi aur time hai kya'))[0]).toMatch(/1\. Sat, 26 Dec, 5:45 pm/);
+    expect((await clinic.say('haan'))[0]).toMatch(/1\. Sat, 26 Dec, 5:/);
+    expect((await clinic.say('none of these'))[0]).toMatch(/Monday/);
+    expect(await clinic.store.appointments.list()).toEqual([]);
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('reads one word as a department only after asking for the doctor', async () => {
+    await clinic.say('appointment chahiye');
+    expect((await clinic.say('skin'))[0]).toContain('Dr. Anika Rao');
+    expect(await waiting()).toEqual([]);
+    const other = await openClinic();
+    await other.say('skin');
+    expect(await other.store.handoffs.list()).toHaveLength(1);
+  });
+
+  it('keeps the day when only a time is named', async () => {
+    await clinic.say('skin doctor ka appointment kal');
+    expect((await clinic.say('7 pm'))[0]).toMatch(/1\. Sat, 26 Dec, 7:00 pm/);
+    expect((await clinic.say('7:15 pm'))[0]).toContain('Sat, 26 Dec, 7:15 pm');
+    expect((await clinic.say('actually make it 6 pm'))[0]).toMatch(/1\. Sat, 26 Dec, 6:00 pm/);
+    expect((await clinic.say('6 baje'))[0]).toContain('Sat, 26 Dec, 6:00 pm');
+    expect((await clinic.store.appointments.list({ where: { status: 'booked' } })).length).toBe(1);
+  });
+
+  it('moves a visit when asked in passing', async () => {
+    await book();
+    expect((await clinic.say('can I change it to monday'))[0]).toMatch(/1\. Mon, 28 Dec/);
+    expect((await clinic.say('1'))[0]).toContain('Mon, 28 Dec');
+    expect((await clinic.store.appointments.list({ where: { status: 'booked' } })).length).toBe(1);
+  });
+
   it('offers new times when the answer comes too late', async () => {
     await clinic.say('dermatologist');
     clinic.clock.advanceBy(5 * 3_600_000);
@@ -139,6 +180,24 @@ describe('short answers', () => {
     expect(await waiting()).toEqual([]);
   });
 
+  it('changes the visit that the patient means when there are two', async () => {
+    await book();
+    await clinic.say('dr kulkarni parso');
+    await clinic.say('1');
+    const booked = async () => (await clinic.store.appointments.list({ where: { status: 'booked' } })).map((visit) => visit.doctorId).sort();
+    expect(await booked()).toEqual(['d1', 'd2']);
+    expect((await clinic.say('mera appointment kab hai'))[0]).toMatch(/Anika Rao[\s\S]*Kulkarni/);
+    expect((await clinic.say('cancel my appointment'))[0]).toMatch(/Anika Rao: Sat, 26 Dec[\s\S]*Kulkarni: Sun, 27 Dec/);
+    expect((await clinic.say('appointment time badalna hai'))[0]).toMatch(/ek se zyada/);
+    expect(await booked()).toEqual(['d1', 'd2']);
+    expect((await clinic.say('cancel dr kulkarni'))[0]).toContain('Kulkarni');
+    expect(await booked()).toEqual(['d1']);
+    await clinic.say('dr kulkarni parso');
+    await clinic.say('1');
+    expect((await clinic.say('parso nahi aa paunga'))[0]).toContain('Kulkarni');
+    expect(await waiting()).toEqual([]);
+  });
+
   it('never asks somebody who has paid to pay again', async () => {
     await book();
     const patientId = (await clinic.patient()).id;
@@ -157,6 +216,23 @@ describe('short answers', () => {
   it('tells somebody it did not understand what to do in an emergency', async () => {
     expect((await clinic.say('nana ji ka rang bilkul safed pad gaya hai'))[0]).toContain('112');
     expect(await waiting()).toEqual(['front_desk']);
+  });
+
+  it.each([['👍', /kabhi bhi yahan likhein|any time you need us/], ['🙏🏽', /welcome|swagat/], ['👋', /Hello|Namaste/], ['hmm', /kabhi bhi yahan likhein|any time you need us/], ['koi hai', /Namaste/]])('answers "%s" without troubling staff', async (message, answer) => {
+    expect((await clinic.say(message))[0]).toMatch(answer);
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('gives a crying face to a person', async () => {
+    await clinic.say('😭');
+    expect(await waiting()).toEqual(['front_desk']);
+  });
+
+  it('says how to pay only when the clinic has written about it', async () => {
+    await clinic.say('google pay chalega?');
+    expect(await waiting()).toEqual(['front_desk']);
+    await clinic.store.knowledge.insert({ ...clinic.stamp, id: 'pay', kind: 'faq', title: 'Payment', body: 'UPI, card or cash.' });
+    for (const question of ['do you accept card', 'UPI se payment kar sakte hain?', 'payment options']) expect((await clinic.say(question))[0]).toBe('Payment: UPI, card or cash.');
   });
 
   it('changes the language when asked', async () => {

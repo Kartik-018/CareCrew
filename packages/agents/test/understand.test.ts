@@ -30,6 +30,8 @@ const INTENT_CASES: [string, Intent][] = [
   ["please don't cancel my booking", 'my_visit'],
   ['mera appointment cancel ho gaya kya', 'my_visit'],
   ['cancel mat karo, time change kar do', 'reschedule'],
+  ['can I change it to monday', 'reschedule'],
+  ['अपॉइंटमेंट बदलना है', 'reschedule'],
   ['I missed my appointment', 'reschedule'],
   ['meri report nahi aa rahi', 'report'],
   ['doctor kal nahi aayenge kya', 'timings'],

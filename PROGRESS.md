@@ -121,7 +121,7 @@ Staff screens read and change patient data only through `packages/office`, which
 - [x] Tasks for the front desk show in the inbox with their reason, and "Done" clears them without a message. Notes for staff are in Hindi too
 - [x] `README.md`, `SAFETY.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `.env.example`
 - [x] Pages stay fast with a year of data (decision 40)
-- [x] About 700 new messages sent through the rules: many more emergencies recognised, a visit is cancelled only on a clear request (decision 41)
+- [x] About 800 new messages and whole conversations sent through the rules: many more emergencies recognised, a visit is cancelled only on a clear request, choices and emoji understood (decision 41)
 - [x] Fresh-clone test on 2026-12-26: a new clone was set up, passed `pnpm run verify` and played the guided demo to the end
 
 ## Known issues and open questions

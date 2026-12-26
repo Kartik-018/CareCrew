@@ -1,5 +1,5 @@
 import { topicsIn, type ClinicalTopic } from './clinical-question';
-import { Concept, tokenize, typedWords } from './text';
+import { Concept, NOT, readEmoji, tokenize, typedWords } from './text';
 import { disease, inEnglish, judgement, labValue, medicineWord, symptom } from './vocabulary';
 
 export interface Triage {
@@ -8,6 +8,8 @@ export interface Triage {
   /** True when the message also asks for something the front office can do, such as a booking. */
   administrative: boolean;
   topics: ClinicalTopic[];
+  /** How many words the message has. */
+  words: number;
   /** Words the front office does not recognise. Shown to staff as the reason they got the message. */
   unexplained: string[];
 }
@@ -25,12 +27,17 @@ const request = c(
   'lift|building|floor|toilet|washroom|entrance|maps',
   'opening time|times|timing|timings|hours',
   'open|closed|close|khula|khuli|khulta|band|holiday|sunday|hours',
-  'stop|unsubscribe|confirm*|waitlist|reminder|reminders',
+  'confirm*|waitlist|reminder|reminders',
   'waiting list',
+  'skin|eye|heart|child|bone|ent|teeth|bachchon wale|wala|waale doctor',
+  'dil|haddi|aankh|daant|skin wale|wala|waale specialist',
   'link|links|otp|code|website|page|app',
   'nahi|nahin|nhi aa paunga|paungi|sakta|sakti|sakunga|paya|payi',
   'nahi|nahin|nhi aaunga|aaungi|aunga|aungi',
-  'cant|cannot|wont|not come|make|attend|coming',
+  'late hounga|hungi|aaunga|aaungi|ho|aunga|aungi',
+  'min|mins|minute|minutes late',
+  'be|running late',
+  'aa raha|rahi|gaya|gayi hoon|hun|hu',
   'unable to come|make|attend',
   'नहीं|नही आ सकता|सकती|पाऊंगा|पाऊंगी',
   'नहीं|नही आऊंगा|आऊंगी',
@@ -61,10 +68,35 @@ const request = c(
   'milna|milne|dikhana|dikhane|kitne|kitna|kitni|kab|kahan|kaun',
   'अपॉइंटमेंट|बुक|कैंसिल|फीस|रेट|कीमत|पता|समय|रिपोर्ट|भुगतान|बीमा|खुला|बंद|डॉक्टर|कब|कितने|कितनी|कहां|मिलना|दिखाना',
 );
+/** "I can't come" and "make it 7 pm" are about a visit only when the sender or a time is named. "She is not coming back to us" is not. */
+const notComing = c('cant|cannot|wont|not come|make|attend|coming');
+const sender = c('i|we|main|mai|hum');
+const newTime = c('change|shift|move it|this|to|my|the', 'actually|please|pls|rather|you make it');
+const time = c(
+  'today|tomorrow|tonight|aaj|kal|parso|morning|evening|afternoon|subah|shaam|sham|dopahar|baje|am|pm|appointment|booking|visit|slot',
+  'monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun',
+);
+const isAboutVisit = (tokens: readonly string[]) => {
+  const hasTime = time.isIn(tokens) || tokens.some((token) => /^\d{1,2}(am|pm)$/.test(token));
+  return (notComing.isIn(tokens) && (hasTime || sender.isIn(tokens))) || (newTime.isIn(tokens) && hasTime);
+};
+
+const stopWord = c('stop|unsubscribe|स्टॉप');
+const aboutMessages = c('messag*|msg|msgs|sms|sending|texting|spam*|whatsapp|unsubscribe', 'मैसेज');
+/** "Make it stop", "it won't stop" and "can I stop now" are about pain, bleeding or a medicine. */
+const stopOfSomethingElse = c('it|this|that stop', `${NOT} stop`, 'i|we|main|he|she stop', 'when|how|does|will to|will|does|it stop');
+
+/** True when a patient asks us to stop writing. A wrong yes would leave somebody who needs help without an answer. */
+export const isStopRequest = (text: string): boolean => asksToStop(tokenize(text));
+const asksToStop = (tokens: readonly string[]) => stopWord.isIn(tokens) && (aboutMessages.isIn(tokens) || !stopOfSomethingElse.isIn(tokens));
+
 /** Greetings and answers. They count only when the whole message is short and fully understood. */
 const shortReply = c(
   'start|hi|hello|hey|namaste|namaskar|thanks|thank|thankyou|thanku|thnx|thx|ty|shukriya|dhanyavad|dhanyawad|ok|okay|accha|acha|yes|yeah|yep|no|haan|han|haa|nahi|nahin|ji|theek|thik|sure|great|done|perfect|noted|bye|goodbye|alvida|welcome',
   'good morning|afternoon|evening|night|day|bye',
+  'hmm|hm|k|kk|okk|okie',
+  'koi hai|h',
+  'anyone|anybody there|here',
   'नमस्ते|नमस्कार|धन्यवाद|शुक्रिया|हां|नहीं|जी|ठीक|अच्छा|बाय',
 );
 const replyFiller = c('hai|h|hain|sir|madam|maam|you|so|very|much|bahut|a|lot|please|doctor|है|बहुत');
@@ -77,7 +109,9 @@ const everyday = c(
   'i|im|me|my|mine|we|us|our|you|your|he|she|his|her|it|its|they|them|this|that|these|those|a|an|the|and|or|but|if|so|also|too|please|pls|plz|kindly|sorry|sir|madam|maam|mam|bhai',
   'is|am|are|was|were|be|been|do|does|did|done|have|has|had|can|could|will|would|shall|should|may|want|need|like|wish|get|got|give|send|share|tell|show|know|ask|let|make|change|update|come|go|reach|see|meet|find|check|wait|waiting|waited|help|call|reply|accept|take|bring',
   'gaya|gayi|gaye|gya|gyi|gai|diya|diye|mili|mila|min|mins|back|missed|branch|free|queue|long|own|instead|log|khule',
-  'hounga|hungi|thoda|thodi|maine|humne|already|otp|code|page|website|khul|khula|bhar|submit|message|messages|hui|hua|agar|paya|payi|wapas|mat|working|coming|attend|unable|sakunga|chuka|chuki|liya|leave|chutti|date|video|kids|gpay|fail|traffic|network|metro',
+  'ek|teen|inme|inmein|inmen|none|these|pehla|pehli|dusra|dusri|dusre|doosra|doosri|teesra|teesri|third|option|options|different|actually|rather|move|shift|costly|expensive|mehenga|mehnga|mahanga|sasta',
+  'एक|तीन|बदलना|बदलनी|बदलें|पहला|पहली|दूसरा|दूसरी|तीसरा|कोई|और',
+  'hounga|hungi|thoda|thodi|maine|humne|already|otp|code|page|website|khul|khula|bhar|submit|message|messages|hui|hua|agar|paya|payi|wapas|mat|working|coming|attend|unable|sakunga|chuka|chuki|liya|leave|chutti|date|kids|logon|logo|dila|dilwa|dilao|daal|dal|wale|waale|patients|before|gpay|fail|traffic|network|metro',
   'नहीं|नही|मत|काम|दस|देर|पैसे|पैसा|बुकिंग|फॉर्म|कोड|ओटीपी|वेबसाइट|आएंगे|आऊंगा|आऊंगी|पाऊंगा|पाऊंगी|चुका|चुकी|रसीद|कॉपी|हुई|हुआ',
   'गया|गई|गए|दिया|दिए|आ|मिली|मिला|मिनट|बदल|बदला|खुल',
   'to|for|of|in|on|at|by|from|with|without|about|near|after|before|till|until|between|within|per|up|down|out|not|dont|cant|cannot|wont|any|some|all|one|two|three|first|second|next|last|new|old|same|other|another|more|less|much|many|only|again|late|early|soon|now|then|there|here|what|when|where|which|who|whom|why|how|home|full|body|checkup|test|tests|xray|x|ray|ecg|scan|mri|ultrasound|collection|delivery|fasting|consultation|follow|followup',
@@ -139,7 +173,8 @@ function hideOffers(message: readonly string[], offers: readonly string[]): stri
  * `offers` are the names of the clinic's departments, tests and packages. They count as known words only when
  * nothing else in the message is unclear, medical or a judgement, so "my thyroid test is high" still goes to a doctor.
  */
-export function triageMessage(text: string, knownNames: readonly string[] = [], offers: readonly string[] = []): Triage {
+export function triageMessage(message: string, knownNames: readonly string[] = [], offers: readonly string[] = []): Triage {
+  const text = readEmoji(message);
   const tokens = tokenize(text);
   const plain = triageWords(text, tokens, knownNames);
   if (plain.route === 'automatic') return plain;
@@ -154,7 +189,8 @@ export function triageMessage(text: string, knownNames: readonly string[] = [], 
 function triageWords(text: string, tokens: readonly string[], knownNames: readonly string[]): Triage {
   const names = new Set(knownNames.flatMap((name) => tokenize(name)));
   const explained = new Set<number>();
-  for (const { start, end } of [...request.find(tokens), ...shortReply.find(tokens), ...everyday.find(tokens), ...testName.find(tokens)]) {
+  const wantsNoMessages = asksToStop(tokens);
+  for (const { start, end } of [...request.find(tokens), ...(wantsNoMessages ? stopWord.find(tokens) : []), ...shortReply.find(tokens), ...everyday.find(tokens), ...testName.find(tokens)]) {
     for (let index = start; index <= end; index++) explained.add(index);
   }
   const unexplained = typedWords(text).filter((_, index) => {
@@ -165,10 +201,13 @@ function triageWords(text: string, tokens: readonly string[], knownNames: readon
   const isReply = tokens.length <= MAX_SHORT_REPLY_WORDS && ((shortReply.isIn(tokens) && polite.size === tokens.length) || (tokens.length === 1 && onlyNumber.test(tokens[0] ?? '')));
   /** Only the name of a department or a test, such as the answer to "Which doctor would you like to see?" */
   const isOffer = tokens.includes(OFFER) && tokens.every((token, index) => token === OFFER || polite.has(index));
-  const administrative = isReply || isOffer || request.isIn(tokens);
+  const administrative = isReply || isOffer || wantsNoMessages || request.isIn(tokens) || isAboutVisit(tokens);
   const topics = topicsIn(tokens);
+  // "Stop messaging me, you people" is a clear wish, whatever else it says.
+  if (wantsNoMessages && aboutMessages.isIn(tokens)) unexplained.length = 0;
 
-  if (topics.length > 0) return { route: 'clinical', administrative, topics, unexplained };
+  const words = tokens.length;
+  if (topics.length > 0) return { route: 'clinical', administrative, topics, words, unexplained };
   const automatic = administrative && unexplained.length === 0;
-  return { route: automatic ? 'automatic' : 'person', administrative, topics, unexplained };
+  return { route: automatic ? 'automatic' : 'person', administrative, topics, words, unexplained };
 }

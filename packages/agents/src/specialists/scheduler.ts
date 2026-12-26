@@ -1,12 +1,23 @@
-import { DAY_MS, HOUR_MS, istDayAt, type Doctor, type Pending } from '@carecrew/core';
+import { DAY_MS, HOUR_MS, istDateKey, istDayAt, toIst, type Doctor, type Pending } from '@carecrew/core';
 import { formatTime, wording } from '../wording';
 import { inMs, isOpen, type AgentInput, type AgentResult, type Specialist } from './types';
 
 const CHOICES = 3;
 const SEARCH_DAYS = 7;
+const MAX_VISITS = 5;
 const CHOICE_VALID_MS = 2 * HOUR_MS;
 const DOCTOR_CHOICE_VALID_MS = DAY_MS;
 type SlotChoice = Extract<Pending, { kind: 'slot_choice' }>;
+
+type Window = NonNullable<AgentInput['understanding']['window']>;
+
+/** "Make it 7 pm" means 7 pm on the day that was talked about, unless that has passed. */
+function onDayOf(window: Window | undefined, startsAt: string | undefined, now: Date): Window | undefined {
+  if (!window?.anyDay || startsAt === undefined) return window;
+  const { hour, minute } = toIst(window.from);
+  const from = istDayAt(new Date(startsAt), 0, hour, minute);
+  return from > now ? { from, until: istDayAt(from, 1), exact: true } : window;
+}
 
 async function offerSlots(input: AgentInput, doctor: Doctor, replacesAppointmentId?: string, prefix = ''): Promise<AgentResult> {
   const { understanding, now, tools, language } = input;
@@ -74,9 +85,28 @@ async function book(input: AgentInput, doctorId: string, startsAt: string, repla
 function chosenSlot({ understanding: { intent, choice, window } }: AgentInput, pending: SlotChoice): string | undefined {
   return (
     (choice === undefined ? undefined : pending.slots[choice - 1]) ??
-    (window?.exact ? pending.slots.find((slot) => slot === window.from.toISOString()) : undefined) ??
+    (window?.exact ? pending.slots.find((slot) => slot === window.from.toISOString() || slot === onDayOf(window, slot, new Date(0))?.from.toISOString()) : undefined) ??
     (intent === 'yes' && pending.slots.length === 1 ? pending.slots[0] : undefined)
   );
+}
+
+interface Visit {
+  appointmentId: string;
+  doctorId: string;
+  startsAt: string;
+  token: number;
+}
+
+/** The visits a message is about: with the doctor it names, and on the day it names when there is one then. */
+function meantVisits(visits: readonly Visit[], { understanding: { doctorId, speciality, window, intent }, doctors }: AgentInput): readonly Visit[] {
+  const isNamed = ({ doctorId: id }: Visit) => (doctorId ? id === doctorId : doctors.find((item) => item.id === id)?.speciality === speciality);
+  const named = speciality === undefined ? visits : visits.filter(isNamed);
+  const among = named.length > 0 ? named : visits;
+  // In "move it to Monday" the day is the new one.
+  if (!window || intent === 'reschedule') return among;
+  const day = istDateKey(window.from);
+  const onDay = among.filter((visit) => istDateKey(new Date(visit.startsAt)) === day);
+  return onDay.length > 0 ? onDay : among;
 }
 
 export const scheduler: Specialist = {
@@ -90,13 +120,21 @@ export const scheduler: Specialist = {
     if (pending?.kind === 'slot_choice') {
       const chosen = chosenSlot(input, pending);
       if (chosen) return book(input, pending.doctorId, chosen, pending.replacesAppointmentId);
+      const last = pending.slots.at(-1);
+      if (understanding.otherTimes && last) {
+        const doctor = doctors.find((item) => item.id === pending.doctorId);
+        const from = new Date(new Date(last).getTime() + 1);
+        const window = understanding.window ?? { from, until: new Date(from.getTime() + SEARCH_DAYS * DAY_MS), exact: false };
+        if (doctor) return offerSlots({ ...input, understanding: { window } }, doctor, pending.replacesAppointmentId);
+      }
       if (intent === 'no') return { reply: wording.otherTime[language](), pending };
       const isSameDoctor = understanding.speciality === undefined || doctors.find((item) => item.id === pending.doctorId)?.speciality === understanding.speciality;
       // "Monday evening" after a list of times means another search with the same doctor.
       const asksOtherTime = (intent === undefined || intent === 'book') && understanding.window !== undefined && isSameDoctor;
-      if (asksOtherTime || understanding.choice !== undefined) {
+      // A "yes" to three times does not say which one, so they are shown again.
+      if (asksOtherTime || understanding.choice !== undefined || intent === 'yes') {
         const doctor = doctors.find((item) => item.id === pending.doctorId);
-        const window = understanding.window ?? (pending.asked && { from: new Date(pending.asked.from), until: new Date(pending.asked.until), exact: false });
+        const window = onDayOf(understanding.window, pending.slots[0], now) ?? (pending.asked && { from: new Date(pending.asked.from), until: new Date(pending.asked.until), exact: false });
         if (doctor) return offerSlots({ ...input, understanding: { window } }, doctor, pending.replacesAppointmentId);
       }
     }
@@ -126,16 +164,21 @@ export const scheduler: Specialist = {
       return { reply: wording.waitlistJoined[language](doctor.name), status: 'open' };
     }
 
-    const current = intent === 'book' ? undefined : await tools.use('nextAppointment', {});
+    const visits = intent === 'book' ? [] : meantVisits(await tools.use('upcomingVisits', {}), input);
+    const [current] = visits;
     if (intent !== 'book' && !current) return offerToBook(input);
+    const nameOf = (doctorId: string) => doctors.find((item) => item.id === doctorId)?.name ?? '';
     if (intent === 'my_visit' && current) {
-      const name = doctors.find((item) => item.id === current.doctorId)?.name ?? '';
-      return { reply: wording.booked[language](name, formatTime(current.startsAt, language), String(current.token)) };
+      return { reply: visits.slice(0, MAX_VISITS).map((visit) => wording.booked[language](nameOf(visit.doctorId), formatTime(visit.startsAt, language), String(visit.token))).join('\n') };
+    }
+    if (visits.length > 1) {
+      // Two visits with one doctor cannot be told apart by the name, so a person asks.
+      if (new Set(visits.map((visit) => visit.doctorId)).size < visits.length) return undefined;
+      return { reply: wording.whichVisit[language](visits.slice(0, MAX_VISITS).map((visit) => `${nameOf(visit.doctorId)}: ${formatTime(visit.startsAt, language)}`).join('\n')) };
     }
     if (intent === 'cancel' && current) {
       const cancelled = await tools.use('cancelAppointment', { appointmentId: current.appointmentId });
-      const name = doctors.find((item) => item.id === cancelled.doctorId)?.name ?? '';
-      return { reply: wording.cancelled[language](name, formatTime(cancelled.startsAt, language)), status: 'open' };
+      return { reply: wording.cancelled[language](nameOf(cancelled.doctorId), formatTime(cancelled.startsAt, language)), status: 'open' };
     }
     if (intent === 'cannot_come' && current) {
       const doctor = doctors.find((item) => item.id === current.doctorId);
@@ -150,6 +193,6 @@ export const scheduler: Specialist = {
     const [only] = doctors.length === 1 && !understanding.speciality ? doctors : [];
     const doctor = only ?? doctors.find((item) => (doctorId ? item.id === doctorId : item.speciality === understanding.speciality));
     if (!doctor) return askDoctor(input);
-    return offerSlots(input, doctor, current?.appointmentId);
+    return offerSlots({ ...input, understanding: { ...understanding, window: onDayOf(understanding.window, current?.startsAt, now) } }, doctor, current?.appointmentId);
   },
 };

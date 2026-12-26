@@ -123,6 +123,11 @@ export const wording = {
     hi: () => 'कोई बात नहीं। अगर अब विज़िट की ज़रूरत नहीं है, तो CANCEL लिखें। या नया समय चुनें।',
     hinglish: () => 'Koi baat nahi. Agar ab visit ki zaroorat nahi hai, to CANCEL reply karein. Ya naya time choose karein.',
   },
+  whichVisit: {
+    en: (list) => `You have more than one visit:\n${list}\nPlease write again with the doctor's name, so that I change the right one.`,
+    hi: (list) => `आपकी एक से ज़्यादा विज़िट हैं:\n${list}\nकृपया डॉक्टर के नाम के साथ दोबारा लिखें, ताकि मैं सही विज़िट बदलूँ।`,
+    hinglish: (list) => `Aapki ek se zyada visits hain:\n${list}\nPlease doctor ke naam ke saath dobara likhein, taaki main sahi visit badal sakun.`,
+  },
   noAppointment: {
     en: () => 'I could not find an upcoming appointment. Would you like to book one?',
     hi: () => 'मुझे कोई आने वाला अपॉइंटमेंट नहीं मिला। क्या आप नया बुक करना चाहेंगे?',

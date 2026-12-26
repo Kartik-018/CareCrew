@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fromIst, HOUR_MS, istDateKey, toIst } from '@carecrew/core';
 import { ToolRunner, wording } from '../src/index';
+import { PLAIN_WORDS } from '../../safety/test/emergency-messages';
 import { openClinic } from './clinic';
 
 describe('scenario 1: booking in Hinglish', () => {
@@ -165,10 +166,29 @@ describe('scenario 6: 24-hour window and STOP', () => {
   });
 });
 
+describe('medical messages in everyday words', () => {
+  it.each(PLAIN_WORDS)('"%s" goes to a person, and the reply says what to do in an emergency', async (message) => {
+    const { say, store } = await openClinic();
+    expect((await say(message)).join()).toContain('112');
+    const [people, alerts] = [await store.handoffs.list(), await store.emergencyAlerts.list()];
+    expect(people.length + alerts.length).toBeGreaterThan(0);
+  });
+
+  it('does not end the messages of somebody in pain', async () => {
+    const { say, patient } = await openClinic();
+    for (const message of ['please make it stop', 'it wont stop', 'can i stop now']) await say(message);
+    expect((await patient()).optedOutAt).toBeUndefined();
+    await say('stop spamming me with these messages, you people');
+    expect((await patient()).optedOutAt).toBeDefined();
+  });
+});
+
 describe('scenario 8: discount', () => {
   it('is never sent without staff approval', async () => {
     const { say, store, pipeline, clinicId, channel } = await openClinic();
-    expect(await say('discount milega kya')).toEqual([]);
+    // The patient hears that a person will answer, and nothing about a discount.
+    expect(await say('discount milega kya')).toEqual([wording.sharedWithStaff.hinglish()]);
+    expect(channel.sent.some(({ text }) => /discount/i.test(text))).toBe(false);
     const [approval] = await store.approvals.list();
     expect(approval).toMatchObject({ status: 'pending', violations: [{ policy: 'discount_needs_staff' }] });
     await pipeline.approve(clinicId, approval!.id, 's1');

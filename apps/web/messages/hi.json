@@ -112,7 +112,7 @@
   "actions": {
     "findSlots": "डॉक्टर के खाली समय ढूँढे",
     "bookAppointment": "विज़िट बुक की और रिमाइंडर तय किए",
-    "nextAppointment": "मरीज़ की अगली विज़िट देखी",
+    "upcomingVisits": "विज़िट देखीं",
     "cancelAppointment": "विज़िट और उसके रिमाइंडर कैंसिल किए",
     "lookupClinic": "क्लिनिक का रिकॉर्ड देखा",
     "appointment_reminder": "विज़िट से पहले का रिमाइंडर",

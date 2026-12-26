@@ -19,6 +19,23 @@ function cleanText(text: string): string {
   );
 }
 
+/** What a message of emoji alone means. Any other emoji, such as a crying face, is left for a person to read. */
+const EMOJI: readonly (readonly [RegExp, string])[] = [
+  [/[\u{1F44D}\u{1F44C}\u{2705}\u{1F197}]/gu, 'ok'],
+  [/[\u{1F64F}\u{2764}\u{1F60A}\u{1F642}\u{1F600}\u{1F603}\u{1F604}\u{1F44F}\u{1F389}]/gu, 'thanks'],
+  [/\u{1F44B}/gu, 'hello'],
+];
+/** Skin tones, joiners and spaces around an emoji. */
+const EMOJI_EXTRAS = /[\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|\u{200D}|[\s.!]/gu;
+
+/** Turns a message from a patient that is only emoji, such as a thumbs-up, into words. Other messages stay as they are. */
+export function readEmoji(text: string): string {
+  if (/[\p{L}\p{N}]/u.test(text)) return text;
+  const words = EMOJI.filter(([emoji]) => text.search(emoji) >= 0).map(([, word]) => word);
+  const rest = EMOJI.reduce((left, [emoji]) => left.replace(emoji, ''), text).replace(EMOJI_EXTRAS, '');
+  return rest === '' ? words.join(' ') : text;
+}
+
 /** Words as the person typed them, apart from case and accents. Same length and order as `tokenize`. */
 export function typedWords(text: string): string[] {
   return cleanText(text)

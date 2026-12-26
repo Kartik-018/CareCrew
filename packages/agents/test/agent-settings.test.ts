@@ -44,7 +44,9 @@ describe('agent settings', () => {
       return { replies: await say('payment link bhejo'), approvals: await store.approvals.list({}) };
     };
     expect(await ask('full_auto')).toMatchObject({ replies: [expect.stringContaining('https://')], approvals: [] });
-    expect(await ask('auto_safe')).toMatchObject({ replies: [], approvals: [{ status: 'pending', reason: expect.stringContaining('private links') as string }] });
+    // The patient hears that a person will answer. On "Draft only" nothing goes out at all.
+    expect(await ask('auto_safe')).toMatchObject({ replies: [wording.sharedWithStaff.hinglish()], approvals: [{ status: 'pending', reason: expect.stringContaining('private links') as string }] });
+    expect(await ask('draft_only')).toMatchObject({ replies: [], approvals: [{ status: 'pending' }] });
   });
 
   it('sends planned messages outside working hours, in a language the agent uses', async () => {

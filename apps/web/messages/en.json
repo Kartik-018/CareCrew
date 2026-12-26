@@ -112,7 +112,7 @@
   "actions": {
     "findSlots": "Found open times with the doctor",
     "bookAppointment": "Booked the visit and planned reminders",
-    "nextAppointment": "Looked up the patient's next visit",
+    "upcomingVisits": "Looked up the visits",
     "cancelAppointment": "Cancelled the visit and its reminders",
     "lookupClinic": "Checked the clinic records",
     "appointment_reminder": "Reminder before a visit",

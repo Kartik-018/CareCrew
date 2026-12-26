@@ -53,6 +53,8 @@ const PROGRESS: Readonly<Record<Message['status'], number>> = { received: 0, que
 const FILE_NAMES: Readonly<Record<MediaKind, string>> = { audio: 'a voice message', image: 'a photo', video: 'a video', document: 'a document', location: 'a location', contact: 'a contact', other: 'something' };
 const URGENCY = { none: 0, gentle: 1, emergency: 2 } as const;
 /** Replies to these are friendly already. */
+/** "Skin doctor please" */
+const MAX_WORDS_IN_DEPARTMENT = 3;
 const FRIENDLY_REPLIES: readonly (Intent | undefined)[] = ['greeting', 'thanks', 'noted', 'language', 'person', 'yes', 'no'];
 /** What "yes" means after a message that the clinic started. */
 const YES_AFTER: Readonly<Record<string, Intent>> = { report_ready: 'report', care_notice: 'reminder', follow_up_due: 'book', missed_visit: 'book', visit_cancelled: 'book' };
@@ -402,10 +404,16 @@ export class Pipeline {
     const { pending } = conversation;
     const isPlain = triage.topics.length === 0 && triage.unexplained.length === 0;
     const isOpen = pending !== undefined && pending.expiresAt > this.#now();
-    if (isOpen && (pending.kind === 'slot_choice' || pending.kind === 'which_doctor') && understanding.intent === undefined && understanding.window && isPlain) {
-      understanding.intent = 'book';
-      triage.route = 'automatic';
-      return;
+    if (isOpen && (pending.kind === 'slot_choice' || pending.kind === 'which_doctor')) {
+      // "Skin" answers "Which doctor would you like to see?". On its own it could be a complaint.
+      const isDepartment = pending.kind === 'which_doctor' && understanding.speciality !== undefined && triage.topics.length === 0 && triage.unexplained.length <= 1 && triage.words <= MAX_WORDS_IN_DEPARTMENT;
+      const isAnswer = understanding.choice !== undefined || understanding.otherTimes || understanding.intent === 'yes' || understanding.intent === 'no';
+      if ((understanding.intent === undefined && understanding.window && isPlain) || isDepartment) {
+        understanding.intent = 'book';
+        triage.route = 'automatic';
+        return;
+      }
+      if (isAnswer && isPlain) triage.route = 'automatic';
     }
     if (pending !== undefined || triage.route !== 'automatic' || (understanding.intent !== 'yes' && understanding.intent !== 'no')) return;
     const where = { conversationId: conversation.id };
@@ -493,7 +501,7 @@ export class Pipeline {
   }
 
   async #acknowledge(thread: Thread, queue: Handoff['queue'], triage: Triage): Promise<void> {
-    const reply = queue === 'clinical' ? wording.sharedWithDoctor : triage.unexplained.length > 0 ? wording.notUnderstood : wording.sharedWithStaff;
+    const reply = queue === 'clinical' ? wording.sharedWithDoctor : triage.unexplained.length > 0 || !triage.administrative ? wording.notUnderstood : wording.sharedWithStaff;
     const text = reply[thread.patient.language]();
     await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text });
   }
@@ -534,7 +542,7 @@ export class Pipeline {
 
   /** The Orchestrator: an answer goes to the agent that asked, and a new request to the agent that handles it. */
   #choose({ conversation: { pending }, patient }: Thread, understanding: Understanding, answer: Answer | undefined): Specialist | undefined {
-    const isSlotAnswer = understanding.choice !== undefined || understanding.window?.exact === true || understanding.intent === 'yes' || understanding.intent === 'no';
+    const isSlotAnswer = understanding.choice !== undefined || understanding.otherTimes === true || understanding.window?.exact === true || understanding.intent === 'yes' || understanding.intent === 'no';
     if (pending && (answer || ((pending.kind === 'slot_choice' || pending.kind === 'which_doctor' || pending.kind === 'waitlist_offer') && isSlotAnswer))) return ownerOf(pending);
     return agentFor(patient.guardian ? { ...understanding, forChild: undefined } : understanding);
   }
@@ -587,7 +595,11 @@ export class Pipeline {
       const text = wording.sharedWithStaff[thread.patient.language]();
       await this.#outbox.send(thread, { kind: 'agent', agent }, { text }, { input });
     } else if (result.reply !== undefined) {
-      await this.#outbox.send(thread, { kind: 'agent', agent }, { text: result.reply, asksGuardian: result.asksGuardian }, { input, tools: tools.calls, quotes: result.quotes, isPersonal: result.isPersonal, opening });
+      const author = { kind: 'agent', agent } as const;
+      const verdict = await this.#outbox.send(thread, author, { text: result.reply, asksGuardian: result.asksGuardian }, { input, tools: tools.calls, quotes: result.quotes, isPersonal: result.isPersonal, opening });
+      // A reply that waits for approval must not leave the patient in silence. "Draft only" means that nothing is sent.
+      const [setting] = verdict.decision === 'needs_approval' ? await thread.store.agentSettings.list({ where: { agent }, limit: 1 }) : [];
+      if (verdict.decision === 'needs_approval' && setting?.autonomy !== 'draft_only') await this.#outbox.send(thread, author, { text: wording.sharedWithStaff[thread.patient.language]() }, { input });
     } else {
       await this.#outbox.log(thread, { agent, trigger: 'message', input, decision: 'done', tools: tools.calls });
     }

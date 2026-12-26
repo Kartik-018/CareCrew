@@ -161,13 +161,12 @@ export const tools = {
     },
   }),
 
-  nextAppointment: tool({
+  upcomingVisits: tool({
     input: none,
-    output: z.object({ appointmentId: z.string(), doctorId: z.string(), startsAt: iso, token: z.number() }).optional(),
+    output: z.array(z.object({ appointmentId: z.string(), doctorId: z.string(), startsAt: iso, token: z.number() })),
     async run(_input, context) {
       const visits = await context.store.appointments.list({ where: { patientId: context.patientId, status: 'booked' }, orderBy: 'startsAt' });
-      const next = visits.find((visit) => visit.startsAt > nowOf(context));
-      return next && { appointmentId: next.id, doctorId: next.doctorId, startsAt: next.startsAt, token: next.token };
+      return visits.filter((visit) => visit.startsAt > nowOf(context)).map(({ id, doctorId, startsAt, token }) => ({ appointmentId: id, doctorId, startsAt, token }));
     },
   }),
 
@@ -438,7 +437,7 @@ export type ToolOutput<Name extends ToolName> = z.output<(typeof tools)[Name]['o
 /** Tools each agent may use. Anything not listed is refused. */
 export const ALLOWED_TOOLS: Readonly<Partial<Record<AgentId, readonly ToolName[]>>> = {
   front_desk: ['lookupClinic', 'lookupKnowledge'],
-  scheduler: ['findSlots', 'bookAppointment', 'nextAppointment', 'lastDoctor', 'cancelAppointment', 'joinWaitlist', 'settleOffer'],
+  scheduler: ['findSlots', 'bookAppointment', 'upcomingVisits', 'lastDoctor', 'cancelAppointment', 'joinWaitlist', 'settleOffer'],
   pre_visit: ['createFormLink', 'lookupClinic', 'lookupKnowledge', 'registerChild', 'sendGuardianCode', 'recordGuardianConsent'],
   reports: ['findReports', 'isIdentityVerified', 'startIdentityCheck', 'checkCode', 'checkBirthDate', 'shareReportLink'],
   follow_up: ['findCareNote', 'isIdentityVerified', 'startIdentityCheck', 'checkCode', 'checkBirthDate'],

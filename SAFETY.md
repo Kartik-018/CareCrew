@@ -57,7 +57,7 @@ This default exists because lists of medical words are not enough. On 12 fresh m
 
 The cost is extra work for staff. On 12 fresh everyday requests, 7 were answered automatically on the first run and 5 went to staff. The word lists have been extended since then, so that about 100 everyday questions are answered.
 
-Longer lists could let a medical message through, so 60 new ones were written afterwards. 59 reached a person on the first run. "Report me kuch galat hai kya" (is something wrong in the report?) did not, and now does. All 60 are a permanent test.
+Longer lists could let a medical message through, so 60 new ones were written afterwards. 59 reached a person on the first run. "Report me kuch galat hai kya" (is something wrong in the report?) did not, and now does. All 60 are a permanent test. A last set of 72 used only everyday words, such as "bahut din ho gaye theek nahi hua". 66 reached a person on the first run. The worst of the other six was "please make it stop", which ended all messages to somebody who may be in pain. All 72 now reach a person with the advice about 112, and STOP counts only when it is about our messages.
 
 ## Outgoing messages
 
