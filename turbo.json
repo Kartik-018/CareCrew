@@ -11,6 +11,9 @@
       "dependsOn": [
         "^build"
       ],
+      "env": [
+        "CARECREW_STANDALONE"
+      ],
       "outputs": [
         "dist/**",
         ".next/**",

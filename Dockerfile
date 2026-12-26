@@ -9,7 +9,8 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm fetch
 COPY . .
-RUN pnpm install --frozen-lockfile --offline && pnpm run build
+# Not "--offline": pnpm asks the registry whether every package in the lockfile is old enough to be trusted.
+RUN pnpm install --frozen-lockfile && pnpm run build
 
 FROM node:22-bookworm-slim
 WORKDIR /app

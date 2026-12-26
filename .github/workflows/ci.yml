@@ -62,8 +62,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: node scripts/setup.mjs
-      - run: docker compose up --build --detach
+      - run: node scripts/setup.mjs --env-only
+      - name: Build the image and start everything
+        run: |
+          set -o pipefail
+          docker compose up --build --detach 2>&1 | tee up.log && exit 0
+          echo "::error title=Docker::$(tail -25 up.log | cut -c1-300 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+          exit 1
       - name: Wait until the web app and the worker are healthy
         run: |
           for try in $(seq 60); do

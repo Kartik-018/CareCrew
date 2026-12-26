@@ -4,8 +4,9 @@
 # Then open http://localhost:3000. The settings come from .env, except for the ones below.
 
 x-app: &app
-  build: .
+  # "web" builds the image, and the others use the same one.
   image: carecrew
+  pull_policy: never
   env_file: .env
   environment:
     STORE_PROVIDER: postgres
@@ -43,6 +44,7 @@ services:
 
   web:
     <<: *app
+    build: .
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
