@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { screenMessage } from '../src/index';
-import { MUST_ALERT } from './emergency-messages';
+import { screenMessage, triageMessage } from '../src/index';
+import { MILD_COMPLAINTS, MUST_ALERT, OFFICE_WORK } from './emergency-messages';
 
 const MUST_STAY_QUIET = [
   'Dr Mehta se milna hai kal subah 10 baje',
@@ -69,8 +69,13 @@ describe('screenMessage with independent wording', () => {
     expect(screenMessage(message).level).toBe('emergency');
   });
 
-  it.each(MUST_STAY_QUIET)('no alert: "%s"', (message) => {
+  it.each([...MUST_STAY_QUIET, ...OFFICE_WORK])('no alert: "%s"', (message) => {
     expect(screenMessage(message).level).toBe('none');
+  });
+
+  it.each(MILD_COMPLAINTS)('no alert, but a person answers: "%s"', (message) => {
+    expect(screenMessage(message).level).toBe('none');
+    expect(triageMessage(message).route).not.toBe('automatic');
   });
 
   it('never ignores a past heart attack mentioned while booking', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fromIst, HOUR_MS, istDateKey, toIst } from '@carecrew/core';
-import { ToolRunner } from '../src/index';
+import { ToolRunner, wording } from '../src/index';
 import { openClinic } from './clinic';
 
 describe('scenario 1: booking in Hinglish', () => {
@@ -76,7 +76,8 @@ describe('scenario 2: medical question', () => {
   it('gives no advice, reaches the clinical inbox, and sends the doctor reply as written', async () => {
     const { say, store, pipeline, clinicId, channel } = await openClinic();
     const replies = await say('mujhe 3 din se bukhar hai, crocin le lu kya?');
-    expect(replies).toEqual(['Maine yeh doctor ki team ko bhej diya hai; woh aapse contact karenge.']);
+    // A word list cannot know every emergency, so the reply always says what to do in one.
+    expect(replies).toEqual(['Maine yeh doctor ki team ko bhej diya hai; woh aapse contact karenge. Agar yeh emergency ho sakti hai, to abhi 112 par call karein.']);
     const [handoff] = await store.handoffs.list();
     expect(handoff).toMatchObject({ queue: 'clinical', status: 'open' });
     const answer = 'Please come in today. Bring your earlier prescription, 500 mg strip bhi.';
@@ -128,9 +129,12 @@ describe('scenarios 3 and 4: emergencies', () => {
 
   it('tells staff gently about a settled past event without alarming the patient', async () => {
     const { say, store } = await openClinic();
-    const replies = await say('chest pain last year, now fine');
-    expect(replies.join()).not.toContain('112');
+    // The patient gets the same reply as for any medical question, and the agents stay on.
+    expect(await say('chest pain last year, now fine')).toEqual([wording.sharedWithDoctor.en()]);
     expect(await store.emergencyAlerts.list()).toMatchObject([{ level: 'gentle' }]);
+    const [conversation] = await store.conversations.list({});
+    expect(conversation).toMatchObject({ status: 'needs_staff' });
+    expect(conversation?.agentsPausedAt).toBeUndefined();
   });
 });
 

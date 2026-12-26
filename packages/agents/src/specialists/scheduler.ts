@@ -1,4 +1,4 @@
-import { DAY_MS, HOUR_MS, type Doctor, type Pending } from '@carecrew/core';
+import { DAY_MS, HOUR_MS, istDayAt, type Doctor, type Pending } from '@carecrew/core';
 import { formatTime, wording } from '../wording';
 import { inMs, isOpen, type AgentInput, type AgentResult, type Specialist } from './types';
 
@@ -81,7 +81,7 @@ function chosenSlot({ understanding: { intent, choice, window } }: AgentInput, p
 
 export const scheduler: Specialist = {
   id: 'scheduler',
-  intents: ['book', 'reschedule', 'cancel', 'waitlist', 'my_visit', 'yes', 'no'],
+  intents: ['book', 'reschedule', 'cannot_come', 'cancel', 'waitlist', 'my_visit', 'yes', 'no'],
   asks: ['slot_choice', 'which_doctor', 'waitlist_offer'],
   async handle(input) {
     const { understanding, tools, language, doctors, now } = input;
@@ -136,6 +136,14 @@ export const scheduler: Specialist = {
       const cancelled = await tools.use('cancelAppointment', { appointmentId: current.appointmentId });
       const name = doctors.find((item) => item.id === cancelled.doctorId)?.name ?? '';
       return { reply: wording.cancelled[language](name, formatTime(cancelled.startsAt, language)), status: 'open' };
+    }
+    if (intent === 'cannot_come' && current) {
+      const doctor = doctors.find((item) => item.id === current.doctorId);
+      if (!doctor) return undefined;
+      // "Kal" in "kal nahi aa paunga" is the day of the visit, not the day the patient would like.
+      const from = istDayAt(new Date(current.startsAt), 1);
+      const later = { from, until: new Date(from.getTime() + SEARCH_DAYS * DAY_MS), exact: false };
+      return offerSlots({ ...input, understanding: { window: later } }, doctor, current.appointmentId, `${wording.cannotCome[language]()}\n\n`);
     }
     const named = current?.doctorId ?? understanding.doctorId;
     const doctorId = named ?? (understanding.speciality ? undefined : await tools.use('lastDoctor', {}));

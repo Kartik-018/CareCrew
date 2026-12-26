@@ -23,6 +23,9 @@ const HINDI: Readonly<Record<string, string>> = {
 
   // Tasks for the front desk
   'The patient would like to talk to a person. Please call or write to them': 'मरीज़ किसी से बात करना चाहते हैं। कृपया उन्हें फ़ोन करें या लिखें',
+  'The patient has a question about a bill, or needs a receipt or a copy. Please answer them': 'मरीज़ को बिल के बारे में कुछ पूछना है, या रसीद या कॉपी चाहिए। कृपया उन्हें जवाब दें',
+  'The patient says they have paid, but a bill is still open. Please check the payment': 'मरीज़ कहते हैं कि भुगतान हो चुका है, पर बिल अभी बाकी दिख रहा है। कृपया भुगतान जाँचें',
+  'A link, a form or a code does not work for the patient. Please help them': 'मरीज़ के लिए कोई लिंक, फ़ॉर्म या कोड काम नहीं कर रहा। कृपया उनकी मदद करें',
   'WhatsApp could not deliver a message. This number may not be on WhatsApp. Please call the patient': 'WhatsApp मैसेज नहीं पहुँचा सका। शायद यह नंबर WhatsApp पर नहीं है। कृपया मरीज़ को फ़ोन करें',
   'WhatsApp did not send a message, because the patient has not written in the last 24 hours. Please call them': 'WhatsApp ने मैसेज नहीं भेजा, क्योंकि मरीज़ ने पिछले 24 घंटे में नहीं लिखा है। कृपया फ़ोन करें',
   'This patient does not accept messages from the clinic on WhatsApp. Please call them if it is important': 'यह मरीज़ WhatsApp पर क्लिनिक के मैसेज नहीं लेता। ज़रूरी हो तो फ़ोन करें',

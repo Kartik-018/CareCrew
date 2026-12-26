@@ -14,7 +14,7 @@ const MAX_DOCTORS_LISTED = 5;
 /** Answers from the clinic's own records only. */
 export const frontDesk: Specialist = {
   id: 'front_desk',
-  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'insurance'],
+  intents: ['greeting', 'thanks', 'noted', 'language', 'person', 'link_problem', 'contact', 'policy', 'fees', 'location', 'timings', 'services', 'insurance'],
   asks: [],
   async handle({ text, understanding, tools, language, doctors, now }) {
     const words = wordsIn(text);
@@ -28,6 +28,8 @@ export const frontDesk: Specialist = {
         return { reply: wording.noted[language]() };
       case 'person':
         return { needsStaff: 'The patient would like to talk to a person. Please call or write to them' };
+      case 'link_problem':
+        return { needsStaff: 'A link, a form or a code does not work for the patient. Please help them' };
       case 'contact': {
         const { name, phone } = await tools.use('lookupClinic', {});
         return { reply: wording.phone[language](name, phone) };

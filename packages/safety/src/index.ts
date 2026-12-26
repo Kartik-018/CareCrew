@@ -5,4 +5,4 @@ export * from './red-flags';
 export * from './supervisor';
 export * from './triage';
 export { inEnglish } from './vocabulary';
-export { Concept, tokenize } from './text';
+export { Concept, findNear, NOT, tokenize } from './text';

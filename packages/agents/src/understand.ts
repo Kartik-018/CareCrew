@@ -1,5 +1,5 @@
 import { fromIst, istDayAt, toIst, type Doctor, type Language } from '@carecrew/core';
-import { Concept, tokenize } from '@carecrew/safety';
+import { Concept, findNear, NOT, tokenize } from '@carecrew/safety';
 
 export const INTENTS = [
   'stop',
@@ -7,8 +7,14 @@ export const INTENTS = [
   'language',
   'person',
   'policy',
-  'cancel',
+  'link_problem',
+  'bill_question',
+  /** The patient says that a bill is already paid. */
+  'paid',
   'reschedule',
+  /** "I can't come tomorrow" is not yet a wish to cancel. */
+  'cannot_come',
+  'cancel',
   'discount',
   'prepare',
   'report',
@@ -55,12 +61,82 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['language', c('in hindi|english|hinglish', 'hindi|english mein|me|please', 'हिंदी|अंग्रेजी में')],
   ['person', c('talk|speak to', 'baat karni|karna|karo|karwa|karwao|karao|kare|karein', 'call me', 'mujhe|hame|humein call|phone karo|kare|karein|kijiye', 'receptionist|human|representative', 'बात करनी|करना|करो|कराओ|करें')],
   ['policy', c('policy|policies|rules', 'cancel*|refund* charge|charges|fee|fees', 'cancel karne|karna par|pe')],
-  ['cancel', c('cancel|cancle|cancell|radd', 'cancelation karna|karni|chahiye|please', 'nahi|nhi aa|aaunga|aaungi|paunga|paungi', 'cant|cannot come|make', 'कैंसिल|रद्द')],
-  ['reschedule', c('reschedul*|postpone|prepone', 'time|date|appointment|slot badal*|change|shift', 'change|shift appointment|time|slot|date', 'ki jagah', 'समय बदल*', 'रीशेड्यूल')],
+  [
+    'link_problem',
+    c(
+      `link|links|website|site|page|app|form ${NOT}`,
+      `otp|code|pdf|button ${NOT}`,
+      `link|website|site|page|app|form|otp|code open|chal|khul|load|kaam|work|submit ${NOT}`,
+      'link|website|site|page|app|form|code is not',
+      'not working|opening|loading|submitting',
+      'link|page|code expire*|expired|band|kharab|broken|dead',
+      'expired link|code',
+      'लिंक|फॉर्म|वेबसाइट|ओटीपी|कोड नहीं',
+      'लिंक|फॉर्म|वेबसाइट काम|खुल नहीं',
+    ),
+  ],
+  [
+    'bill_question',
+    c(
+      'receipt*|invoice*|raseed|rasid|रसीद',
+      'bill copy|pdf|missing',
+      'bill ki|ka|की|का copy|pdf|print|कॉपी',
+      'copy of bill|the|my',
+      `bill ${NOT}`,
+      'bill abhi tak',
+      'overcharged',
+      'extra|double|wrong|galat charge|charges|bill|payment|amount',
+      'paise|paisa|amount|money|पैसे kat|cut|deducted|कट',
+    ),
+  ],
+  [
+    'paid',
+    c(
+      'already|have|i|humne|maine paid',
+      'paid already|online|yesterday|today|it',
+      'payment|pay|paise|paisa kar|de|bhej diya|diye|di|dia|chuka|chuki',
+      'payment|pay ho gaya|gayi|gya|chuka',
+      'payment done|completed|successful|made',
+      'भुगतान|पेमेंट कर|हो दिया|गया|चुका|चुकी',
+    ),
+  ],
+  // "Don't cancel, change the time" and "is it cancelled?" must never cancel a visit, so both come before "cancel".
+  ['reschedule', c('reschedul*|postpone|prepone', 'time|date|appointment|slot badal*|change|shift', 'change|shift appointment|time|slot|date', 'ki jagah', 'missed my|the|an appointment|visit|slot|booking', 'appointment|visit|booking miss ho|kar', 'समय बदल*', 'रीशेड्यूल')],
+  [
+    'my_visit',
+    c(
+      `cancel|cancelled|cancle ${NOT}`,
+      'cancel|cancelled|cancle mat|na',
+      `${NOT} cancel|cancelled|cancle`,
+      'cancel|cancelled ho|kaise|kyun|kyu',
+      'cancel|cancelled to nahi',
+      'why|was|is|did|has my|you|the appointment|visit|booking|cancel',
+      'कैंसिल नहीं|मत|हो',
+    ),
+  ],
+  ['cancel', c('please|pls|plz|so cancel', 'cancel please|pls|plz|kardo|kijiye|karo', 'cancel kar do|dijiye|dena|dein|den', 'कैंसिल कर दो|दीजिए|दें')],
+  [
+    'cannot_come',
+    c(
+      'nahi|nahin|nhi aa paunga|paungi|sakta|sakti|sakunga|sakungi|paya|payi',
+      'nahi|nahin|nhi aaunga|aaungi|aunga|aungi',
+      'nahi|nahin|nhi aa raha|rahi hoon|hun|hu',
+      'cant|cannot|wont come|make|attend|reach',
+      'not come|coming',
+      'can not make|come|attend',
+      'unable to come|make|attend|reach',
+      'can|could|may|should i|we cancel',
+      'cancel kar|karna|karwa sakta|sakti|sakte|padega|padegi',
+      'agar|if|maybe|shayad cancel',
+      'नहीं आ सकता|सकती|पाऊंगा|पाऊंगी',
+      'नहीं आऊंगा|आऊंगी',
+    ),
+  ],
+  ['cancel', c('cancel|cancle|cancell|radd', 'cancelation karna|karni|chahiye|please', 'कैंसिल|रद्द')],
   ['discount', c('discount*|concession|waive*|waiver|refund*|chhoot', 'fees|fee|bill|kuch kam', 'छूट')],
   ['prepare', c('to|i|we bring|carry', 'kya|saath|documents|papers lana|laana|laye|leke|lekar', 'documents|papers chahiye|needed|required', 'visit ke liye kya|documents', 'fasting', 'khali pet', 'क्या|साथ लाना|लेकर', 'खाली पेट')],
   ['report', c('report*|result|results|रिपोर्ट')],
-  ['my_visit', c('when is|was my appointment|booking|visit|slot', 'my next appointment|visit|booking', 'my appointment|booking|visit time|date|when|timing|details|token', 'my appointment|booking|visit status|confirmed|cancelled', 'is my appointment|booking|visit', 'mera|meri|mere appointment|booking|visit|token kab|kitne|kis|kya|confirm', 'appointment|booking|visit kab|confirm|pakka hai|h|hain|tha|hua', 'token number|no|kya|kitna|kitne', 'do i have', 'मेरा|मेरी अपॉइंटमेंट कब|कितने|किस', 'अपॉइंटमेंट कब है')],
+  ['my_visit', c('when is|was my appointment|booking|visit|slot', 'my next appointment|visit|booking', 'my appointment|booking|visit time|date|when|timing|details|token', 'my appointment|booking|visit status|confirmed|cancelled', 'is my appointment|booking|visit', 'mera|meri|mere appointment|booking|visit|token kab|kitne|kis|kya|confirm', 'appointment|booking|visit kab|confirm|pakka hai|h|hain|tha|hua', 'appointment|booking ho gaya|gayi|gya|gai|hua', 'appointment|booking|visit kal|aaj|parso|today|tomorrow hai|h|hain|na|right|correct', 'appointment|booking|visit hai|h na', 'time kya tha', 'mera|meri time|token|number kab|kya|kitna', 'अपॉइंटमेंट|बुकिंग कल|आज|परसों है', 'अपॉइंटमेंट|बुकिंग हो|हुआ|हुई', 'token number|no|kya|kitna|kitne', 'do i have', 'मेरा|मेरी अपॉइंटमेंट कब|कितने|किस', 'अपॉइंटमेंट कब है')],
   ['contact', c('phone|mobile|contact|telephone|helpline|reception|clinic number|no', 'number do|dijiye|please|bhejo|kya|send|batao', 'clinic|reception|doctor|hospital|lab ka|ki number|no', 'फोन|क्लिनिक|का नंबर')],
   ['reminder', c('reminder|reminders|रिमाइंडर')],
   ['claim', c('claim|क्लेम')],
@@ -70,6 +146,7 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   ['location', c('address|location|map|maps|directions|parking|kahan|kidhar|reach|route|rasta|पता|कहां|पार्किंग|एड्रेस|लोकेशन', 'where is|are', 'how to|do come|get', 'kaise aana|aaye|aaun|jana|pahunche|pahunchu|pahunchein')],
   // Both would otherwise look like a wish to book a time.
   ['book', c('kaun|kaunse|konse|which|what doctor|doctors', 'kaun se doctor', 'doctor|doctors list', 'list of doctors')],
+  ['timings', c('nahi|nhi|nahin aayenge|ayenge|aaenge|aate|baithenge|milenge', 'doctor|dr|sahab nahi|nhi|leave|chutti|absent', 'leave|chutti par|pe', 'on leave|holiday', 'aaj|kal|parso|clinic|lab|hospital|centre|center band', 'aap|ap|log band', 'डॉक्टर|कल|आज नहीं आएंगे|बैठेंगे|मिलेंगे', 'नहीं आएंगे|बैठेंगे|मिलेंगे', 'आज|कल|क्लिनिक|लैब बंद')],
   ['timings', c('what time do|does|is', 'kab|aaj|kal|kitne aayenge|ayenge|baithenge|milenge|khulta|khulte', 'doctor|dr aayenge|ayenge|baithenge|milenge|aate|baithte|hai|hain', 'डॉक्टर मिलेंगे|आएंगे|बैठेंगे|आते|हैं|है')],
   ['book', c('book|booking|appointment*|apointment*|appoint|slot|slots|milna|milne|dikhana|dikhane|consult', 'see dr|doctor|the|a', 'time chahiye|do|de', 'अपॉइंटमेंट|बुक|मिलना|दिखाना')],
   ['timings', c('timing|timings|open|closed|close|khula|khulta|khuli|available|baithte|baithti|sunday|hours', 'kitne|kab baje|tak|aate|aati', 'बैठते|खुला|खुलता|खुलते|समय|टाइमिंग', 'कितने बजे')],
@@ -82,6 +159,10 @@ const intents: readonly (readonly [Intent, Concept])[] = [
   // Polite in "namaste ji" and "nahi ji", and a yes on its own.
   ['yes', c('ji|जी')],
 ];
+
+const bill = c('bill|bills|charge|charges|amount|बिल|चार्ज');
+const complaint = c('kyun|kyu|kaise|why|how|galat|wrong|incorrect|extra|zyada|jyada|high|mistake|क्यों|कैसे|गलत|ज्यादा');
+const isBillQuestion = (tokens: readonly string[]) => findNear(tokens, 4, [bill, complaint]).length > 0;
 
 const ownChild = c(
   'beta|beti|bete|son|daughter|baby ke|ki|ka liye|appointment|booking',
@@ -218,7 +299,8 @@ export function understand(text: string, now: Date, doctors: readonly Doctor[], 
   const doctor = doctors.find((item) => tokenize(item.name).some((word) => word.length > 2 && tokens.includes(word)));
   const speciality = doctor?.speciality ?? specialities.find(([, concept]) => has(concept, tokens))?.[0] ?? doctors.find((item) => contains(tokens, item.speciality))?.speciality;
   const window = findWindow(text, tokens, now);
-  const found = intents.find(([, concept]) => has(concept, tokens))?.[0] ?? (insurers.some((name) => contains(tokens, name)) ? 'insurance' : undefined);
+  const first = intents.find(([, concept]) => has(concept, tokens))?.[0];
+  const found = (first === 'payment' && isBillQuestion(tokens) ? 'bill_question' : first) ?? (insurers.some((name) => contains(tokens, name)) ? 'insurance' : undefined);
   // "Theek hai, nahi" could mean either, so a person decides.
   const isBoth = (found === 'yes' || found === 'no') && saysYes?.isIn(tokens) && saysNo?.isIn(tokens);
   const intent = isBoth ? undefined : found;

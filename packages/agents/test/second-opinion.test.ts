@@ -8,7 +8,7 @@ const calm = { level: 'none', dangers: [], medical: false, request: 'other', spe
 const answering = (answer: Partial<typeof calm> | Record<string, unknown>) => new MockLlmProvider(() => ({ ...calm, ...answer }));
 
 // None of the rules recognise this message, so only a second opinion can raise an alert.
-const MISSED = 'nana ji ki aankhein ulat gayi achanak';
+const MISSED = 'nana ji ka rang bilkul safed pad gaya hai';
 
 describe('second opinion', () => {
   it('raises an emergency that the rules missed', async () => {
@@ -112,7 +112,7 @@ describe('AI understanding', () => {
 
   it('leaves a message to a person when the rules and the AI disagree', async () => {
     const { say, store } = await openClinic({ llm: answering({ request: 'fees' }) });
-    expect(await say('cancel xqz appointment')).toEqual([wording.sharedWithStaff.en()]);
+    expect(await say('cancel xqz appointment')).toEqual([wording.notUnderstood.en()]);
     expect(await store.handoffs.list({})).toHaveLength(1);
   });
 

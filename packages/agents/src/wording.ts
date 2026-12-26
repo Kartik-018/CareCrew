@@ -1,6 +1,14 @@
+import { NATIONAL_EMERGENCY_NUMBER } from '@carecrew/config';
 import { toIst, type AgentId, type Language } from '@carecrew/core';
 
 type Text<Values extends unknown[]> = Readonly<Record<Language, (...values: Values) => string>>;
+
+/** Word lists cannot know every way to describe an emergency, so every reply that asks the patient to wait says this too. */
+const CALL_112: Readonly<Record<Language, string>> = {
+  en: `If this may be an emergency, call ${NATIONAL_EMERGENCY_NUMBER} now.`,
+  hi: `अगर यह इमरजेंसी हो सकती है, तो अभी ${NATIONAL_EMERGENCY_NUMBER} पर कॉल करें।`,
+  hinglish: `Agar yeh emergency ho sakti hai, to abhi ${NATIONAL_EMERGENCY_NUMBER} par call karein.`,
+};
 
 /** Fixed wording for every message agents can send. Each one is checked by the Supervisor before it goes out. */
 export const wording = {
@@ -30,9 +38,9 @@ export const wording = {
     hinglish: (clinic, phone) => `Aap ${clinic} ko ${phone} par call kar sakte hain.`,
   },
   cannotOpen: {
-    en: () => 'I can only read written messages. Our team has been told that you sent this. Please write what you need here. If this may be an emergency, call 112 now.',
-    hi: () => 'मैं सिर्फ़ लिखे हुए मैसेज पढ़ सकता हूँ। हमारी टीम को बता दिया गया है कि आपने यह भेजा है। आपको क्या चाहिए, कृपया यहाँ लिखें। अगर यह इमरजेंसी हो सकती है, तो अभी 112 पर कॉल करें।',
-    hinglish: () => 'Main sirf likhe hue messages padh sakta hoon. Hamari team ko bata diya hai ki aapne yeh bheja hai. Aapko kya chahiye, please yahan likhein. Agar yeh emergency ho sakti hai, to abhi 112 par call karein.',
+    en: () => `I can only read written messages. Our team has been told that you sent this. Please write what you need here. ${CALL_112.en}`,
+    hi: () => `मैं सिर्फ़ लिखे हुए मैसेज पढ़ सकता हूँ। हमारी टीम को बता दिया गया है कि आपने यह भेजा है। आपको क्या चाहिए, कृपया यहाँ लिखें। ${CALL_112.hi}`,
+    hinglish: () => `Main sirf likhe hue messages padh sakta hoon. Hamari team ko bata diya hai ki aapne yeh bheja hai. Aapko kya chahiye, please yahan likhein. ${CALL_112.hinglish}`,
   },
   askPhone: {
     en: () => 'WhatsApp does not show us your phone number. Please tap the button to share it, so that the clinic can call you if needed.',
@@ -40,14 +48,20 @@ export const wording = {
     hinglish: () => 'WhatsApp humein aapka phone number nahi dikhata. Please button dabakar use share karein, taaki zaroorat hone par clinic aapko call kar sake.',
   },
   sharedWithDoctor: {
-    en: () => "I've shared this with the doctor's team; they will get back to you.",
-    hi: () => 'मैंने यह डॉक्टर की टीम को भेज दिया है; वे आपसे संपर्क करेंगे।',
-    hinglish: () => 'Maine yeh doctor ki team ko bhej diya hai; woh aapse contact karenge.',
+    en: () => `I've shared this with the doctor's team; they will get back to you. ${CALL_112.en}`,
+    hi: () => `मैंने यह डॉक्टर की टीम को भेज दिया है; वे आपसे संपर्क करेंगे। ${CALL_112.hi}`,
+    hinglish: () => `Maine yeh doctor ki team ko bhej diya hai; woh aapse contact karenge. ${CALL_112.hinglish}`,
   },
   sharedWithStaff: {
     en: () => 'Thank you. A member of our team will reply to you here.',
     hi: () => 'धन्यवाद। हमारी टीम का एक सदस्य आपको यहीं जवाब देगा।',
     hinglish: () => 'Thank you. Hamari team ka ek member aapko yahin reply karega.',
+  },
+  /** For a message with words that the crew does not know. One of them may describe an emergency. */
+  notUnderstood: {
+    en: () => `Thank you. A member of our team will reply to you here. ${CALL_112.en}`,
+    hi: () => `धन्यवाद। हमारी टीम का एक सदस्य आपको यहीं जवाब देगा। ${CALL_112.hi}`,
+    hinglish: () => `Thank you. Hamari team ka ek member aapko yahin reply karega. ${CALL_112.hinglish}`,
   },
   pleaseVisit: {
     en: () => "The doctor's team would like to see you in person about this. Reply BOOK to choose a time.",
@@ -103,6 +117,11 @@ export const wording = {
     en: (doctor, time) => `Your appointment with ${doctor} at ${time} is cancelled.`,
     hi: (doctor, time) => `${doctor} के साथ ${time} का आपका अपॉइंटमेंट कैंसिल कर दिया गया है।`,
     hinglish: (doctor, time) => `${doctor} ke saath ${time} ka aapka appointment cancel kar diya hai.`,
+  },
+  cannotCome: {
+    en: () => 'No problem. If you do not need the visit any more, reply CANCEL. Or choose a new time.',
+    hi: () => 'कोई बात नहीं। अगर अब विज़िट की ज़रूरत नहीं है, तो CANCEL लिखें। या नया समय चुनें।',
+    hinglish: () => 'Koi baat nahi. Agar ab visit ki zaroorat nahi hai, to CANCEL reply karein. Ya naya time choose karein.',
   },
   noAppointment: {
     en: () => 'I could not find an upcoming appointment. Would you like to book one?',

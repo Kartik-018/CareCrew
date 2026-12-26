@@ -245,3 +245,11 @@ Screens refresh every few seconds, so they must not read everything each time. W
 - **Work that waits for a person is always shown in full**: open tasks, emergencies, unpaid bills, claims at the insurer, reports to add, and complaints. Of finished records, a list shows the latest 100 and says so. The inbox shows 50 chats and has "Show older".
 - **Finding a patient by name still reads every patient**, because names are encrypted. It takes about 0.1 seconds for 3,000 patients.
 - **The no-show figure covers the last 30 days**, not all time, so that a manager can see whether it gets better.
+
+## 41. A last check with new messages
+
+About 700 messages that nobody had tried before were sent through the rules at the end. This changed three things:
+
+- **Every reply that asks a patient to wait also says "If this may be an emergency, call 112 now."** The rules missed many unusual emergencies (figures in `SAFETY.md`). All of them reached a person, but the patient was not told what to do in the meantime. The rules now know far more, and this line covers the rest.
+- **Only a clear request cancels a visit.** "Meri report nahi aa rahi" and "doctor nahi aa rahe kya" used to cancel it, because "nahi aa" was read as "I am not coming". Now "I can't come" gets new times and "reply CANCEL if you do not need the visit any more". A clinic keeps more visits this way.
+- **"I have paid" never gets a payment link.** If a bill is still open, staff check it. Broken links, receipts and questions about a bill go to staff with the reason.

@@ -121,6 +121,44 @@ describe('short answers', () => {
     expect(await clinic.store.appointments.list()).toMatchObject([{ status: 'booked' }]);
   });
 
+  it.each(['meri report nahi aa rahi', 'doctor nahi aa rahe kya aaj', 'bill nahi aa raha', 'appointment cancel mat karna', 'mera appointment cancel ho gaya kya', 'can I cancel my appointment?', 'main kal nahi aa paunga', 'link nahi aa raha'])('keeps the visit after "%s"', async (message) => {
+    await book();
+    await clinic.say(message);
+    expect(await clinic.store.appointments.list()).toMatchObject([{ status: 'booked' }]);
+  });
+
+  it('offers new times to somebody who cannot come, and cancels only after CANCEL', async () => {
+    const booked = await book();
+    expect(booked).toContain('Sat, 26 Dec');
+    expect((await clinic.say('kal nahi aa paunga'))[0]).toMatch(/CANCEL reply karein[\s\S]*1\. Sun, 27 Dec/);
+    expect((await clinic.say('1'))[0]).toContain('Sun, 27 Dec');
+    expect((await clinic.store.appointments.list({ where: { status: 'booked' } })).length).toBe(1);
+    await clinic.say('nahi aa paunga');
+    await clinic.say('CANCEL');
+    expect(await clinic.store.appointments.list({ where: { status: 'booked' } })).toEqual([]);
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('never asks somebody who has paid to pay again', async () => {
+    await book();
+    const patientId = (await clinic.patient()).id;
+    expect((await clinic.say('payment kar diya hai'))[0]).toContain('baaki nahi');
+    await clinic.store.invoices.insert({ ...clinic.stamp, id: 'i1', patientId, description: 'Consultation', amountPaise: 60_000, status: 'due', dueAt: '2026-12-25T00:00:00.000Z', claimStatus: 'none' });
+    expect((await clinic.say('bill kitna hai'))[0]).toContain('₹600');
+    expect((await clinic.say('payment kar diya hai')).join()).not.toContain('/pay/');
+    expect(await clinic.store.handoffs.list()).toMatchObject([{ queue: 'front_desk', blockedReason: expect.stringContaining('have paid') as string }]);
+  });
+
+  it.each([['link open nahi ho raha', 'does not work'], ['receipt nahi mili', 'receipt'], ['500 ka bill 700 kaise ho gaya', 'question about a bill']])('gives "%s" to staff with a reason', async (message, reason) => {
+    await clinic.say(message);
+    expect(await clinic.store.handoffs.list()).toMatchObject([{ queue: 'front_desk', blockedReason: expect.stringContaining(reason) as string }]);
+  });
+
+  it('tells somebody it did not understand what to do in an emergency', async () => {
+    expect((await clinic.say('nana ji ka rang bilkul safed pad gaya hai'))[0]).toContain('112');
+    expect(await waiting()).toEqual(['front_desk']);
+  });
+
   it('changes the language when asked', async () => {
     await clinic.say('Hello, I need some help');
     expect((await clinic.say('please speak in hindi'))[0]).toContain('नमस्ते');

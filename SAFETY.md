@@ -36,10 +36,15 @@ The rules were tested in rounds. Each new set of emergency messages was written 
 | Second | 20 of 45 | none |
 | Third | 10 of 29 | none |
 | Fifth | 11 of 20 | none |
+| Sixth: 70 short messages | 62 of 70 | none |
+| Sixth: 126 with harder wording | 41 of 126 | 2 of 95 |
+| Eighth: 59 long, natural sentences | 31 of 59 | 1 of 96 |
 
-The fourth set is left out because its messages were written together with the rule changes, so its score would look better than it should.
+The fourth and seventh sets are left out because their messages were written together with the rule changes or by looking at the same list, so their scores would look better than they should.
 
-All of these messages now pass as permanent tests. The first-run numbers are the honest estimate for wording the rules have never seen: **rules alone will miss some emergencies.** The sets were written by the developer, not taken from real patients, so real results may differ.
+The sixth set showed that the lists were far too short. They now also cover, for example, "ambulance bhejo", a sudden loss of sight, a baby that stops moving, very high or low blood pressure and sugar, a child who swallowed a coin, and many more ways to speak about self-harm. A question about the emergency number or an ambulance counts as an emergency, because the person may need it now. About 260 everyday messages and mild complaints are a permanent test that this raises no false alarm.
+
+All of these messages now pass as permanent tests. The first-run numbers are the honest estimate for wording the rules have never seen: **rules alone will miss some emergencies, perhaps half of the unusual ones.** That is why every reply that asks a patient to wait also says "If this may be an emergency, call 112 now". The sets were written by the developer, not taken from real patients, so real results may differ.
 
 ## Medical questions and unrecognised messages
 
@@ -68,7 +73,7 @@ Longer lists could let a medical message through, so 60 new ones were written af
 
 These are required behaviours of the message pipeline:
 
-1. Only a message that is clearly recognised as administrative gets an automatic answer. Anything else goes to a person.
+1. Only a message that is clearly recognised as administrative gets an automatic answer. Anything else goes to a person, and the patient is told to call 112 if it may be an emergency.
 2. When a real AI provider is on, it gives a second opinion on every message. It can raise an alert or send a message to the clinical inbox. It can never lower or cancel an alert. If it does not answer, the rules decide alone and the log says so.
 3. Every missed phrase found in use is added to `packages/safety/test/red-flags-variants.test.ts` before the rules are changed.
 

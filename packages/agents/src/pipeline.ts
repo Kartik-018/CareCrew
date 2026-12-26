@@ -291,7 +291,7 @@ export class Pipeline {
     const wantsOpening = !answer && !thread.conversation.pending && !FRIENDLY_REPLIES.includes(understanding.intent);
     const answered = await this.#runSpecialist(thread, message, understanding, { answer, opening: wantsOpening ? reading?.opening : undefined });
     if (answered || triage.route === 'clinical') return;
-    if (triage.route === 'person' && !answer) await this.#acknowledge(thread, 'front_desk');
+    if (triage.route === 'person' && !answer) await this.#acknowledge(thread, 'front_desk', triage);
     else await this.#handOff(thread, message, 'front_desk', triage, true);
   }
 
@@ -489,11 +489,12 @@ export class Pipeline {
     if (thread.conversation.status !== 'emergency') await this.#outbox.update(thread, { status: 'needs_staff' });
     await this.events.emit('handoff', handoff);
     await this.#outbox.log(thread, { agent: 'front_desk', trigger: 'message', input: message.text, decision: `to_${queue}` });
-    if (acknowledge) await this.#acknowledge(thread, queue);
+    if (acknowledge) await this.#acknowledge(thread, queue, triage);
   }
 
-  async #acknowledge(thread: Thread, queue: Handoff['queue']): Promise<void> {
-    const text = wording[queue === 'clinical' ? 'sharedWithDoctor' : 'sharedWithStaff'][thread.patient.language]();
+  async #acknowledge(thread: Thread, queue: Handoff['queue'], triage: Triage): Promise<void> {
+    const reply = queue === 'clinical' ? wording.sharedWithDoctor : triage.unexplained.length > 0 ? wording.notUnderstood : wording.sharedWithStaff;
+    const text = reply[thread.patient.language]();
     await this.#outbox.send(thread, { kind: 'agent', agent: 'front_desk' }, { text });
   }
 
